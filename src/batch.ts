@@ -28,19 +28,19 @@ type ParsedBatchEntry =
   | { kind: "invalid"; line: number; url: string; error: string };
 
 function canonicalizeBatchUrl(raw: string): string {
-  // 行内空白通常表示误填了多个 URL 或附带注释，避免 WHATWG URL 静默编码为 %20
+  // Inline whitespace usually indicates multiple URLs or trailing comments entered by mistake, so reject it instead of letting WHATWG URL silently encode it as %20.
   if (/\s/.test(raw)) {
     throw new UsageError(`Invalid URL: "${raw}". URL must not contain whitespace.`);
   }
 
   const parsed = validateHttpUrl(raw);
-  // 去掉 fragment 以便同页不同锚点按同一目标去重，同时保留 query 参数
+  // Strip the fragment so different anchors on the same page deduplicate to one target while preserving query parameters.
   parsed.hash = "";
   return parsed.href;
 }
 
 function parseBatchInput(input: string): ParsedBatchEntry[] {
-  // 仅剥离文件开头 UTF-8 BOM，避免首行注释或 URL 被 BOM 污染
+  // Strip only a leading UTF-8 BOM so it does not corrupt the first comment or URL.
   const withoutBom = input.startsWith("\uFEFF") ? input.slice(1) : input;
   const rawLines = withoutBom.split(/\r\n|\n|\r/);
 
@@ -111,7 +111,7 @@ export async function auditBatch(
     }
   }
 
-  // 有界 worker 池隔离单条错误，按原始输入顺序回填结果，不做任何自动发现
+  // Isolate per-item errors in a bounded worker pool, write results back in original input order, and perform no auto-discovery.
   const workerCount = Math.min(concurrency, validTasks.length);
   let nextTaskIndex = 0;
 

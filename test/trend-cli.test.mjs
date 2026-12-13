@@ -48,7 +48,7 @@ describe("geo-evidence v0.5 CLI (matrix & trend)", () => {
   });
 
   it("parses matrix and trend flags, preserves old parsed shapes, and rejects invalid or incompatible flags with exit 2", async () => {
-    // 保留旧命令的解析对象结构
+    // Preserve parsed object structure for legacy commands
     assert.deepEqual(parseCliArgs(["audit", "https://example.com"]), {
       kind: "audit",
       url: "https://example.com/",
@@ -90,7 +90,7 @@ describe("geo-evidence v0.5 CLI (matrix & trend)", () => {
       }
     );
 
-    // 新命令 matrix 解析（含 --targets=path、--output=path 与 --dry-run）
+    // Parse new matrix command (including --targets=path, --output=path, and --dry-run)
     assert.deepEqual(
       parseCliArgs([
         "matrix",
@@ -139,7 +139,7 @@ describe("geo-evidence v0.5 CLI (matrix & trend)", () => {
       }
     );
 
-    // 新命令 trend 解析（支持 2 个及以上 CSV 文件）
+    // Parse new trend command (supporting 2 or more CSV files)
     assert.deepEqual(parseCliArgs(["trend", "r1.csv", "r2.csv"]), {
       kind: "trend",
       inputPaths: ["r1.csv", "r2.csv"],
@@ -181,7 +181,7 @@ describe("geo-evidence v0.5 CLI (matrix & trend)", () => {
     );
 
     const invalidCases = [
-      // matrix 缺失必需参数或多余位置参数
+      // matrix missing required arguments or given extra positional arguments
       ["matrix"],
       ["matrix", "--targets", "targets.json", "--dry-run"],
       ["matrix", "plan.csv", "extra.csv", "--targets", "targets.json", "--dry-run"],
@@ -192,11 +192,11 @@ describe("geo-evidence v0.5 CLI (matrix & trend)", () => {
       ["matrix", "plan.csv", "--targets", "targets.json"],
       ["matrix", "plan.csv", "--targets", "targets.json", "-o"],
       ["matrix", "plan.csv", "--targets", "targets.json", "--output="],
-      // matrix --dry-run 与 --output 互斥（双顺序均应拒绝）
+      // matrix --dry-run and --output are mutually exclusive (reject in either order)
       ["matrix", "plan.csv", "--targets", "targets.json", "--dry-run", "-o", "out-dir"],
       ["matrix", "plan.csv", "--targets", "targets.json", "-o", "out-dir", "--dry-run"],
       ["matrix", "plan.csv", "--targets=targets.json", "--output=out-dir", "--dry-run"],
-      // matrix 不兼容旧参数
+      // matrix rejects incompatible legacy flags
       ["matrix", "plan.csv", "--targets", "targets.json", "--dry-run", "-f", "json"],
       ["matrix", "plan.csv", "--targets", "targets.json", "--dry-run", "--format=html"],
       [
@@ -212,7 +212,7 @@ describe("geo-evidence v0.5 CLI (matrix & trend)", () => {
       ["matrix", "plan.csv", "--targets", "targets.json", "--dry-run", "--concurrency", "2"],
       ["matrix", "plan.csv", "--targets", "targets.json", "--dry-run", "--wait-ms", "100"],
       ["matrix", "plan.csv", "--targets", "targets.json", "--dry-run", "--browser-path", "/bin/true"],
-      // trend 缺失参数、非法格式与不兼容参数
+      // trend missing arguments, invalid format, and incompatible flags
       ["trend"],
       ["trend", "only-one.csv"],
       ["trend", "a.csv", "b.csv", "--format", "xml"],
@@ -230,7 +230,7 @@ describe("geo-evidence v0.5 CLI (matrix & trend)", () => {
       ["trend", "a.csv", "b.csv", "--concurrency", "2"],
       ["trend", "a.csv", "b.csv", "--wait-ms", "100"],
       ["trend", "a.csv", "b.csv", "--browser-path", "/bin/true"],
-      // 旧命令拒绝新参数 --targets / --dry-run
+      // Legacy commands reject new --targets and --dry-run flags
       ["audit", "http://127.0.0.1:8080/", "--targets", "targets.json"],
       ["audit", "http://127.0.0.1:8080/", "--dry-run"],
       ["batch", "urls.txt", "--targets=targets.json"],
@@ -297,7 +297,7 @@ describe("geo-evidence v0.5 CLI (matrix & trend)", () => {
       await writeFile(targetsFile, JSON.stringify(syntheticTargets, null, 2), "utf8");
       await writeFile(badTargetsFile, "{not valid json", "utf8");
 
-      // 支持 --targets <path> 与 --targets=<path>，且不需要配置对应环境变量
+      // Support --targets <path> and --targets=<path> without requiring the corresponding environment variables
       for (const args of [
         ["matrix", EXAMPLE_PLAN_CSV, "--targets", targetsFile, "--dry-run"],
         ["matrix", EXAMPLE_PLAN_CSV, `--targets=${targetsFile}`, "--dry-run"],
@@ -312,7 +312,7 @@ describe("geo-evidence v0.5 CLI (matrix & trend)", () => {
         assert.match(res.stdout, /\b5\b/);
         assert.match(res.stdout, /no requests/i);
 
-        // 绝不能泄露 endpoint 或密钥环境变量名
+        // Never leak endpoints or secret environment variable names
         assert.equal(res.stdout.includes("secret-alpha.example.invalid"), false);
         assert.equal(res.stdout.includes("secret-beta.example.invalid"), false);
         assert.equal(res.stdout.includes("GEO_ALPHA_SYNTHETIC_API_KEY"), false);
@@ -321,7 +321,7 @@ describe("geo-evidence v0.5 CLI (matrix & trend)", () => {
         assert.equal(res.stderr.includes("GEO_ALPHA_SYNTHETIC_API_KEY"), false);
       }
 
-      // 畸形目标文件与缺失输入文件均返回退出码 1
+      // Malformed targets file and missing input file both return exit code 1
       const badJsonRes = await runCli([
         "matrix",
         EXAMPLE_PLAN_CSV,
@@ -386,7 +386,7 @@ describe("geo-evidence v0.5 CLI (matrix & trend)", () => {
       await mkdir(subDir);
       await mkdir(runsHolderDir);
 
-      // 从示例 plan.csv 取 1 行构造最小有效计划表
+      // Take 1 row from sample plan.csv to build a minimal valid plan
       const examplePlan = await readFile(EXAMPLE_PLAN_CSV, "utf8");
       const firstRow = parseRuns(examplePlan, "plan")[0];
       assert.ok(firstRow);
@@ -410,7 +410,7 @@ describe("geo-evidence v0.5 CLI (matrix & trend)", () => {
       await writeFile(holderRunsCsv, singleRowPlan, "utf8");
       await writeFile(partialTargetsFile, partialTargetsJson, "utf8");
 
-      // 输出路径不得覆盖 plan 或 targets 及其软/硬链接和相对路径别名
+      // Output path must not overwrite plan or targets, including symlinks, hardlinks, and relative path aliases
       const unsafeOutputs = [
         planFile,
         path.relative(process.cwd(), planFile),
@@ -440,7 +440,7 @@ describe("geo-evidence v0.5 CLI (matrix & trend)", () => {
         assert.match(res.stderr, /Usage error:/);
       }
 
-      // 输出目录下的 runs.csv 若指向计划文件同样必须拒绝
+      // Must also reject when runs.csv under the output directory points to the plan file
       const holderRes = await runCli([
         "matrix",
         holderRunsCsv,
@@ -457,7 +457,7 @@ describe("geo-evidence v0.5 CLI (matrix & trend)", () => {
       assert.equal(await readFile(holderRunsCsv, "utf8"), singleRowPlan);
       assert.equal(server.requests.length, 0);
 
-      // 全部成功返回退出码 0 并写出 runs.csv
+      // All targets succeeding returns exit code 0 and writes runs.csv
       const okRes = await runCli([
         "matrix",
         planFile,
@@ -471,7 +471,7 @@ describe("geo-evidence v0.5 CLI (matrix & trend)", () => {
       assert.match(okRes.stdout, /Runs CSV:/);
       assert.ok((await stat(path.join(okOutDir, "runs.csv"))).isFile());
 
-      // 部分失败返回退出码 1，同时仍输出汇总并落盘 runs.csv
+      // Partial failure returns exit code 1 while still printing the summary and writing runs.csv
       const partialRes = await runCli([
         "matrix",
         planFile,
@@ -522,13 +522,13 @@ describe("geo-evidence v0.5 CLI (matrix & trend)", () => {
       await symlink(r3File, r3Symlink);
       await writeFile(badCsvFile, "not,valid,csv\n1,2,3\n", "utf8");
 
-      // 默认 text 输出
+      // Default text output
       const textRes = await runCli(["trend", EXAMPLE_BEFORE_CSV, EXAMPLE_AFTER_CSV]);
       assert.equal(textRes.code, 0, `Unexpected stderr: ${textRes.stderr}`);
       assert.match(textRes.stdout, /field-notes-A/);
       assert.match(textRes.stdout, /field-notes-B/);
 
-      // JSON 输出符合 0.5.0 契约，支持 3 轮以上输入
+      // JSON output conforms to the 0.5.0 contract and supports 3 or more rounds
       const jsonRes = await runCli([
         "trend",
         r1File,
@@ -556,7 +556,7 @@ describe("geo-evidence v0.5 CLI (matrix & trend)", () => {
         )
       );
 
-      // HTML 写入文件，stdout 保持干净
+      // Write HTML to file while keeping stdout clean
       const htmlRes = await runCli([
         "trend",
         EXAMPLE_BEFORE_CSV,
@@ -572,7 +572,7 @@ describe("geo-evidence v0.5 CLI (matrix & trend)", () => {
       assert.match(htmlContent, /field-notes-A/);
       assert.match(htmlContent, /field-notes-B/);
 
-      // 不可比轮次（时间倒序）返回退出码 0 且抑制 deltaPp
+      // Non-comparable rounds (reverse chronological order) return exit code 0 and suppress deltaPp
       const incompRes = await runCli([
         "trend",
         EXAMPLE_AFTER_CSV,
@@ -585,7 +585,7 @@ describe("geo-evidence v0.5 CLI (matrix & trend)", () => {
       assert.equal(incompParsed.overall[1].comparable, false);
       assert.equal(incompParsed.overall[1].deltaPp, null);
 
-      // 禁止覆盖任一输入文件（含第 3 个输入以及相对路径、..、软链接、硬链接别名）
+      // Reject overwriting any input file (including the 3rd input and relative, .., symlink, and hardlink aliases)
       const unsafeOutputs = [
         r1File,
         path.relative(process.cwd(), r1File),
@@ -609,7 +609,7 @@ describe("geo-evidence v0.5 CLI (matrix & trend)", () => {
       assert.equal(await readFile(r2File, "utf8"), afterRaw);
       assert.equal(await readFile(r3File, "utf8"), round3Raw);
 
-      // 仅读取本地文件；缺失文件、URL 路径、畸形 CSV 与不可写输出均返回退出码 1
+      // Read local files only, returning exit code 1 for missing files, URL paths, malformed CSV, or unwritable output
       const missingRes = await runCli([
         "trend",
         path.join(tmpDir, "missing.csv"),

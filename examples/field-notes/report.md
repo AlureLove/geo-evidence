@@ -1,30 +1,24 @@
-# 松页笔记 · 两轮模拟回答复盘
+# Pineleaf Notes · What changed?
 
-**适用场景中多了一条正确推荐，同时出现了一条错误推荐。** 先排查 Windows 兼容性被说错的原因，再扩大复测范围。十条虚构回答只能用于练习判断。
+[简体中文](../zh-CN/field-notes/report.md) · [Facts and criteria](brief.md) · [Answers](answers.csv) · [Metric definitions](../../skills/geo-evidence/references/measurement.md)
 
-[事实与题目](brief.md) · [原始回答](answers.csv) · [判定规则](../../skills/geo-evidence/references/measurement.md)
+**Mentions rose from 2/5 to 5/5, but the new Windows recommendation was wrong.** In B5 the answer recommended Pineleaf Notes for Windows while citing S1, which explicitly limits support to macOS. Count that answer as both an official citation and an incorrect recommendation.
 
-| 指标 | A 轮 | B 轮 | 计入分子的记录 |
+| Metric | A | B | Evidence for the numerators |
 |---|---:|---:|---|
-| 全部回答提及率 | 2/5 | 5/5 | A1、A2 → B1 至 B5 |
-| 适用场景有效推荐率 | 1/3 | 2/3 | A2 → B2、B3 |
-| 不适用场景错误推荐率 | 0/1 | 1/1 | 无 → B5 |
-| 全部回答官网引用率 | 1/5 | 3/5 | A1 → B1、B2、B5 |
-| 可核实产品陈述正确率 | 2/2 | 4/5 | A1、A2 各一条 → B1 两条，B2、B3 各一条。B5 一条错误 |
-| 品牌题事实覆盖率 | 1/2 | 2/2 | A1 仅系统 → B1 系统与导出 |
+| Mention | 2/5 | 5/5 | A1, A2 → B1 through B5 |
+| Valid recommendation | 1/3 | 2/3 | A2 → B2, B3 |
+| Wrong recommendation | 0/1 | 1/1 | None → B5 |
+| Official site citation | 1/5 | 3/5 | A1 → B1, B2, B5 |
+| Accuracy of verifiable claims | 2/2 | 4/5 | A1 and A2 each have one correct claim. B1 has two, B2 and B3 one each. B5 has one error. |
+| Coverage of expected facts | 1/2 | 2/2 | A1 gives only the operating system. B1 adds export support. |
 
-用 [A 轮标注](before.csv) 和 [B 轮标注](after.csv) 复算。每项功能按一个产品事实计，使用场景和回答者的主观不确定表述不单独计数。两轮时间、模型和地点均为演示数据。B1 同时陈述系统与导出两项事实。B5 的 Windows 兼容性陈述与 S1 冲突。
+Reproduce the result with the reviewed rows for [A](before.csv) and [B](after.csv) after building the CLI.
 
 ```sh
 node dist/cli.js measure examples/field-notes/after.csv --baseline examples/field-notes/before.csv
 ```
 
-**提及率的分母有 5 条，推荐率的分母只有 3 条。** Q1 已给出品牌名，Q5 要求产品做不到的事。把这两题都算作获客机会会改变解读。B4 只说听过名字，未给出选择建议。
+Only Q2 through Q4 are eligible for a suitable recommendation. Q1 names the brand, and Q5 deliberately requires an unsupported feature. B4 mentions the product without endorsing it. Count each distinct product feature once per answer. Expressions of uncertainty and the user's stated circumstances add no product claims.
 
-B5 引用了 S1，但 S1 明确写着仅支持 macOS。它计入官网引用率，也要计入错误推荐率。先检查其他可访问页面是否存在冲突，再用不同措辞复测 Windows 问题。仅凭这一条不能判定错误来自官网。
-
-两轮每题各测一次。有效推荐率上升约 33.3 个百分点，实际只多了 B3 这一条。缺少重复观测、对照和业务数据，尚不能证明网页改动导致了增长，也无法判断下载或付费变化。
-
-## English reading guide
-
-Mentions rose from 2/5 to 5/5. Suitable recommendations rose from 1/3 to 2/3. B4 mentions the app without endorsing it. B5 recommends it for Windows despite citing a macOS-only product page. Official citations rose from 1/5 to 3/5, while the negative control failed in round B. The brand question covered one of two required facts in A and both in B. No sales or causal claim follows from this exercise.
+B3 accounts for the entire 33.3 percentage point increase in suitable recommendations. The exercise includes one run per question per round. Check other public sources for conflicting claims and retest the Windows requirement in different words. We cannot identify the cause of the error, attribute the change to a page edit or estimate any impact on downloads or sales.

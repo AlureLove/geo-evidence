@@ -126,7 +126,7 @@ function daysInMonth(year: number, month: number): number {
   }
 }
 
-// 严格校验 ISO-8601 时间戳或日期（拒绝如 2 月 30 日的静默回绕），日期按当天 UTC 区间处理避免误判同日逆序
+// Strictly validate ISO-8601 timestamps or dates (rejecting silent rollovers like Feb 30) and treat date-only values as their full UTC day range to avoid false same-day ordering errors.
 function parseRunAtInterval(
   raw: string
 ): { startMs: number; endMs: number } | null {
@@ -241,7 +241,7 @@ function summarizeRows(rows: RunRow[]): Summary {
     const runId = cell(row, "run_id");
     promptIds.add(cell(row, "prompt_id"));
 
-    // 无论状态是否有效，均校验计划期的 expected_fact_slots 格式以保证基线可比性检查可靠
+    // Validate the planned expected_fact_slots format regardless of status validity to keep baseline comparability checks reliable.
     const expectedSlots = parseOptionalCount(
       cell(row, "expected_fact_slots"),
       "expected_fact_slots",
@@ -262,7 +262,7 @@ function summarizeRows(rows: RunRow[]): Summary {
     const recommended = cell(row, "explicitly_recommended").toLowerCase();
     const constraintsMatch = cell(row, "constraints_match").toLowerCase();
 
-    // 提及率：所有有效回答为分母
+    // Mention rate uses all valid responses as the denominator.
     metrics.mention.denominator += 1;
     metrics.mention.denominatorIds.push(runId);
     if (brandMentioned === "yes") {
@@ -272,7 +272,7 @@ function summarizeRows(rows: RunRow[]): Summary {
       metrics.mention.unknownIds.push(runId);
     }
 
-    // 官网引用率：所有有效回答为分母
+    // Official-site citation rate uses all valid responses as the denominator.
     metrics.officialCitation.denominator += 1;
     metrics.officialCitation.denominatorIds.push(runId);
     if (officialCited === "yes") {
@@ -282,7 +282,7 @@ function summarizeRows(rows: RunRow[]): Summary {
       metrics.officialCitation.unknownIds.push(runId);
     }
 
-    // 有效推荐率：仅限 discovery 有效回答，明确推荐且满足全部硬要求才计为正例
+    // Valid recommendation rate applies only to valid discovery responses, counting explicit recommendations that satisfy all hard requirements as positives.
     if (promptType === "discovery") {
       metrics.recommendation.denominator += 1;
       metrics.recommendation.denominatorIds.push(runId);
@@ -297,7 +297,7 @@ function summarizeRows(rows: RunRow[]): Summary {
       }
     }
 
-    // 错误推荐率：仅限 negative 有效回答，明确推荐且不符合硬要求才计为正例
+    // Erroneous recommendation rate applies only to valid negative responses, counting explicit recommendations that violate hard requirements as positives.
     if (promptType === "negative") {
       metrics.wrongRecommendation.denominator += 1;
       metrics.wrongRecommendation.denominatorIds.push(runId);
@@ -312,7 +312,7 @@ function summarizeRows(rows: RunRow[]): Summary {
       }
     }
 
-    // 事实正确率按可核实陈述数加权，无法核实陈述单列统计
+    // Fact accuracy rate is weighted by verifiable claims, with unverifiable claims tracked separately.
     const correctClaims = parseOptionalCount(
       cell(row, "correct_claims"),
       "correct_claims",
@@ -344,11 +344,11 @@ function summarizeRows(rows: RunRow[]): Summary {
         }
       }
     } else if (correctClaims !== null || incorrectClaims !== null) {
-      // 仅填写了正确/错误陈述之一时无法确定分母，单列未知且不计为正例
+      // When only one of correct or incorrect claims is filled, the denominator is unknown, so track it separately as unknown and do not count it as positive.
       metrics.accuracy.unknownIds.push(runId);
     }
 
-    // 事实覆盖率：按适用的预期事实槽位加权；定义了槽位但缺少答对数时保留分母并记入未知
+    // Fact coverage rate is weighted by applicable expected fact slots, keeping the denominator and recording unknown when slots are defined without a matched count.
     const correctSlots = parseOptionalCount(
       cell(row, "correct_fact_slots"),
       "correct_fact_slots",
@@ -771,7 +771,7 @@ function checkComparability(
     warnings.push(chronologyWarning);
   }
 
-  // 兜底校验完整的 14 列可比性多重集（含跨 campaign 组合与 expected_fact_slots），确保无漏网差异
+  // Perform a fallback check on the full 14-column comparability multiset (including cross-campaign combinations and expected_fact_slots) so no mismatch slips through.
   const fullKey = (row: RunRow): string =>
     JSON.stringify([
       ...FULL_COMPARABILITY_FIELDS.map((field) =>
@@ -831,7 +831,7 @@ function computeDeltaPp(
       continue;
     }
 
-    // 用通分分子计算百分点差值，避免如 (0.7 - 0.6) * 100 的二进制浮点误差
+    // Compute percentage-point deltas via common-denominator numerators to avoid binary floating-point errors like (0.7 - 0.6) * 100.
     const denomProduct = currMetric.denominator * baseMetric.denominator;
     const crossCurr = currMetric.numerator * baseMetric.denominator;
     const crossBase = baseMetric.numerator * currMetric.denominator;

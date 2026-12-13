@@ -92,7 +92,7 @@ function validateIsoTimestamp(raw: unknown, recordLabel: string): string {
   const tzHour = match[9] !== undefined ? Number(match[9]) : 0;
   const tzMinute = match[10] !== undefined ? Number(match[10]) : 0;
 
-  // 严格校历校验，防止 Date.parse 对 2 月 30 日等非法日期静默回绕
+  // Strictly validate calendar dates to prevent Date.parse from silently rolling over invalid dates like Feb 30.
   if (
     month < 1 ||
     month > 12 ||
@@ -131,7 +131,7 @@ function validateCitationUrl(raw: unknown, recordLabel: string): string {
     throw new UsageError(`${recordLabel}: citation URL must not be empty.`);
   }
 
-  // 先检查原始 authority 中的 @，避免在报错中回显内嵌凭据并拦截空凭据 @ 形式
+  // Check the raw authority for @ first to avoid echoing embedded credentials in errors and to reject empty-credential @ forms.
   const schemeIdx = trimmed.indexOf("://");
   if (schemeIdx > 0) {
     const authority = trimmed.slice(schemeIdx + 3).split(/[/?#\\]/, 1)[0] ?? "";
@@ -172,7 +172,7 @@ function parseImportRecords(
   try {
     parsed = JSON.parse(recordsJson);
   } catch {
-    // 不回显原始 JSON 片段，避免泄露潜在敏感内容
+    // Do not echo raw JSON snippets to avoid leaking potentially sensitive content.
     throw new UsageError("Answer records JSON is not valid JSON.");
   }
 
@@ -264,7 +264,7 @@ async function createExclusiveOutputDir(
   resolvedOutputDir: string,
   displayOutputDir: string
 ): Promise<string> {
-  // 先用 lstat 拦截已有目录、文件或悬空软链接，防止覆盖已有证据
+  // Use lstat first to block existing directories, files, or dangling symlinks and prevent overwriting existing evidence.
   let exists = true;
   try {
     await lstat(resolvedOutputDir);
@@ -374,7 +374,7 @@ function collectRecordedCitationUrls(
 }
 
 function buildReviewPrompt(input: ReviewPromptInput): string {
-  // 仅向复核模型暴露必要字段，避免整行元数据或无关扩展列外泄
+  // Expose only required fields to the review model to avoid leaking full-row metadata or unrelated extra columns.
   const untrustedPayload = JSON.stringify(
     {
       source_question: input.sourceQuestion,
@@ -423,7 +423,7 @@ export async function importAnswers(
     throw new UsageError("Output directory is required.");
   }
 
-  // 所有输入校验在创建目录或写盘前完成，避免失败时留下半成品目录
+  // Complete all input validation before creating directories or writing to disk so failures leave no partial directories behind.
   const planRows = parseRuns(planCsv, "plan");
   const planRunIds = new Set<string>();
 
@@ -478,7 +478,7 @@ export async function importAnswers(
       "utf8"
     );
 
-    // 显式清空所有复核标注列，确保导入产物必须经过复核后才能参与 measure
+    // Explicitly clear all review annotation columns so imported artifacts must be reviewed before entering measure.
     outputRows.push({
       ...row,
       run_at: record.runAt,
@@ -794,7 +794,7 @@ export async function prepareReview(captureDir: string, facts: string): Promise<
   }
 
   const planCsv = serializeRuns(reviewRows);
-  // 用标准计划解析器自检输出，保证可直接交给 matrix 生成复核建议
+  // Self-check the output with the standard plan parser to ensure it can be passed directly to matrix for review suggestions.
   parseRuns(planCsv, "plan");
   return planCsv;
 }

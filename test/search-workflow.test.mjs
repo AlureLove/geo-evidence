@@ -87,8 +87,8 @@ test("consumer imports stay unreviewed and review proposals never overwrite orig
     assert.equal(response.code, 0, response.stderr);
     const rows = parseRuns(await read(output), "plan");
     assert.deepEqual(rows.map(row => row.run_id), ["A1", "A2"]);
-    assert.ok(rows[0].prompt_text.includes("导出格式我不确定"));
-    assert.ok(rows[0].prompt_text.includes("https://songye.example/product"));
+    assert.ok(rows[0].prompt_text.includes("I am unsure about export formats"));
+    assert.ok(rows[0].prompt_text.includes("https://pineleaf.example/product"));
     assert.notEqual((await runCli([...prepare, runs])).code, 0);
     assert.equal(await read(runs), original);
   } finally {

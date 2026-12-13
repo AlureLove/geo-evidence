@@ -1,0 +1,14 @@
+[
+  {
+    "platform": "demo",
+    "model": "cedar",
+    "endpoint": "https://cedar.example/v1/chat/completions",
+    "keyEnv": "GEO_CEDAR_API_KEY"
+  },
+  {
+    "platform": "demo",
+    "model": "birch",
+    "endpoint": "https://birch.example/v1/chat/completions",
+    "keyEnv": "GEO_BIRCH_API_KEY"
+  }
+]

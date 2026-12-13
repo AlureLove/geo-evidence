@@ -36,7 +36,7 @@ function makeMatrixPlanRow(overrides = {}) {
 }
 
 function runCliWithEnv(args, extraEnv = {}) {
-  // 隔离宿主机环境中的 GEO_*_API_KEY，确保测试结果完全确定
+  // Isolate host GEO_*_API_KEY environment variables to keep test results fully deterministic
   const env = { ...process.env };
   for (const key of Object.keys(env)) {
     if (key.startsWith("GEO_") && key.endsWith("_API_KEY")) {
@@ -202,7 +202,7 @@ describe("probe CLI argument parsing and help", () => {
       ["probe", "--targets="],
       ["probe", "--targets=   "],
       ["probe", "--targets", "--live"],
-      // --live 仅限 probe 使用
+      // --live is restricted to probe only
       ["matrix", "plan.csv", "--targets", "targets.json", "--dry-run", "--live"],
       ["collect", "plan.csv", "--endpoint", "https://example.com/v1", "-o", "out", "--live"],
       ["audit", "https://example.com/", "--live"],
@@ -277,7 +277,7 @@ describe("probe CLI execution", () => {
         assert.match(res.stderr, /Usage error:/);
       }
 
-      // 不存在的文件 -> code 1
+      // Missing file -> code 1
       const missingRes = await runCliWithEnv([
         "probe",
         "--targets",
@@ -285,13 +285,13 @@ describe("probe CLI execution", () => {
       ]);
       assert.equal(missingRes.code, 1);
 
-      // 非法 JSON -> code 1
+      // Invalid JSON -> code 1
       const badJsonPath = path.join(tmpDir, "bad.json");
       await writeFile(badJsonPath, '{"broken": true', "utf8");
       const badJsonRes = await runCliWithEnv(["probe", "--targets", badJsonPath]);
       assert.equal(badJsonRes.code, 1);
 
-      // 非法 provider -> code 1
+      // Invalid provider -> code 1
       const badProviderPath = path.join(tmpDir, "bad-provider.json");
       await writeFile(
         badProviderPath,
@@ -365,7 +365,7 @@ describe("probe CLI execution", () => {
         "utf8"
       );
 
-      // 所有密钥就绪/无需密钥：离线模式返回 0，绝不发请求，不泄露 URL 或密钥
+      // All keys ready or no key needed: offline mode returns 0, never sends requests, and never leaks URLs or keys
       const okText = await runCliWithEnv(["probe", "--targets", targetsPath], {
         GEO_PROBE_OPENAI_API_KEY: secretKey,
       });
@@ -388,7 +388,7 @@ describe("probe CLI execution", () => {
         assert.equal(okText.stderr.includes(secret), false);
       }
 
-      // JSON 模式输出原始数组
+      // JSON mode outputs a raw array
       const okJson = await runCliWithEnv([
         "probe",
         `--targets=${targetsPath}`,
@@ -423,7 +423,7 @@ describe("probe CLI execution", () => {
         citations: 0,
       });
 
-      // 缺少密钥：仍完整输出报告，之后退出码为 1
+      // Missing key: still outputs the full report, then exits with code 1
       const missingText = await runCliWithEnv(["probe", "--targets", targetsPath]);
       assert.equal(missingText.code, 1);
       assert.equal(server.requests.length, 0);
@@ -487,7 +487,7 @@ describe("probe CLI execution", () => {
     }, "/v1/responses");
 
     try {
-      // 全部成功场景 -> exit 0
+      // All-success scenario -> exit 0
       const allOkTargets = path.join(tmpDir, "all-ok.json");
       await writeFile(
         allOkTargets,
@@ -522,7 +522,7 @@ describe("probe CLI execution", () => {
         assert.equal(allOkRes.stderr.includes(secret), false);
       }
 
-      // 混合状态（ok + error + skipped）-> 先输出完整报告再退出 1
+      // Mixed statuses (ok + error + skipped) -> output full report first, then exit 1
       const mixedTargets = path.join(tmpDir, "mixed.json");
       await writeFile(
         mixedTargets,
@@ -625,7 +625,7 @@ describe("matrix CLI dry-run provider preview and usage output", () => {
         "utf8"
       );
 
-      // 纯 legacy 目标：输出与 v0.5 保持完全一致，不含 provider/search 标签
+      // Legacy-only target: output matches v0.5 exactly without provider/search labels
       const legacyTargetsPath = path.join(tmpDir, "legacy-targets.json");
       await writeFile(
         legacyTargetsPath,
@@ -650,7 +650,7 @@ describe("matrix CLI dry-run provider preview and usage output", () => {
       assert.equal(legacyRes.stdout.includes("provider="), false);
       assert.equal(legacyRes.stdout.includes("search="), false);
 
-      // 混合 legacy + 显式 provider 目标
+      // Mixed legacy + explicit provider targets
       const mixedTargetsPath = path.join(tmpDir, "mixed-targets.json");
       await writeFile(
         mixedTargetsPath,
@@ -764,7 +764,7 @@ describe("matrix CLI dry-run provider preview and usage output", () => {
       const planPath = path.join(tmpDir, "plan.csv");
       await writeFile(planPath, serializeRuns([makeMatrixPlanRow()]), "utf8");
 
-      // 1. Legacy 目标（未显式配置 provider）：不输出 Usage / Estimated USD
+      // 1. Legacy target (no explicit provider configured): omit Usage / Estimated USD
       const legacyTargetsPath = path.join(tmpDir, "legacy.json");
       await writeFile(
         legacyTargetsPath,
@@ -790,7 +790,7 @@ describe("matrix CLI dry-run provider preview and usage output", () => {
       assert.equal(legacyRes.stdout.includes("Usage:"), false);
       assert.equal(legacyRes.stdout.includes("Estimated USD:"), false);
 
-      // 2. 显式 provider + 部分定价（2/2 上报 token，1/2 有定价）
+      // 2. Explicit provider with partial pricing (2/2 report tokens, 1/2 has pricing)
       const partialPriceTargetsPath = path.join(tmpDir, "partial-price.json");
       await writeFile(
         partialPriceTargetsPath,
@@ -832,7 +832,7 @@ describe("matrix CLI dry-run provider preview and usage output", () => {
         /Estimated USD: \$0\.0020 \(partial, 1\/2 runs priced; excludes tools, not a bill\)\./
       );
 
-      // 3. 显式 provider 但服务端未返回 usage：不得输出虚假 0 token 或 $0
+      // 3. Explicit provider without server usage: never output fake 0 tokens or $0
       const noUsageTargetsPath = path.join(tmpDir, "no-usage.json");
       await writeFile(
         noUsageTargetsPath,
@@ -868,7 +868,7 @@ describe("matrix CLI dry-run provider preview and usage output", () => {
       assert.equal(noUsageRes.stdout.includes("0 output"), false);
       assert.equal(noUsageRes.stdout.includes("$0"), false);
 
-      // 4. 显式 provider 部分失败：退出码 1，同时准确标注 token 与定价均为 partial (1/2)
+      // 4. Partial failure with explicit provider: exit code 1 while marking both token and pricing as partial (1/2)
       const partialFailTargetsPath = path.join(tmpDir, "partial-fail.json");
       await writeFile(
         partialFailTargetsPath,

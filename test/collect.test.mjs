@@ -135,23 +135,23 @@ describe("runs CSV contract", () => {
     assert.equal(parsed[0].custom_owner, "qa-team");
     assert.equal(parsed[0].expected_fact_slots, "2");
 
-    // 序列化后重新解析，原文和扩展列均应保持一致
+    // Original text and extension columns must remain identical after serialization and re-parsing
     const roundTrip = parseRuns(serializeRuns(parsed), "plan");
     assert.equal(roundTrip[0].prompt_text, exactMultilinePrompt);
     assert.equal(roundTrip[0].custom_owner, "qa-team");
   });
 
   it("rejects malformed CSV, duplicate/missing headers, empty data, duplicate run_id, inconsistent prompt metadata, and recycled plan rows", () => {
-    // 空输入与仅表头
+    // Empty input and header-only input
     assert.throws(() => parseRuns("", "plan"), UsageError);
     assert.throws(() => parseRuns("\uFEFF   \r\n", "plan"), UsageError);
     assert.throws(() => parseRuns(`${RUN_COLUMNS.join(",")}\n`, "plan"), UsageError);
 
-    // 畸形引号与列数不匹配
+    // Malformed quotes and column count mismatch
     assert.throws(() => parseRuns(`${RUN_COLUMNS.join(",")}\n"unclosed`, "plan"), UsageError);
     assert.throws(() => parseRuns(`${RUN_COLUMNS.join(",")}\na,b,c\n`, "plan"), UsageError);
 
-    // 重复表头与缺失标准列
+    // Duplicate headers and missing standard columns
     const dupHeaderCsv = `${RUN_COLUMNS.join(",")},run_id\n${RUN_COLUMNS.map(() => "x").join(",")},y\n`;
     assert.throws(() => parseRuns(dupHeaderCsv, "plan"), UsageError);
     const colsWithoutNotes = RUN_COLUMNS.filter((col) => col !== "review_notes");
@@ -159,7 +159,7 @@ describe("runs CSV contract", () => {
     const missingColCsv = `${colsWithoutNotes.join(",")}\n${colsWithoutNotes.map((col) => planSample[col]).join(",")}\n`;
     assert.throws(() => parseRuns(missingColCsv, "plan"), /missing required column/i);
 
-    // 重复 run_id
+    // Duplicate run_id
     assert.throws(
       () =>
         parseRuns(
@@ -169,7 +169,7 @@ describe("runs CSV contract", () => {
       UsageError
     );
 
-    // 同 campaign_id + prompt_set_version + prompt_id 下 prompt_text 或 prompt_type 不一致
+    // Mismatched prompt_text or prompt_type for the same campaign_id + prompt_set_version + prompt_id
     assert.throws(
       () =>
         parseRuns(
@@ -193,7 +193,7 @@ describe("runs CSV contract", () => {
       UsageError
     );
 
-    // 不同 prompt_set_version 允许同名 prompt_id 更新题目
+    // Different prompt_set_version allows updating the prompt under the same prompt_id
     const multiVersion = parseRuns(
       serializeRuns([
         makePlanRow({ run_id: "r1", prompt_set_version: "v1", prompt_text: "Old text" }),
@@ -203,7 +203,7 @@ describe("runs CSV contract", () => {
     );
     assert.equal(multiVersion.length, 2);
 
-    // 非法 prompt_type 与必填列缺失
+    // Invalid prompt_type and missing required columns
     assert.throws(
       () => parseRuns(serializeRuns([makePlanRow({ prompt_type: "other" })]), "plan"),
       UsageError
@@ -213,7 +213,7 @@ describe("runs CSV contract", () => {
       UsageError
     );
 
-    // 计划表拒绝复用已有执行状态、时间戳、证据或复核标注
+    // Plan table rejects reusing existing execution status, timestamps, evidence, or review annotations
     const recycledCases = [
       { run_status: "valid" },
       { run_status: "error" },
@@ -267,15 +267,15 @@ describe("runs CSV contract", () => {
     assert.equal(validMixed.length, 4);
 
     const invalidReviewedCases = [
-      // 状态为空或非法
+      // Empty or invalid status
       makeReviewedRow({ run_status: "" }),
       makeReviewedRow({ run_status: "done" }),
-      // valid 行缺少人工标签
+      // valid row missing manual labels
       makeReviewedRow({ brand_mentioned: "" }),
       makeReviewedRow({ official_site_cited: "N/A" }),
       makeReviewedRow({ explicitly_recommended: "" }),
       makeReviewedRow({ constraints_match: "" }),
-      // 明确推荐必须同时提及品牌且约束不为 N/A
+      // Explicit recommendation requires mentioning the brand and non-N/A constraints
       makeReviewedRow({
         brand_mentioned: "no",
         explicitly_recommended: "yes",
@@ -286,13 +286,13 @@ describe("runs CSV contract", () => {
         explicitly_recommended: "yes",
         constraints_match: "N/A",
       }),
-      // 计数非负整数、槽位配对且 correct <= expected
+      // Counts must be non-negative integers, slots must be paired, and correct <= expected
       makeReviewedRow({ expected_fact_slots: "-1", correct_fact_slots: "0" }),
       makeReviewedRow({ expected_fact_slots: "2.5", correct_fact_slots: "1" }),
       makeReviewedRow({ expected_fact_slots: "2", correct_fact_slots: "3" }),
       makeReviewedRow({ expected_fact_slots: "2", correct_fact_slots: "" }),
       makeReviewedRow({ expected_fact_slots: "", correct_fact_slots: "1" }),
-      // 三项 claims 必须同时填写或同时缺省
+      // All three claims fields must be either all present or all omitted
       makeReviewedRow({
         correct_claims: "1",
         incorrect_claims: "",
@@ -364,7 +364,7 @@ describe("collectRuns", () => {
           return;
         }
 
-        // 第 2 次请求开始时，第 1 条结果必须已经增量落盘且第 2 条仍为 not_run
+        // When the 2nd request starts, the 1st result must already be incrementally flushed and the 2nd must still be not_run
         midRunCsvSnapshot = await readFile(path.join(outDir, "runs.csv"), "utf8");
         assert.equal(payload.model, "model-b");
         res.writeHead(200, { "content-type": "application/json" });
@@ -416,7 +416,7 @@ describe("collectRuns", () => {
       assert.equal(maxInFlight, 1);
       assert.equal(server.requests.length, 2);
 
-      // 确认中间增量快照已记录第 1 行 valid 且第 2 行 not_run
+      // Verify the intermediate incremental snapshot records row 1 as valid and row 2 as not_run
       assert.match(midRunCsvSnapshot, /answers\/0001\.json/);
       assert.match(midRunCsvSnapshot, /,not_run,/);
 
@@ -425,10 +425,10 @@ describe("collectRuns", () => {
       assert.match(finalCsv, /keep-me/);
       assert.match(finalCsv, /keep-me-2/);
 
-      // 未人工复核前，reviewed 模式必须拒绝（标签全为空）
+      // reviewed mode must reject before manual review (all labels empty)
       assert.throws(() => parseRuns(finalCsv, "reviewed"), UsageError);
 
-      // 使用安全数字文件名，未受 run_id 中的 "../" 路径穿越影响
+      // Use safe numeric filenames unaffected by "../" path traversal in run_id
       const answerFiles = (await readdir(path.join(outDir, "answers"))).sort();
       assert.deepEqual(answerFiles, ["0001.json", "0002.json"]);
 
@@ -448,7 +448,7 @@ describe("collectRuns", () => {
       assert.equal("provider_model" in ans2, false);
       assert.equal(ans2.answer, "Second answer without provider model.");
 
-      // 验证不传 apiKey 时不发送 Authorization 请求头
+      // Verify Authorization header is not sent when apiKey is omitted
       const noAuthDir = path.join(tmpDir, "no-auth-out");
       const noAuthServer = await startMockServer((req, res) => {
         assert.equal(req.headers.authorization, undefined);
@@ -585,11 +585,11 @@ describe("collectRuns", () => {
       });
 
       assert.deepEqual(summary, { total: 8, succeeded: 1, failed: 7 });
-      // 每条仅发起 1 次请求，零重试，且绝不跟随重定向
+      // Issue exactly 1 request per item with zero retries and never follow redirects
       assert.equal(server.requests.length, 8);
       assert.equal(redirectTargetHits, 0);
 
-      // 只有最后一条成功行产出答案证据文件
+      // Only the last successful row produces an answer evidence file
       const answerFiles = await readdir(path.join(outDir, "answers"));
       assert.deepEqual(answerFiles, ["0008.json"]);
 
@@ -629,7 +629,7 @@ describe("collectRuns", () => {
     try {
       const validPlan = serializeRuns([makePlanRow()]);
 
-      // 非法 endpoint（非 HTTPS 非回环、内嵌凭据、query/fragment token）且不泄露凭据
+      // Invalid endpoints (non-HTTPS non-loopback, embedded credentials, query/fragment tokens) without leaking credentials
       const badEndpoints = [
         { url: "http://api.example.com/v1/chat/completions", secret: null },
         { url: "ftp://127.0.0.1/v1/chat/completions", secret: null },
@@ -655,7 +655,7 @@ describe("collectRuns", () => {
         );
       }
 
-      // 计划表校验失败（new_session 非 yes / 损坏 CSV）在请求前失败且不创建目录
+      // Plan validation failures (new_session not yes / corrupted CSV) fail before any request without creating directories
       const badSessionPlan = serializeRuns([makePlanRow({ new_session: "no" })]);
       await assert.rejects(
         () =>
@@ -675,7 +675,7 @@ describe("collectRuns", () => {
       );
       await assert.rejects(() => stat(unusedOutDir), { code: "ENOENT" });
 
-      // 拒绝覆盖已有目录或已有文件，原有内容完好无损
+      // Refuse to overwrite existing directories or files, leaving original contents intact
       await assert.rejects(
         () =>
           collectRuns(validPlan, {
@@ -696,7 +696,7 @@ describe("collectRuns", () => {
       );
       assert.equal(await readFile(existingFile, "utf8"), "file-not-dir");
 
-      // 上述所有前置校验失败期间，不得发出任何 HTTP 请求
+      // No HTTP requests may be issued during any of the preflight validation failures above
       assert.equal(server.requests.length, 0);
     } finally {
       await server.close();

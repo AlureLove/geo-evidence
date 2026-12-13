@@ -127,7 +127,7 @@ describe("previewMatrix", () => {
       },
     ]);
 
-    // 计划表约束：单 campaign、单 prompt_set_version、单输入 (platform, model)、new_session=yes、product_surface=api
+    // Plan table constraints: single campaign, single prompt_set_version, single input (platform, model), new_session=yes, product_surface=api
     const badPlans = [
       serializeRuns([makeMatrixPlanRow({ new_session: "no" })]),
       serializeRuns([makeMatrixPlanRow({ product_surface: "web" })]),
@@ -153,7 +153,7 @@ describe("previewMatrix", () => {
       assert.throws(() => previewMatrix(badPlan, validTargets), UsageError);
     }
 
-    // 目标配置校验及防回显检查
+    // Target configuration validation and anti-echo checks
     const badTargetCases = [
       {
         raw: '{"bad":"sk-malformed-json-secret"',
@@ -477,7 +477,7 @@ describe("collectMatrix", () => {
         { service: "B", model: "open-model", prompt: "Second prompt", auth: undefined },
       ]);
 
-      // 中间增量快照已写入第 1 条结果且后续条目仍为 not_run
+      // Intermediate incremental snapshot has written the 1st result while subsequent rows remain not_run
       assert.match(midRunCsvSnapshot, /answers\/0001\.json/);
       assert.match(midRunCsvSnapshot, /,not_run,/);
 
@@ -494,7 +494,7 @@ describe("collectMatrix", () => {
       assert.match(finalCsv, /keep-1/);
       assert.match(finalCsv, /keep-2/);
 
-      // 人工复核列保持空白，未经复核前 reviewed 模式拒绝
+      // Manual review columns remain blank and reviewed mode rejects before review
       assert.throws(() => parseRuns(finalCsv, "reviewed"), UsageError);
 
       const answerFiles = (await readdir(path.join(outDir, "answers"))).sort();
@@ -558,7 +558,7 @@ describe("collectMatrix", () => {
         keyEnv: "GEO_ALPHA_API_KEY",
       };
 
-      // 末尾目标缺少环境变量密钥
+      // Last target is missing its environment variable API key
       await assert.rejects(
         () =>
           collectMatrix(
@@ -580,7 +580,7 @@ describe("collectMatrix", () => {
         UsageError
       );
 
-      // 末尾目标密钥包含换行符且不泄露密钥值
+      // Last target key contains a newline without leaking the secret value
       const injectedKey = "sk-final-secret-key\nX-Injected: yes";
       await assert.rejects(
         () =>
@@ -611,7 +611,7 @@ describe("collectMatrix", () => {
         }
       );
 
-      // 末尾目标密钥为空白
+      // Last target key is blank
       await assert.rejects(
         () =>
           collectMatrix(
@@ -636,7 +636,7 @@ describe("collectMatrix", () => {
         UsageError
       );
 
-      // 末尾目标 URL 非法且含内嵌凭据
+      // Last target URL is invalid and contains embedded credentials
       await assert.rejects(
         () =>
           collectMatrix(
@@ -662,12 +662,12 @@ describe("collectMatrix", () => {
         }
       );
 
-      // 输出目录未创建，且未发送任何请求
+      // Output directory is not created and no requests are sent
       await assert.rejects(() => stat(unusedOutDir), { code: "ENOENT" });
       assert.equal(serverA.requests.length, 0);
       assert.equal(serverB.requests.length, 0);
 
-      // 已有输出目录拒绝覆盖且不发请求
+      // Refuse to overwrite existing output directory without sending requests
       await assert.rejects(
         () =>
           collectMatrix(planCsv, JSON.stringify([validFirst]), {

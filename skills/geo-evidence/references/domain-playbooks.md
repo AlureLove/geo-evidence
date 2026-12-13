@@ -1,41 +1,41 @@
-# 行业适配
+# Domain playbooks
 
-选择与当前业务有关的行，不强制所有项目建立地图商家、三语站点或预约页面。
+Pick the row that matches the current business. Avoid forcing every project to set up map listings, trilingual sites, or booking pages.
 
-| 业务 | 优先回答的真实问题 | 重要资料／外部入口 | 转化目标 |
+| Business type | Priority real-world questions | Key sources and external touchpoints | Conversion goals |
 |---|---|---|---|
-| 本地餐饮／门店／服务 | 地点、营业、价格、预约、人数／服务条件 | 官方服务或菜单、地图商家、当地实际使用的行业目录 | 电话、路线、确认预约、到店 |
-| SaaS／应用 | 能做什么、支持平台、价格、集成、迁移、限制 | 产品与定价页、文档、更新记录、真实应用商店／集成目录 | 试用、激活、付费、有效咨询 |
-| 开源／开发者产品 | 安装、兼容版本、示例、许可证、常见错误 | 官方仓库、README、版本化文档、包管理器页面 | 安装、下载、有效使用 |
-| 电商 | 规格、适配、库存、价格、配送、退换 | 产品页、真实商品数据源、适用平台 feed | 加购、支付、履约、退货后的有效订单 |
-| 内容／研究／专业服务 | 原创结论、作者能力、证据、方法、适用边界 | 作者页、原始研究／案例、资质、可信引用 | 阅读、订阅、下载、有效线索 |
+| Local dining, retail, and services | Location, hours, pricing, booking, party size and service terms | Official service pages or menus, map listings, local directories actually used in that market | Calls, directions, confirmed bookings, store visits |
+| SaaS and apps | Capabilities, supported platforms, pricing, integrations, migration, limitations | Product and pricing pages, documentation, changelogs, real app stores and integration directories | Trials, activations, paid upgrades, qualified inquiries |
+| Open source and developer tools | Installation, version compatibility, examples, license, common errors | Official repository, README, versioned docs, package registry pages | Installs, downloads, active usage |
+| E-commerce | Specs, compatibility, stock, pricing, shipping, returns | Product pages, live product data feeds, relevant marketplace feeds | Add-to-cart, checkout, fulfillment, net orders after returns |
+| Content, research, and professional services | Original findings, author credentials, evidence, methodology, scope limits | Author pages, primary research or case studies, credentials, credible citations | Reads, subscriptions, downloads, qualified leads |
 
-## 内容建模
+## Content modeling
 
-可选择现有 CMS、受控表格或版本化的 JSON/YAML 作为共同数据源。字段保留来源、更新时间、生效范围和确认责任人。先利用现有编辑流程，不为了 GEO 额外建设复杂知识平台。
+Use an existing CMS, a controlled spreadsheet, or versioned JSON/YAML as the shared source of truth. Track the source, update timestamp, effective scope, and confirming owner for each field. Build on existing editorial workflows instead of standing up a complex knowledge platform just for GEO.
 
-同一数据驱动页面与机器表示，外部平台则按权限同步／人工核对并记录状态。内部确认不代表第三方已审核发布。
+Drive web pages and machine-readable representations from the same data. Sync or manually verify external platforms within your permissions and log their status. Internal sign-off does not mean a third party has reviewed and published the update.
 
-按问题组织页面，不机械地“一道问题一页”。相同内容应合并。有独立决策价值才拆成规格、价格、案例、交通、教程等页面。第三方证据可来自真实使用、行业活动、编辑报道和用户评价，不采购虚假背书。
+Organize pages around user questions rather than mechanically creating one page per question. Consolidate overlapping content. Split out dedicated pages for specs, pricing, case studies, directions, or tutorials only when each supports an independent decision. Gather third-party evidence from real usage, industry events, editorial coverage, and customer reviews, and never buy fake endorsements.
 
-## 本地业务的特别处理
+## Local business considerations
 
-确认名称、地址、电话、门店 ID 与区域范围，区分分店、共址、迁址和同名商家。优先认领既有条目，避免新建重复资料。
+Confirm the business name, address, phone number, store ID, and service area. Distinguish branches, co-located venues, relocations, and businesses with similar names. Claim existing listings first to avoid creating duplicate profiles.
 
-平台验证尽早与官网工作并行。日常维护特殊营业时间、门店变化、菜单与预约链接。评价邀请面向真实顾客，避免以奖励换取好评或仅邀请满意顾客。
+Start platform verification early in parallel with website updates. Keep holiday hours, location changes, menus, and booking links up to date. Invite genuine customers to leave reviews without offering incentives for positive ratings or filtering only for satisfied buyers.
 
-测试语言与地区贴近客群。例如日本本地业务不能仅用英文监测后宣布本地表现良好。中国用户也不意味着必须选某个特定 AI 平台，先确认目标人群和实际可用渠道。
+Match test languages and regions to the target audience. For a local business in Japan, testing only in English cannot justify claims about local visibility. Likewise, serving users in China does not automatically dictate a specific AI platform. Confirm the target demographic and the channels they actually use first.
 
-## 开发者产品的特别处理
+## Developer product considerations
 
-文档版本、API 行为和安装命令的准确性优先于品牌口号。提供最小可运行示例和明确的弃用／兼容信息。Markdown 与文档索引可能直接服务 coding agent。这类使用价值与消费者搜索排名分开评价。
+Accurate documentation versions, API behavior, and install commands take priority over brand messaging. Provide minimal runnable examples along with clear deprecation and compatibility notes. Markdown docs and doc indexes may serve coding agents directly. Evaluate that utility separately from consumer search rankings.
 
-## 高变动内容
+## Frequently changing content
 
-库存、价格、营业日、软件版本等需标注更新责任和时效。缓存和批量导出会产生滞后，按业务容忍度设刷新策略，不统一指定“一小时刷新”。价格税费、币种和适用地区必须清楚。
+Assign update ownership and freshness expectations for inventory, pricing, operating hours, and software versions. Caches and batch exports introduce lag, so set refresh policies based on business tolerance rather than imposing a universal one-hour refresh rule. Clearly state taxes, currency, and applicable regions for every price.
 
-## 范围与成本
+## Scope and cost
 
-列清页面／条目／语言数量、旧系统兼容工作、内容由谁核实、平台实际操作范围、测试产品与次数、修改回合及维护责任。固定建设、托管、内容更新与监测分项说明。
+Itemize page, entry, and language counts, legacy compatibility work, content verification ownership, external platform scope, tested products and run counts, revision rounds, and ongoing maintenance duties. Break down one-time build work, hosting, content updates, and monitoring as separate line items.
 
-客户只要审计就交付审计。已有合格技术基础时，把预算移向真实缺口，不重复收费建设。不同供应商的报价须先对齐交付范围、账号／代码归属和退出迁移条件，再比较金额。
+Deliver an audit when the client asks only for an audit. When a sound technical foundation already exists, direct budget toward real gaps instead of billing to rebuild it. Before comparing vendor quotes, align deliverable scope, account and code ownership, and exit migration terms.

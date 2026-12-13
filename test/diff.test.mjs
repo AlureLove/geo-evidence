@@ -332,7 +332,7 @@ describe("compareChecks", () => {
       ]
     );
 
-    // 反向（从未知/故障变为明确 fail 或 pass）同样不能标记为改善或退化
+    // Reverse transitions (from unknown/error to definite fail or pass) must also not be marked as improved or regressed
     const reverseChanges = compareChecks(after, before, true);
     assert.deepEqual(
       reverseChanges.map((c) => [c.id, c.kind]),
@@ -624,7 +624,7 @@ describe("diffReports", () => {
           res.writeHead(200, { "content-type": "text/plain" });
           res.end("User-agent: Googlebot\nDisallow: /page\n");
         } else {
-          // 探测故障：返回 503，crawler-access 变为 unknown warn，绝不能算 improved
+          // Probe failure: returns 503, crawler-access becomes unknown warn, must never count as improved
           res.writeHead(503, { "content-type": "text/plain" });
           res.end("Service Unavailable");
         }
@@ -636,7 +636,7 @@ describe("diffReports", () => {
           res.writeHead(200, { "content-type": "application/xml" });
           res.end("<urlset><url><loc>https://example.com/</url></urlset>");
         } else {
-          // 断连时站点地图结果未知，保留变化但不判断方向。
+          // On disconnect, sitemap result is unknown, preserving the change without judging direction.
           req.socket.destroy();
         }
         return;
@@ -657,7 +657,7 @@ describe("diffReports", () => {
       await server.close();
     }
 
-    // 服务器已关闭，完全离线执行 diff
+    // Server is shut down, run diff completely offline
     const diff = diffReports(beforeReport, afterReport);
     assert.equal(diff.comparable, true);
     assert.deepEqual(diff.warnings, []);
@@ -770,7 +770,7 @@ describe("formatDiff", () => {
     assert.equal($(".warnings-panel li").length, 1);
     assert.equal($(".counts-grid .count-box").length, 6);
     assert.equal($(".change-card").length, 3);
-    // 每个变更卡片都包含 Before / After 并排证据窗格
+    // Each change card contains side-by-side Before / After evidence panes
     assert.equal($(".change-card").first().find(".evidence-grid .evidence-pane").length, 2);
 
     assert.throws(() => formatDiff(report, "xml"), UsageError);

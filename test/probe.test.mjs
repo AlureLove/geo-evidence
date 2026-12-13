@@ -277,7 +277,7 @@ describe("v0.6 matrix target validation and previewMatrix", () => {
     const planCsv = serializeRuns([makeMatrixPlanRow()]);
 
     const invalidCases = [
-      // 未声明 provider 时禁止配置 search 或单价
+      // Reject search or unit price configuration when provider is omitted
       {
         raw: JSON.stringify([
           {
@@ -301,7 +301,7 @@ describe("v0.6 matrix target validation and previewMatrix", () => {
         ]),
         forbidden: ["secret-host.example"],
       },
-      // 非法 provider 或非布尔 search
+      // Invalid provider or non-boolean search
       {
         raw: JSON.stringify([
           {
@@ -361,7 +361,7 @@ describe("v0.6 matrix target validation and previewMatrix", () => {
         ]),
         forbidden: ["secret-host.example"],
       },
-      // Gemini endpoint 路径必须精确以 /models/<model>:generateContent 结尾
+      // Gemini endpoint path must end with exactly /models/<model>:generateContent
       {
         raw: JSON.stringify([
           {
@@ -397,7 +397,7 @@ describe("v0.6 matrix target validation and previewMatrix", () => {
         ]),
         forbidden: ["secret-host.example"],
       },
-      // 单价必须成对提供且为有限非负数
+      // Unit prices must be provided as a finite non-negative pair
       {
         raw: JSON.stringify([
           {
@@ -575,7 +575,7 @@ describe("v0.6 collectMatrix provider integration, usage accounting, and legacy 
     });
 
     try {
-      // 计划表故意设置 search_mode="on"，验证 search=false 显式目标将其覆写为 "off" 而遗留目标保持原值
+      // Plan intentionally sets search_mode="on" to verify explicit search=false targets override it to "off" while legacy targets keep the original value
       const planCsv = serializeRuns([
         makeMatrixPlanRow({
           run_id: "r1",
@@ -658,7 +658,7 @@ describe("v0.6 collectMatrix provider integration, usage accounting, and legacy 
         assert.equal(finalCsv.includes(secret), false);
       }
 
-      // 人工复核列不得自动填写，reviewed 模式必须仍然拒绝
+      // Manual review columns must not be auto-filled, and reviewed mode must still reject
       assert.throws(() => parseRuns(finalCsv, "reviewed"), UsageError);
 
       const csvRows = parseCsv(finalCsv, { columns: true });
@@ -671,7 +671,7 @@ describe("v0.6 collectMatrix provider integration, usage accounting, and legacy 
       assert.equal(csvRows[0].brand_mentioned, "");
       assert.equal(csvRows[0].official_site_cited, "");
 
-      // Target 2: Anthropic search=false（覆写计划表原值 "on" 为 "off"）
+      // Target 2: Anthropic search=false (overrides plan value "on" to "off")
       assert.equal(csvRows[1].search_mode, "off");
       assert.ok(
         csvRows[1].search_or_ai_triggered === "no" ||
@@ -680,7 +680,7 @@ describe("v0.6 collectMatrix provider integration, usage accounting, and legacy 
       assert.equal(csvRows[1].citation_urls, "");
       assert.equal(csvRows[1].brand_mentioned, "");
 
-      // Target 3: Gemini search=true（验证多条引用按 "|" 拼接写入 CSV）
+      // Target 3: Gemini search=true (verify multiple citations are joined with "|" in CSV)
       assert.equal(csvRows[2].search_mode, "on");
       assert.equal(csvRows[2].search_or_ai_triggered, "yes");
       assert.equal(
@@ -689,7 +689,7 @@ describe("v0.6 collectMatrix provider integration, usage accounting, and legacy 
       );
       assert.equal(csvRows[2].brand_mentioned, "");
 
-      // Target 4: Legacy 保持 v0.5 精确行为（search_mode 原样保留，不回填触发态与引用）
+      // Target 4: Legacy preserves exact v0.5 behavior (keeps search_mode as-is without backfilling trigger state or citations)
       assert.equal(csvRows[3].search_mode, "on");
       assert.equal(csvRows[3].search_or_ai_triggered, "");
       assert.equal(csvRows[3].citation_urls, "");
@@ -740,7 +740,7 @@ describe("v0.6 collectMatrix provider integration, usage accounting, and legacy 
         estimatedUsd: 0,
       });
 
-      // Legacy 产物严格保持 v0.5 结构
+      // Legacy artifacts strictly preserve the v0.5 structure
       const ans4 = JSON.parse(await readFile(path.join(outDir, "answers/0004.json"), "utf8"));
       assert.equal(ans4.run_id, "t4-r1");
       assert.equal(ans4.platform, "legacy-compat");
@@ -770,7 +770,7 @@ describe("v0.6 collectMatrix provider integration, usage accounting, and legacy 
       const payload = JSON.parse(record.body);
 
       if (req.url === "/v1/responses") {
-        // 默认 search=false 不应发送 web search 工具
+        // Default search=false must not send the web search tool
         assert.equal(
           payload.tools === undefined || (Array.isArray(payload.tools) && payload.tools.length === 0),
           true
@@ -789,7 +789,7 @@ describe("v0.6 collectMatrix provider integration, usage accounting, and legacy 
           return;
         }
         if (openaiIdx === 2) {
-          // 缺失 output_tokens 的残缺计数不得计入汇总
+          // Incomplete counts missing output_tokens must be excluded from totals
           res.end(
             JSON.stringify(
               makeOpenAiNoSearchResponse("Partial usage only.", {
@@ -899,7 +899,7 @@ describe("v0.6 collectMatrix provider integration, usage accounting, and legacy 
 
       const oneRowPlan = serializeRuns([makeMatrixPlanRow()]);
 
-      // 显式 provider 但未配置单价时，estimatedUsd 必须为 null（绝不内置硬编码单价）
+      // Explicit provider without configured unit prices must set estimatedUsd to null (never hardcode prices)
       const unpricedSummary = await collectMatrix(
         oneRowPlan,
         JSON.stringify([
@@ -925,7 +925,7 @@ describe("v0.6 collectMatrix provider integration, usage accounting, and legacy 
         },
       });
 
-      // 纯遗留矩阵（未配置 provider）不得返回 usage 字段
+      // Pure legacy matrix (no provider configured) must not return a usage field
       const legacySummary = await collectMatrix(
         oneRowPlan,
         JSON.stringify([
@@ -1105,7 +1105,7 @@ describe("probeTargets", () => {
         assert.equal(serialized.includes(secret), false);
       }
 
-      // 缺省 options 时也按离线模式运行且不发请求
+      // Default options also run in offline mode without sending requests
       const defaultItems = await probeTargets(
         JSON.stringify([
           {
@@ -1128,7 +1128,7 @@ describe("probeTargets", () => {
         },
       ]);
 
-      // 配置非法时在探测前直接抛 UsageError
+      // Throw UsageError before probing on invalid configuration
       await assert.rejects(
         () =>
           probeTargets(
@@ -1176,7 +1176,7 @@ describe("probeTargets", () => {
           ),
           true
         );
-        // 请求启用搜索但服务端未实际触发搜索，验证 probe 绝不按配置臆断为 "yes"
+        // Search requested but not triggered by server: verify probe never infers "yes" from config
         res.writeHead(200, { "content-type": "application/json" });
         res.end(JSON.stringify(makeOpenAiNoSearchResponse(rawAnswerSecret)));
         return;
@@ -1307,11 +1307,11 @@ describe("probeTargets", () => {
       });
 
       assert.equal(items.length, 8);
-      // 仅对 6 个有效/无密钥目标各发 1 次请求，跳过 2 个缺/坏密钥目标，零重试且不跟重定向
+      // Send 1 request each to 6 valid/keyless targets, skip 2 missing/invalid-key targets, with zero retries and no redirects
       assert.equal(server.requests.length, 6);
       assert.equal(redirectTargetHits, 0);
 
-      // 1. OpenAI: search=true 但未触发搜索 -> 不得推断为 "yes"
+      // 1. OpenAI: search=true but search not triggered -> must not infer "yes"
       assert.equal(items[0].status, "ok");
       assert.equal(items[0].keyStatus, "ready");
       assert.equal(items[0].search, true);
@@ -1319,7 +1319,7 @@ describe("probeTargets", () => {
       assert.equal(items[0].citations, 0);
       assert.equal("error" in items[0], false);
 
-      // 2. Gemini: search=true 且实际触发搜索并带 2 条引用
+      // 2. Gemini: search=true with search actually triggered and 2 citations
       assert.deepEqual(items[1], {
         platform: "gemini-grounded",
         model: "gemini-2.5-flash",
@@ -1331,7 +1331,7 @@ describe("probeTargets", () => {
         citations: 2,
       });
 
-      // 3 & 4. 缺失与非法密钥均标记为 skipped 并继续执行后续目标
+      // 3 & 4. Missing and invalid keys are marked skipped and execution continues for remaining targets
       assert.deepEqual(items[2], {
         platform: "anthropic-missing",
         model: "claude-sonnet-4-5",
@@ -1353,7 +1353,7 @@ describe("probeTargets", () => {
         citations: 0,
       });
 
-      // 5. Legacy 目标经由 chat 适配器探测成功
+      // 5. Legacy target probed successfully via chat adapter
       assert.equal(items[4].provider, "chat");
       assert.equal(items[4].search, false);
       assert.equal(items[4].keyStatus, "none");
@@ -1361,7 +1361,7 @@ describe("probeTargets", () => {
       assert.equal(items[4].citations, 0);
       assert.equal("error" in items[4], false);
 
-      // 6, 7, 8. 部分失败隔离并返回脱敏常量错误
+      // 6, 7, 8. Isolate partial failures and return sanitized constant errors
       assert.deepEqual(items[5], {
         platform: "chat-500",
         model: "chat-err",
@@ -1396,7 +1396,7 @@ describe("probeTargets", () => {
         error: "Invalid JSON response",
       });
 
-      // 严格检查返回结果无密钥、无 endpoint、无原始答案、无原始错误体、无提示词泄露
+      // Strictly verify results leak no keys, endpoints, raw answers, raw error bodies, or prompts
       const serialized = JSON.stringify(items);
       for (const secret of [
         openaiKey,

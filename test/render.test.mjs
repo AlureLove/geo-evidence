@@ -262,7 +262,7 @@ describe("geo-evidence renderUrl real browser comparison (opt-in)", () => {
         assert.equal(Number.isNaN(Date.parse(report.auditedAt)), false);
         assert.ok(report.warnings.some((w) => /observation/i.test(w)));
 
-        // compareChecks 以 comparable=false 调用，差异应标记为中性 changed
+        // Call compareChecks with comparable=false so differences are marked as neutral changed
         const textChange = findChange(report, "static-visible-text");
         assert.equal(textChange.kind, "changed");
         assert.equal(textChange.before.status, "fail");
@@ -290,7 +290,7 @@ describe("geo-evidence renderUrl real browser comparison (opt-in)", () => {
         assert.equal(linksChange.kind, "changed");
         assert.equal(linksChange.after.evidence.internal, 1);
 
-        // 确认未爬取页面内链接，也未请求 robots/sitemap/llms
+        // Confirm in-page links are not crawled and robots/sitemap/llms are not requested
         const requestedPaths = server.requests.map((r) => r.url);
         assert.equal(requestedPaths.filter((p) => p === "/spa").length, 1);
         assert.equal(requestedPaths.includes("/robots.txt"), false);
@@ -362,7 +362,7 @@ describe("geo-evidence renderUrl real browser comparison (opt-in)", () => {
           "Expected location-change warning referencing final URL."
         );
 
-        // 同一响应的 X-Robots-Tag: noindex 应在初始与渲染检查中都被分析到
+        // X-Robots-Tag: noindex on the same response should be analyzed in both initial and rendered checks
         const robotsChange = findChange(report, "robots-noindex");
         assert.equal(robotsChange.before.status, "fail");
         assert.equal(robotsChange.after.status, "fail");

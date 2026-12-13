@@ -4,7 +4,7 @@ import { UsageError } from "./types.js";
 
 export type RunRow = Record<string, string>;
 
-// 与 skills/geo-evidence/assets/prompt-runs.csv 保持完全一致的 30 列标准表头
+// Match the exact 30-column standard header in skills/geo-evidence/assets/prompt-runs.csv.
 export const RUN_COLUMNS: string[] = [
   "campaign_id",
   "prompt_set_version",
@@ -55,7 +55,7 @@ const PLAN_REQUIRED_COLUMNS: readonly string[] = [
   "run_id",
 ];
 
-// 计划表禁止预填任何执行结果、证据或复核标注，避免误复用已复核数据
+// Forbid pre-filled execution results, evidence, or review annotations in the plan sheet to prevent accidental reuse of reviewed data.
 const PLAN_FORBIDDEN_COLUMNS: readonly string[] = [
   "run_at",
   "search_or_ai_triggered",
@@ -73,7 +73,7 @@ const PLAN_FORBIDDEN_COLUMNS: readonly string[] = [
   "review_notes",
 ];
 
-// 保留原文不做 trim 的列，确保题目原文、证据路径和备注不被改动
+// Preserve these columns verbatim without trimming so prompt text, evidence paths, and notes remain unaltered.
 const VERBATIM_COLUMNS = new Set<string>([
   "prompt_text",
   "answer_evidence_path",
@@ -92,7 +92,7 @@ function hasOwn(obj: object, key: string): boolean {
 }
 
 function setCell(row: RunRow, key: string, value: string): void {
-  // 使用 defineProperty 避免额外列名为 __proto__ 时触发原型污染
+  // Use defineProperty to prevent prototype pollution when an extra column is named __proto__.
   Object.defineProperty(row, key, {
     value,
     enumerable: true,
@@ -141,7 +141,7 @@ function validatePlanRow(row: RunRow, rowLabel: string): void {
     }
   }
 
-  // 允许计划表预先声明 expected_fact_slots，但仍需校验其格式
+  // Allow the plan sheet to predeclare expected_fact_slots while still validating its format.
   parseNonNegativeIntOrAbsent(
     getCell(row, "expected_fact_slots"),
     "expected_fact_slots",
@@ -349,7 +349,7 @@ export function parseRuns(csv: string, mode: "plan" | "reviewed"): RunRow[] {
         throw new UsageError(`${rowLabel}: invalid cell value at column ${colIdx + 1}.`);
       }
 
-      // 仅对标准结构化列 trim；题目原文、证据、备注和扩展列保持原样
+      // Trim only standard structured columns while leaving prompt text, evidence, notes, and extra columns intact.
       const normalized =
         STANDARD_COLUMN_SET.has(header) && !VERBATIM_COLUMNS.has(header)
           ? cellValue.trim()

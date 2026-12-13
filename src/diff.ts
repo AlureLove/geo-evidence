@@ -99,7 +99,7 @@ function daysInMonth(year: number, month: number): number {
   }
 }
 
-// 严格校验 ISO-8601 日期时间与真实日历边界，避免 Date.parse 静默回绕非法日期
+// Strictly validate ISO-8601 datetimes against real calendar boundaries so Date.parse cannot silently roll over invalid dates.
 function parseIsoTimestamp(
   raw: unknown,
   fieldPath: string
@@ -177,7 +177,7 @@ function parseHttpUrl(
     throw new UsageError(`${fieldPath} is missing a hostname: "${raw}".`);
   }
 
-  // 比对 finalUrl 时仅忽略 fragment，保留协议、主机、路径与查询参数差异
+  // Ignore only the fragment when comparing finalUrl while keeping scheme, host, path, and query differences.
   parsed.hash = "";
   return {
     raw: trimmed,
@@ -355,7 +355,7 @@ function getDefinedKeys(record: Record<string, unknown>): string[] {
   return Object.keys(record).filter((key) => record[key] !== undefined);
 }
 
-// 递归比较证据值：对象键顺序无关，数组严格保序
+// Recursively compare evidence values with order-insensitive object keys and strictly ordered arrays.
 function deepEvidenceEqual(a: unknown, b: unknown, depth = 0): boolean {
   if (depth > MAX_EVIDENCE_DEPTH) {
     throw new UsageError("Evidence nesting exceeds maximum supported depth.");
@@ -425,7 +425,7 @@ function isIndeterminateBotRecord(value: unknown): boolean {
   return typeof state === "string" && UNKNOWN_STATES.has(state);
 }
 
-// 探测失败或爬虫权限无法判定时视为未知结果，避免把瞬时故障或误配误判为改善/退化
+// Treat failed probes or undetermined crawler permissions as unknown to avoid misclassifying transient errors or misconfigurations as improvements or regressions.
 function isUnknownOutcomeCheck(check: CheckResult): boolean {
   const evidence = check.evidence;
   const classification = evidence["classification"];

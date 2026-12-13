@@ -12,9 +12,9 @@ function readPackageVersion(): string {
       return parsed.version.trim();
     }
   } catch {
-    // 兜底使用内置版本号，避免异常打包路径导致启动失败
+    // Fall back to the built-in version string so unusual bundle paths do not break startup.
   }
-  return "0.6.0";
+  return "0.6.1";
 }
 
 export const TOOL_VERSION = readPackageVersion();

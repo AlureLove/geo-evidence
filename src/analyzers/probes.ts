@@ -6,7 +6,7 @@ import { looksLikeHtmlDocument } from "./html.js";
 
 type RobotsParserFactory = typeof robotsParser;
 
-// 兼容 Node ESM 与 CommonJS 默认导出包装差异
+// Handle Node ESM and CommonJS default export interop differences.
 const createRobotsParser: RobotsParserFactory =
   typeof robotsParser === "function"
     ? robotsParser
@@ -72,7 +72,7 @@ function isValidXmlCodePoint(codePoint: number): boolean {
   );
 }
 
-// 仅单次解码标准 XML 预定义实体与合法数字字符引用，绝不启用自定义/外部实体展开
+// Decode standard XML predefined entities and valid numeric character references in a single pass, never enabling custom or external entity expansion.
 export function decodeStandardXmlReferences(value: string): string {
   return value.replace(
     /&(?:#(\d+)|#x([0-9a-fA-F]+)|(amp|lt|gt|quot|apos));/g,
@@ -592,7 +592,7 @@ function analyzeRobotsProbe(
     return { summary, robotsCheck, crawlerCheck, declaredSitemaps: [] };
   }
 
-  // 使用请求的目标 origin robots URL 构造解析器，避免 robots.txt 跳转后与 targetUrl 的 origin 不匹配
+  // Build the parser with the requested target origin robots URL so a robots.txt redirect does not mismatch the targetUrl origin.
   const robot = createRobotsParser(outcome.url, robotsFormat.bodyWithoutBom);
   const googlebotAllowed = robot.isAllowed(finalUrl, "Googlebot") !== false;
   const googlebotLine = robot.getMatchingLineNumber(finalUrl, "Googlebot");
@@ -939,7 +939,7 @@ function analyzeSitemapProbe(
 
   let parsed: Record<string, unknown>;
   try {
-    // 禁用实体展开以防不可信 XML 触发实体放大攻击；标准 XML 引用在提取 <loc> 时单独安全解码
+    // Disable entity expansion to prevent entity amplification attacks from untrusted XML, and safely decode standard XML references separately when extracting <loc>.
     const parser = new XMLParser({
       ignoreAttributes: false,
       removeNSPrefix: true,

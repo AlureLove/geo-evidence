@@ -180,7 +180,7 @@ export async function renderUrl(
       }
     }
 
-    // 在等待客户端脚本前立即读取主导航原始响应体，避免后续客户端跳转导致响应缓冲被回收
+    // Read the main navigation raw response body immediately before waiting for client scripts so a subsequent client redirect does not evict the response buffer.
     try {
       initialHtml = await response.text();
     } catch (err) {
@@ -209,7 +209,7 @@ export async function renderUrl(
     try {
       renderedHtml = await page.content();
     } catch {
-      // 若客户端脚本在等待窗口末尾触发导航，等待新文档 DOMContentLoaded 后重试一次
+      // If client scripts trigger navigation near the end of the wait window, wait for the new document DOMContentLoaded and retry once.
       try {
         await page.waitForLoadState("domcontentloaded", {
           timeout: NAVIGATION_TIMEOUT_MS,
@@ -262,7 +262,7 @@ export async function renderUrl(
     headers
   );
 
-  // 客户端 JS 带来的变化只作为中性观测差异，不直接判定为质量提升或退化
+  // Treat changes caused by client-side JS as neutral observed differences rather than quality improvements or regressions.
   const changes = compareChecks(initialChecks, renderedChecks, false);
 
   const warnings: string[] = [

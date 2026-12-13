@@ -49,7 +49,7 @@ async function resolveCanonicalPath(targetPath: string): Promise<string> {
   try {
     return await realpath(resolved);
   } catch {
-    // 输出文件可能尚未创建，尝试解析其父目录以消除父目录软链接差异
+    // The output file may not exist yet, so resolve its parent directory to eliminate symlink path differences.
     const parentDir = path.dirname(resolved);
     try {
       const realParent = await realpath(parentDir);
@@ -94,7 +94,7 @@ async function assertOutputDoesNotOverwriteInputs(
       );
     }
 
-    // 通过 dev+ino 捕获硬链接以及大小写不敏感文件系统上的同文件覆盖
+    // Use dev+ino to catch hard links and same-file overwrites on case-insensitive filesystems.
     const inStat = await tryStatFileIdentity(inputPath);
     if (
       outStat !== null &&
@@ -263,7 +263,7 @@ function formatMatrixUsageLines(
       `Estimated USD: unavailable (${usage.pricedRuns}/${totalRuns} runs priced; excludes tools, not a bill).`
     );
   } else {
-    // 仅基于 token 单价的估算永远不包含搜索/工具费，明确标注 partial、excludes tools、not a bill
+    // Estimates based solely on token unit prices never include search or tool fees, so explicitly mark them as partial, excludes tools, and not a bill.
     const priceLabel =
       usage.pricedRuns < totalRuns
         ? `partial, ${usage.pricedRuns}/${totalRuns} runs priced; excludes tools, not a bill`
@@ -366,7 +366,7 @@ async function main(): Promise<void> {
       try {
         report = diffReports(beforeData, afterData);
       } catch (err) {
-        // diff 输入文件结构非法属于输入文件异常，统一映射为退出码 1
+        // Map invalid diff input file structure as an input file error to exit code 1.
         const msg = err instanceof Error ? err.message : String(err);
         throw new AuditRequestError(`Failed to diff reports: ${msg}`);
       }
@@ -391,7 +391,7 @@ async function main(): Promise<void> {
     }
 
     case "collect": {
-      // 防止输出目录或其 runs.csv 覆盖计划输入文件
+      // Prevent the output directory or its runs.csv from overwriting the plan input file.
       await assertOutputDoesNotOverwriteInputs(parsed.outputDir, [parsed.planPath]);
       await assertOutputDoesNotOverwriteInputs(
         path.join(parsed.outputDir, "runs.csv"),
@@ -408,7 +408,7 @@ async function main(): Promise<void> {
           apiKey: process.env.GEO_API_KEY,
         });
       } catch (err) {
-        // 计划校验、目录冲突或请求失败统一映射为退出码 1
+        // Map plan validation errors, directory conflicts, and request failures uniformly to exit code 1.
         const msg = err instanceof Error ? err.message : String(err);
         throw new AuditRequestError(`Failed to collect runs: ${msg}`);
       }
@@ -439,12 +439,12 @@ async function main(): Promise<void> {
         try {
           preview = previewMatrix(csvText, targetsJson);
         } catch (err) {
-          // 计划或目标配置校验失败属于输入文件异常，统一映射为退出码 1
+          // Map plan or target config validation failures as input file errors to exit code 1.
           const msg = err instanceof Error ? err.message : String(err);
           throw new AuditRequestError(`Failed to preview matrix: ${msg}`);
         }
 
-        // 预览只输出计数与平台/模型信息（显式 provider 时附带 provider 与 search），绝不输出 endpoint 或密钥相关字段
+        // Preview outputs only counts and platform/model info (plus provider and search when provider is explicit), never endpoints or key-related fields.
         const previewLines = [
           `Matrix dry run: ${preview.total} total request(s) across ${preview.targets.length} target(s).`,
           ...preview.targets.map(formatMatrixPreviewTarget),
@@ -455,7 +455,7 @@ async function main(): Promise<void> {
       }
 
       const inputPaths = [parsed.planPath, parsed.targetsPath];
-      // 防止输出目录或其产物路径覆盖计划文件或目标配置文件
+      // Prevent the output directory or its artifact paths from overwriting the plan or target config file.
       await assertOutputDoesNotOverwriteInputs(parsed.outputDir, inputPaths);
       await assertOutputDoesNotOverwriteInputs(
         path.join(parsed.outputDir, "runs.csv"),
@@ -476,7 +476,7 @@ async function main(): Promise<void> {
           env: process.env,
         });
       } catch (err) {
-        // 计划或目标配置校验、目录冲突或请求失败统一映射为退出码 1
+        // Map plan or target config validation errors, directory conflicts, and request failures uniformly to exit code 1.
         const msg = err instanceof Error ? err.message : String(err);
         throw new AuditRequestError(`Failed to collect matrix runs: ${msg}`);
       }
@@ -511,7 +511,7 @@ async function main(): Promise<void> {
           env: process.env,
         });
       } catch (err) {
-        // 目标配置校验失败属于输入文件异常，统一映射为退出码 1
+        // Map target config validation failures as input file errors to exit code 1.
         const msg = err instanceof Error ? err.message : String(err);
         throw new AuditRequestError(`Failed to probe targets: ${msg}`);
       }
@@ -551,7 +551,7 @@ async function main(): Promise<void> {
       try {
         report = await measureRuns(csvText, baselineCsvText);
       } catch (err) {
-        // CSV 校验与度量解析失败属于输入文件异常，统一映射为退出码 1
+        // Map CSV validation and metric parsing failures as input file errors to exit code 1.
         const msg = err instanceof Error ? err.message : String(err);
         throw new AuditRequestError(`Failed to measure runs: ${msg}`);
       }
@@ -578,7 +578,7 @@ async function main(): Promise<void> {
       try {
         report = trendRuns(csvTexts);
       } catch (err) {
-        // CSV 校验与趋势分析失败属于输入文件异常，统一映射为退出码 1
+        // Map CSV validation and trend analysis failures as input file errors to exit code 1.
         const msg = err instanceof Error ? err.message : String(err);
         throw new AuditRequestError(`Failed to analyze trend: ${msg}`);
       }

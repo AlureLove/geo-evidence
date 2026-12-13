@@ -181,7 +181,7 @@ describe("HTML analyzer regressions", () => {
     ]);
     assert.equal(hreflang.evidence.hasSelfReference, false);
 
-    // HTTP Link 头仍以 finalUrl (/dir/page) 为基准，不受 <base href="/catalog/"> 影响
+    // HTTP Link header still resolves against finalUrl (/dir/page), unaffected by <base href="/catalog/">
     const httpLinkOnlyHtml = `<!doctype html>
 <html lang="en">
 <head>
@@ -202,7 +202,7 @@ describe("HTML analyzer regressions", () => {
       "https://example.com/dir/item",
     ]);
 
-    // HTML canonical (/catalog/item) 与 HTTP Link canonical (/dir/item) 目标不同应判定冲突失败
+    // Differing HTML canonical (/catalog/item) and HTTP Link canonical (/dir/item) targets should fail as a conflict
     const conflictChecks = analyzeHtmlDocument(
       html,
       "https://example.com/dir/page",
@@ -216,7 +216,7 @@ describe("HTML analyzer regressions", () => {
       "https://example.com/dir/item",
     ]);
 
-    // 跨源 <base href> 应使相对页面链接按外部链接归类，且 hreflang 自引用按 base 解析
+    // Cross-origin <base href> classifies relative page links as external and resolves hreflang self-links against base
     const externalBaseHtml = `<!doctype html>
 <html lang="en">
 <head>
@@ -430,7 +430,7 @@ No external links required in this Markdown document.
       true
     );
 
-    // 自定义实体不被展开
+    // Custom entities are not expanded
     assert.equal(
       decodeStandardXmlReferences("https://example.com/&custom;&amp;ok=1"),
       "https://example.com/&custom;&ok=1"
