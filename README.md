@@ -38,6 +38,7 @@ Open `reports/comparison.html`. The five questions include one brand question, t
 | Collect answers and score human-reviewed records | `collect`, `measure` | [Measurement](docs/v0.4.md) |
 | Repeat questions across models and track changes | `matrix`, `trend` | [Multiple models](docs/v0.5.md) |
 | Validate config with optional live checks, import manually saved observations and prepare review prompts | `probe`, `import`, `review-plan` | [Search evidence](docs/v0.6.md) |
+| Save timestamped crawl snapshots for a URL list and replay technical changes offline | `monitor`, `history` | [Crawl monitoring](docs/v0.8.md) |
 
 Keep questions, language, model and search settings fixed between rounds. Verify claims and citations by hand before scoring. A change in answers alone cannot establish what caused it or how sales changed.
 

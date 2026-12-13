@@ -38,6 +38,7 @@ node dist/cli.js measure examples/field-notes/after.csv --baseline examples/fiel
 | 回答を収集し、人が確認した記録を集計する | `collect`、`measure` | [効果測定](docs/v0.4.md) |
 | 複数のモデルに同じ質問を繰り返し、変化を追う | `matrix`、`trend` | [モデル別の推移](docs/v0.5.md) |
 | 設定の検証（任意のオンライン確認を含む）、手動で保存した観察記録の取り込み、レビュー用プロンプトの準備を行う | `probe`、`import`、`review-plan` | [検索の根拠](docs/v0.6.md) |
+| URL リストのタイムスタンプ付きクロールスナップショットを保存し、技術面の変化をオフラインで再生する | `monitor`、`history` | [クロール監視](docs/v0.8.md) |
 
 毎回、質問、言語、モデル、検索設定をそろえます。採点前に事実と引用元を人の目で確認してください。回答の変化だけでは、原因や売上への影響は判断できません。
 

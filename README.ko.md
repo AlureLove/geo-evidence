@@ -38,6 +38,7 @@ node dist/cli.js measure examples/field-notes/after.csv --baseline examples/fiel
 | 답변 수집 및 사람이 검토한 기록 집계 | `collect`, `measure` | [효과 측정](docs/v0.4.md) |
 | 여러 모델에 같은 질문을 반복하고 변화 추적 | `matrix`, `trend` | [모델별 추이](docs/v0.5.md) |
 | 설정 검증(선택적 온라인 점검 포함), 수동으로 저장한 관찰 기록 가져오기, 검토용 프롬프트 준비 | `probe`, `import`, `review-plan` | [검색 근거](docs/v0.6.md) |
+| URL 목록의 타임스탬프 크롤 스냅샷 저장 및 기술 변화 오프라인 재생 | `monitor`, `history` | [크롤 모니터링](docs/v0.8.md) |
 
 회차마다 질문, 언어, 모델, 검색 설정을 동일하게 유지하세요. 점수를 매기기 전에 사실과 인용 출처를 직접 확인하세요. 답변의 변화만으로는 원인이나 매출에 미친 영향을 판단할 수 없습니다.
 

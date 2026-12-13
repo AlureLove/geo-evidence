@@ -54,7 +54,7 @@
   <!-- Kicker -->
   <g transform="translate(88 188)">
     <circle cx="5" cy="-5" r="4.5" fill="#c8ff2e"/>
-    <text x="20" y="0" fill="#8fa0b7" font-family="SF Mono, Menlo, Consolas, monospace" font-size="14" letter-spacing="2">OPEN SOURCE / MIT / v0.7.0</text>
+    <text x="20" y="0" fill="#8fa0b7" font-family="SF Mono, Menlo, Consolas, monospace" font-size="14" letter-spacing="2">OPEN SOURCE / MIT</text>
   </g>
 
   <!-- Headline -->

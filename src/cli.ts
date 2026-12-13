@@ -1,6 +1,14 @@
 #!/usr/bin/env node
 
-import { readFile, realpath, stat, writeFile } from "node:fs/promises";
+import {
+  lstat,
+  readdir,
+  readFile,
+  readlink,
+  realpath,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 import { importAnswers, prepareReview } from "./review.js";
 import { auditUrl } from "./audit.js";
@@ -23,10 +31,12 @@ import { formatDiff } from "./formatters/diff.js";
 import { formatHtmlReport } from "./formatters/html.js";
 import { formatJsonReport } from "./formatters/json.js";
 import { formatMeasurement } from "./formatters/measure.js";
+import { formatMonitor } from "./formatters/monitor.js";
 import { formatRender } from "./formatters/render.js";
 import { formatTextReport } from "./formatters/text.js";
 import { formatTrend } from "./formatters/trend.js";
 import { measureRuns } from "./measure.js";
+import { captureMonitor, readMonitorHistory } from "./monitor.js";
 import { renderUrl } from "./render.js";
 import { trendRuns } from "./trend.js";
 import { AuditRequestError, UsageError } from "./types.js";
@@ -44,18 +54,163 @@ function renderAuditReport(report: AuditReport, format: OutputFormat): string {
   }
 }
 
-async function resolveCanonicalPath(targetPath: string): Promise<string> {
+async function resolveCanonicalPath(
+  targetPath: string,
+  maxSymlinkHops: number = 40
+): Promise<string> {
   const resolved = path.resolve(targetPath);
   try {
     return await realpath(resolved);
   } catch {
-    // The output file may not exist yet, so resolve its parent directory to eliminate symlink path differences.
-    const parentDir = path.dirname(resolved);
-    try {
-      const realParent = await realpath(parentDir);
-      return path.join(realParent, path.basename(resolved));
-    } catch {
-      return resolved;
+    // Walk upward until an existing ancestor or symlink is found so nested aliases and dangling symlinks resolve consistently.
+    const trailingSegments: string[] = [];
+    let current = resolved;
+
+    while (true) {
+      try {
+        const info = await lstat(current);
+        if (info.isSymbolicLink() && maxSymlinkHops > 0) {
+          const linkTarget = await readlink(current);
+          const nextPath = path.join(
+            path.resolve(path.dirname(current), linkTarget),
+            ...trailingSegments
+          );
+          return await resolveCanonicalPath(nextPath, maxSymlinkHops - 1);
+        }
+        const realCurrent = await realpath(current);
+        return path.join(realCurrent, ...trailingSegments);
+      } catch {
+        const parent = path.dirname(current);
+        if (parent === current) {
+          return resolved;
+        }
+        trailingSegments.unshift(path.basename(current));
+        current = parent;
+      }
+    }
+  }
+}
+
+function normalizePathForComparison(targetPath: string): string {
+  const normalized = path.resolve(targetPath);
+  if (process.platform === "darwin" || process.platform === "win32") {
+    return normalized.toLowerCase();
+  }
+  return normalized;
+}
+
+function isSameOrInsidePath(candidatePath: string, dirPath: string): boolean {
+  const rel = path.relative(
+    normalizePathForComparison(dirPath),
+    normalizePathForComparison(candidatePath)
+  );
+  const isOutside =
+    rel === ".." ||
+    rel.startsWith(`..${path.sep}`) ||
+    (path.sep !== "/" && rel.startsWith("../")) ||
+    path.isAbsolute(rel);
+  return !isOutside;
+}
+
+async function hasMatchingFileIdentityInDir(
+  dirPath: string,
+  target: { dev: bigint; ino: bigint },
+  visitedDirs: Set<string> = new Set()
+): Promise<boolean> {
+  if (target.ino === 0n) {
+    return false;
+  }
+
+  const dirStat = await tryStatFileIdentity(dirPath);
+  if (dirStat === null) {
+    return false;
+  }
+  if (dirStat.dev === target.dev && dirStat.ino === target.ino) {
+    return true;
+  }
+
+  const dirKey = `${dirStat.dev}:${dirStat.ino}`;
+  if (visitedDirs.has(dirKey)) {
+    return false;
+  }
+  visitedDirs.add(dirKey);
+
+  const entries = await readdir(dirPath, { withFileTypes: true }).catch(
+    () => null
+  );
+  if (entries === null) {
+    return false;
+  }
+
+  for (const entry of entries) {
+    const entryPath = path.join(dirPath, entry.name);
+    const entryStat = await tryStatFileIdentity(entryPath);
+    if (
+      entryStat !== null &&
+      entryStat.dev === target.dev &&
+      entryStat.ino === target.ino
+    ) {
+      return true;
+    }
+    if (entry.isDirectory()) {
+      if (await hasMatchingFileIdentityInDir(entryPath, target, visitedDirs)) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+async function assertOutputDoesNotConflictWithHistory(
+  outputPath: string,
+  historyDir: string
+): Promise<void> {
+  const runsDir = path.join(historyDir, "runs");
+  const resolvedOut = path.resolve(outputPath);
+  const resolvedHistory = path.resolve(historyDir);
+  const resolvedRuns = path.resolve(runsDir);
+  const canonicalOut = await resolveCanonicalPath(outputPath);
+  const canonicalHistory = await resolveCanonicalPath(historyDir);
+  const canonicalRuns = await resolveCanonicalPath(runsDir);
+
+  if (
+    normalizePathForComparison(resolvedOut) ===
+      normalizePathForComparison(resolvedHistory) ||
+    normalizePathForComparison(canonicalOut) ===
+      normalizePathForComparison(canonicalHistory)
+  ) {
+    throw new UsageError(
+      `Output path "${outputPath}" must not overwrite history directory "${historyDir}".`
+    );
+  }
+
+  if (
+    isSameOrInsidePath(resolvedOut, resolvedRuns) ||
+    isSameOrInsidePath(canonicalOut, canonicalRuns)
+  ) {
+    throw new UsageError(
+      `Output path "${outputPath}" must not write inside history runs directory "${runsDir}".`
+    );
+  }
+
+  const outStat = await tryStatFileIdentity(outputPath);
+  if (outStat !== null && outStat.ino !== 0n) {
+    const historyStat = await tryStatFileIdentity(historyDir);
+    if (
+      historyStat !== null &&
+      outStat.dev === historyStat.dev &&
+      outStat.ino === historyStat.ino
+    ) {
+      throw new UsageError(
+        `Output path "${outputPath}" refers to history directory "${historyDir}".`
+      );
+    }
+
+    if (await hasMatchingFileIdentityInDir(runsDir, outStat)) {
+      throw new UsageError(
+        `Output path "${outputPath}" refers to a file inside history runs directory "${runsDir}".`
+      );
     }
   }
 }
@@ -584,6 +739,95 @@ async function main(): Promise<void> {
       }
 
       const rendered = formatTrend(report, parsed.format);
+      await writeOutput(rendered, parsed.outputPath);
+      return;
+    }
+
+    case "monitor": {
+      await assertOutputDoesNotOverwriteInputs(parsed.historyDir, [
+        parsed.inputPath,
+      ]);
+      await assertOutputDoesNotOverwriteInputs(
+        path.join(parsed.historyDir, "runs"),
+        [parsed.inputPath]
+      );
+      if (parsed.outputPath !== null) {
+        await assertOutputDoesNotOverwriteInputs(parsed.outputPath, [
+          parsed.inputPath,
+        ]);
+        await assertOutputDoesNotConflictWithHistory(
+          parsed.outputPath,
+          parsed.historyDir
+        );
+      }
+
+      let rawList: string;
+      try {
+        rawList = await readFile(parsed.inputPath, "utf8");
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        throw new AuditRequestError(
+          `Failed to read URL list "${parsed.inputPath}": ${msg}`
+        );
+      }
+
+      const report = await captureMonitor(
+        rawList,
+        parsed.historyDir,
+        parsed.concurrency
+      );
+      const rendered = formatMonitor(report, parsed.format);
+      await writeOutput(rendered, parsed.outputPath);
+
+      const latestRound = report.rounds.at(-1);
+      const failedPages = latestRound
+        ? latestRound.pages.filter(
+            (page) => page.error !== null || page.counts === null
+          ).length
+        : 0;
+      const latestRegressions = latestRound
+        ? latestRound.pages.reduce(
+            (sum, page) =>
+              page.comparable === true ? sum + page.regressed.length : sum,
+            0
+          )
+        : 0;
+
+      if (failedPages > 0) {
+        process.stderr.write(
+          `Monitor completed with ${failedPages} of ${latestRound?.pages.length ?? 0} URL(s) failed.\n`
+        );
+        process.exitCode = 1;
+      }
+      if (parsed.failOnRegression && latestRegressions > 0) {
+        process.stderr.write(
+          `Monitor detected ${latestRegressions} comparable check regression(s) in the latest round.\n`
+        );
+        process.exitCode = 1;
+      }
+      return;
+    }
+
+    case "history": {
+      if (parsed.outputPath !== null) {
+        await assertOutputDoesNotConflictWithHistory(
+          parsed.outputPath,
+          parsed.historyDir
+        );
+      }
+
+      let report: Awaited<ReturnType<typeof readMonitorHistory>>;
+      try {
+        report = await readMonitorHistory(parsed.historyDir);
+      } catch (err) {
+        if (err instanceof AuditRequestError) {
+          throw err;
+        }
+        const msg = err instanceof Error ? err.message : String(err);
+        throw new AuditRequestError(`Failed to read monitor history: ${msg}`);
+      }
+
+      const rendered = formatMonitor(report, parsed.format);
       await writeOutput(rendered, parsed.outputPath);
       return;
     }
