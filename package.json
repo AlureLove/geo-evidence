@@ -1,6 +1,6 @@
 {
   "name": "geo-evidence",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "Audit webpages, collect model answers and measure mentions, recommendations and citations against verified facts.",
   "license": "MIT",
   "type": "module",
@@ -10,10 +10,12 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": {
-    "geo-evidence": "./dist/cli.js"
+    "geo-evidence": "./dist/cli.js",
+    "geo-dashboard": "dashboard/cli.mjs"
   },
   "files": [
     "dist",
+    "dashboard",
     "README.*.md"
   ],
   "scripts": {

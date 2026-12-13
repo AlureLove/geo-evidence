@@ -4,7 +4,7 @@
 
 **AI 検索は、あなたの製品を必要としている人に勧めていますか？** GEO Evidence（[AlureLove/geo-evidence](https://github.com/AlureLove/geo-evidence)）は、生成エンジン最適化（GEO）のためのオープンソースの Node.js CLI ツールおよび Agent Skill です。ページのスナップショットと人が確認したモデルの回答を比較し、各推奨が製品の事実と一致しているかを確かめます。自動採点は行わず、指標を算出する前に主張と引用元を人の目で確認する必要があります。[MIT](LICENSE) ライセンスの下で公開されており、著作権表示と許諾表示を残すことで改変や再配布ができます。Node.js 22.14 以上が必要で、セットアップ後は API キーなしでオフラインデモを手元で実行できます。
 
-[公式サイト](https://geo-evidence-y1u.pages.dev/ja/) · [API と手動観察ガイド](https://geo-evidence-y1u.pages.dev/ja/guides/api-vs-manual/) · [ページ監査ガイド](https://geo-evidence-y1u.pages.dev/ja/guides/page-audit/) · [可視性ベースラインガイド](https://geo-evidence-y1u.pages.dev/ja/guides/visibility-baseline/) · [Gemini ベースライン技術記事（英語）](docs/gemini-baseline.md) · [レポート例（英語）](examples/field-notes/report.md) · [CLI ガイド（英語）](docs/cli.md) · [スキルの使い方（英語）](skills/geo-evidence/SKILL.md)
+[公式サイト](https://geo-evidence-y1u.pages.dev/ja/) · [API と手動観察ガイド](https://geo-evidence-y1u.pages.dev/ja/guides/api-vs-manual/) · [ページ監査ガイド](https://geo-evidence-y1u.pages.dev/ja/guides/page-audit/) · [可視性ベースラインガイド](https://geo-evidence-y1u.pages.dev/ja/guides/visibility-baseline/) · [ローカルダッシュボード（英語）](docs/dashboard.md) · [Gemini ベースライン技術記事（英語）](docs/gemini-baseline.md) · [レポート例（英語）](examples/field-notes/report.md) · [CLI ガイド（英語）](docs/cli.md) · [スキルの使い方（英語）](skills/geo-evidence/SKILL.md)
 
 ## オフラインで試す
 
@@ -29,6 +29,15 @@ node dist/cli.js measure examples/field-notes/after.csv --baseline examples/fiel
 
 **B5 に注目してください。** Windows ユーザーに Mac 専用アプリを勧めています。しかも、引用元の公式ページにはこの制約が明記されています。この回答は公式サイトの引用と誤った推奨の両方に数えます。
 
+同じ架空の Pineleaf Notes ラウンドに、サンプルのアクセス集計・仮名化アクティビティ・イベントを組み合わせた単一ファイルのローカルダッシュボードも、セットアップ後はオフラインでプレビューできます。
+
+```sh
+mkdir -p reports
+node dashboard/cli.mjs build --config examples/dashboard/project.json --out reports/dashboard.html --as-of 2026-11-14
+```
+
+`reports/dashboard.html` をローカルで開いてください（`--lang ja` で日本語表示に切り替えできます）。生成したダッシュボードは公開しないでください。詳しくは[ローカルダッシュボードガイド（英語）](docs/dashboard.md)を参照してください。
+
 ## 自分のサイトで検証する
 
 | 目的 | コマンド | ガイド（英語） |
@@ -41,6 +50,7 @@ node dist/cli.js measure examples/field-notes/after.csv --baseline examples/fiel
 | URL リストのタイムスタンプ付きクロールスナップショットを保存し、技術面の変化をオフラインで再生する | `monitor`、`history` | [クロール監視](docs/v0.8.md) |
 | 複数モデル実行前にリクエスト数と想定費用をオフラインで見積もり、上限超過を防ぐ | `matrix --budget` | [マトリクス予算](docs/v0.9.md) |
 | 手動で取り込んだ Web 観察記録と API ラウンドを分けて集計し、サイトの手順を確認する | `import`、`measure` | [API と手動観察](docs/v0.10.md) |
+| 確認済みラウンド、一括監査、任意の CSV、オプトインの GitHub スナップショットから非公開のオフラインダッシュボードを生成する | `geo-dashboard sync`、`geo-dashboard build` | [ローカルダッシュボード](docs/dashboard.md) |
 
 毎回、質問、言語、モデル、検索設定をそろえます。採点前に事実と引用元を人の目で確認してください。回答の変化だけでは、原因や売上への影響は判断できません。
 

@@ -1,0 +1,17 @@
+round,promptId,competitor,recommended
+Round A,Q2,CedarPad (Illustrative),yes
+Round A,Q2,BirchNote (Illustrative),no
+Round A,Q3,CedarPad (Illustrative),yes
+Round A,Q3,BirchNote (Illustrative),yes
+Round A,Q4,CedarPad (Illustrative),no
+Round A,Q4,BirchNote (Illustrative),yes
+Round A,Q5,CedarPad (Illustrative),yes
+Round A,Q5,BirchNote (Illustrative),no
+Round B,Q2,CedarPad (Illustrative),yes
+Round B,Q2,BirchNote (Illustrative),no
+Round B,Q3,CedarPad (Illustrative),no
+Round B,Q3,BirchNote (Illustrative),yes
+Round B,Q4,CedarPad (Illustrative),no
+Round B,Q4,BirchNote (Illustrative),yes
+Round B,Q5,CedarPad (Illustrative),yes
+Round B,Q5,BirchNote (Illustrative),yes

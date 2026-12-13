@@ -8,7 +8,7 @@ const DIST_DIR = path.join(SITE_DIR, "dist");
 const DEFAULT_ORIGIN = "http://localhost:8787";
 const REPO_URL = "https://github.com/AlureLove/geo-evidence";
 const BLOB_URL = `${REPO_URL}/blob/main`;
-const APP_VERSION = "0.11.0";
+const APP_VERSION = "0.12.0";
 
 const GUIDES = [
   {
@@ -622,6 +622,10 @@ function buildLandingPage({ origin, locale, t, googleSiteVerification = "" }) {
   const enAttr = locale.id === "en" ? "" : ' lang="en"';
   const budgetGuideUrl =
     locale.id === "zh-cn" ? `${BLOB_URL}/docs/zh-CN/v0.9.md` : `${BLOB_URL}/docs/v0.9.md`;
+  const dashboardGuideUrl =
+    locale.id === "zh-cn"
+      ? `${BLOB_URL}/docs/zh-CN/dashboard.md`
+      : `${BLOB_URL}/docs/dashboard.md`;
 
   return `<!doctype html>
 <html lang="${escapeHtml(locale.htmlLang)}">
@@ -918,6 +922,7 @@ ${renderFacts({ locale, t })}
               <li><a class="doc-link" href="${BLOB_URL}/docs/v0.4.md">${escapeHtml(t.workflow_step3_link_a)}</a></li>
               <li><a class="doc-link" href="${BLOB_URL}/docs/cli.md">${escapeHtml(t.workflow_step3_link_b)}</a></li>
               <li><a class="doc-link" href="${BLOB_URL}/skills/geo-evidence/SKILL.md">${escapeHtml(t.workflow_step3_link_c)}</a></li>
+              <li><a class="doc-link" href="${escapeHtml(dashboardGuideUrl)}">${escapeHtml(t.workflow_step3_link_d)}</a></li>
             </ul>
           </li>
         </ol>
@@ -1118,7 +1123,7 @@ function buildLlmsTxt(origin, localeEntries) {
 
 > Open-source CLI and agent skill for generative engine optimization (GEO), version ${APP_VERSION}, MIT licensed.
 
-GEO Evidence is an open-source toolkit maintained at [AlureLove/geo-evidence](${REPO_URL}) under the [MIT License](${BLOB_URL}/LICENSE). It requires Node.js 22.14+ and npm, audits what web pages expose, replays fixed prompts across rounds and models, and organizes comparison evidence against recorded product facts. After local setup, the Pineleaf Notes worked example runs completely offline without an API key.
+GEO Evidence is an open-source toolkit maintained at [AlureLove/geo-evidence](${REPO_URL}) under the [MIT License](${BLOB_URL}/LICENSE). It requires Node.js 22.14+ and npm, audits what web pages expose, replays fixed prompts across rounds and models, and organizes comparison evidence against recorded product facts. After local setup, the Pineleaf Notes worked example runs completely offline without an API key. A separate geo-dashboard executable builds a local offline HTML dashboard from reviewed rounds and audit files, while optional gh CLI sync fetches daily GitHub snapshots.
 
 ## Limitations
 
@@ -1155,6 +1160,7 @@ ${siteList}
 - [Public self-test protocol](${BLOB_URL}/docs/v0.7.md)
 - [Page monitoring docs](${BLOB_URL}/docs/v0.8.md)
 - [Matrix budget preflight docs](${BLOB_URL}/docs/v0.9.md)
+- [Offline dashboard guide](${BLOB_URL}/docs/dashboard.md)
 - [Public self-test plan](${BLOB_URL}/examples/self-test/plan.csv)
 - [Pineleaf Notes report](${BLOB_URL}/examples/field-notes/report.md)
 - [Pineleaf Notes brief](${BLOB_URL}/examples/field-notes/brief.md)

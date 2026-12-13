@@ -4,7 +4,7 @@
 
 **AI 搜尋會把你的產品推薦給合適的人嗎？** GEO Evidence（[AlureLove/geo-evidence](https://github.com/AlureLove/geo-evidence)）是一套開源的生成式引擎最佳化（GEO）Node.js 命令列工具與 Agent Skill，用來比較網頁快照與人工複核後的模型回答，逐一核對推薦是否符合產品事實。工具不提供自動評分，計算指標前必須由人工核對陳述與引用來源。專案採用 [MIT](LICENSE) 授權條款，允許修改與再散布，但須保留著作權與授權聲明。執行需要 Node.js 22.14 以上版本，完成安裝後即可在本機執行離線示範，無須 API 金鑰。
 
-[官方網站](https://geo-evidence-y1u.pages.dev/zh-tw/) · [API 與手動觀察指南](https://geo-evidence-y1u.pages.dev/zh-tw/guides/api-vs-manual/) · [網頁檢查指南](https://geo-evidence-y1u.pages.dev/zh-tw/guides/page-audit/) · [可見性基線指南](https://geo-evidence-y1u.pages.dev/zh-tw/guides/visibility-baseline/) · [Gemini 基線技術文章（英文）](docs/gemini-baseline.md) · [範例報告（英文）](examples/field-notes/report.md) · [命令列指南（英文）](docs/cli.md) · [技能說明（英文）](skills/geo-evidence/SKILL.md)
+[官方網站](https://geo-evidence-y1u.pages.dev/zh-tw/) · [API 與手動觀察指南](https://geo-evidence-y1u.pages.dev/zh-tw/guides/api-vs-manual/) · [網頁檢查指南](https://geo-evidence-y1u.pages.dev/zh-tw/guides/page-audit/) · [可見性基線指南](https://geo-evidence-y1u.pages.dev/zh-tw/guides/visibility-baseline/) · [本機儀表板（英文）](docs/dashboard.md) · [Gemini 基線技術文章（英文）](docs/gemini-baseline.md) · [範例報告（英文）](examples/field-notes/report.md) · [命令列指南（英文）](docs/cli.md) · [技能說明（英文）](skills/geo-evidence/SKILL.md)
 
 ## 離線試用
 
@@ -29,6 +29,15 @@ node dist/cli.js measure examples/field-notes/after.csv --baseline examples/fiel
 
 **看看 B5。** 回答把一款僅支援 Mac 的軟體推薦給 Windows 使用者，還引用了載明這項限制的官網頁面。統計時，這筆回答同時計入官網引用與錯誤推薦。
 
+如要以同一組虛構 Pineleaf Notes 輪次搭配範例分析、偽匿名活躍與事件，在本機離線預覽單檔儀表板（完成安裝與建置後無須連線）：
+
+```sh
+mkdir -p reports
+node dashboard/cli.mjs build --config examples/dashboard/project.json --out reports/dashboard.html --as-of 2026-11-14
+```
+
+請在本機開啟 `reports/dashboard.html`（可加上 `--lang zh-TW` 切換繁體中文介面），切勿公開散布產生的儀表板。詳見[本機儀表板指南（英文）](docs/dashboard.md)。
+
 ## 在自己的網站上實測
 
 | 目標 | 指令 | 指南（英文） |
@@ -41,6 +50,7 @@ node dist/cli.js measure examples/field-notes/after.csv --baseline examples/fiel
 | 為 URL 清單儲存含時間戳記的抓取快照，並離線重播技術變化 | `monitor`、`history` | [抓取監測](docs/v0.8.md) |
 | 執行多模型矩陣前離線估算請求次數與美元預算，並依上限攔截 | `matrix --budget` | [矩陣預算](docs/v0.9.md) |
 | 將手動匯入的網頁觀察與 API 輪次分開統計，並對照官網兩條工作流 | `import`、`measure` | [API 與手動觀察](docs/v0.10.md) |
+| 彙整人工複核輪次、批次檢查、選用 CSV 與按需同步的 GitHub 快照，產出離線多專案儀表板 | `geo-dashboard sync`、`geo-dashboard build` | [本機儀表板](docs/dashboard.md) |
 
 每輪都使用相同的問題、語言、模型與搜尋設定。評分前請人工核對事實與引用來源。單憑回答的變化，無法確定原因或對銷量的影響。
 
