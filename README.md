@@ -6,6 +6,25 @@
 
 GEO stands for Generative Engine Optimization. This toolkit helps site owners and developers audit a site, prioritize changes, and review the evidence after launch. The skill and field guides are written in Chinese. You can ask for a report in your language.
 
+## Audit a page from source
+
+With Node.js 22.14+ and npm, run these commands from the repository root. Replace the example URL with a public page you can audit.
+
+```sh
+npm ci
+npm run build
+node dist/cli.js audit https://example.com/
+mkdir -p reports
+node dist/cli.js audit https://example.com/ --format json --output reports/before.json
+node dist/cli.js audit https://example.com/ --format html --output reports/review.html
+```
+
+Each run requests the page, follows redirects and checks `/robots.txt`, `/sitemap.xml` and `/llms.txt` on the final origin. It reads the initial HTML without running page scripts or following content links. A sitemap can live elsewhere. The optional `llms.txt` check cannot establish that a service uses it.
+
+Omit `--output` to pipe the report to another tool. Exit code `0` means the scan completed, even with findings. Code `1` indicates a page or output failure and `2` indicates invalid arguments. Keep reports private because they can contain URLs and page excerpts.
+
+After a change, repeat the JSON command with `reports/after.json` and compare checks by ID. Use the [measurement guide](skills/geo-evidence/references/measurement.md) to investigate changes in actual answers. Run `npm test` to check the CLI against local fixtures. See the [v0.2 plan](docs/v0.2.md) in Chinese.
+
 ## Try the example without a live search
 
 A fictional notes app appeared in **2 of 5** answers before a website edit and **5 of 5** afterward. One new recommendation was wrong. Can you spot it?
