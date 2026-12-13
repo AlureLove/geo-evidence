@@ -1,16 +1,23 @@
 #!/usr/bin/env node
 
-import { writeFile } from "node:fs/promises";
+import { readFile, realpath, stat, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { auditUrl } from "./audit.js";
+import { auditBatch } from "./batch.js";
 import { getHelpText, parseCliArgs } from "./cli-args.js";
+import { diffReports } from "./diff.js";
+import { formatBatch } from "./formatters/batch.js";
+import { formatDiff } from "./formatters/diff.js";
 import { formatHtmlReport } from "./formatters/html.js";
 import { formatJsonReport } from "./formatters/json.js";
+import { formatRender } from "./formatters/render.js";
 import { formatTextReport } from "./formatters/text.js";
+import { renderUrl } from "./render.js";
 import { AuditRequestError, UsageError } from "./types.js";
 import type { AuditReport, OutputFormat } from "./types.js";
 import { TOOL_VERSION } from "./version.js";
 
-function renderReport(report: AuditReport, format: OutputFormat): string {
+function renderAuditReport(report: AuditReport, format: OutputFormat): string {
   switch (format) {
     case "json":
       return formatJsonReport(report);
@@ -21,35 +28,195 @@ function renderReport(report: AuditReport, format: OutputFormat): string {
   }
 }
 
-async function main(): Promise<void> {
-  const parsed = parseCliArgs(process.argv.slice(2));
-
-  if (parsed.kind === "help") {
-    process.stdout.write(getHelpText());
-    return;
-  }
-
-  if (parsed.kind === "version") {
-    process.stdout.write(`${TOOL_VERSION}\n`);
-    return;
-  }
-
-  const report = await auditUrl(parsed.url);
-  const rendered = renderReport(report, parsed.format);
-
-  if (parsed.outputPath !== null) {
+async function resolveCanonicalPath(targetPath: string): Promise<string> {
+  const resolved = path.resolve(targetPath);
+  try {
+    return await realpath(resolved);
+  } catch {
+    // 输出文件可能尚未创建，尝试解析其父目录以消除父目录软链接差异
+    const parentDir = path.dirname(resolved);
     try {
-      await writeFile(parsed.outputPath, rendered, "utf8");
+      const realParent = await realpath(parentDir);
+      return path.join(realParent, path.basename(resolved));
+    } catch {
+      return resolved;
+    }
+  }
+}
+
+async function tryStatFileIdentity(
+  targetPath: string
+): Promise<{ dev: bigint; ino: bigint } | null> {
+  try {
+    const info = await stat(targetPath, { bigint: true });
+    return { dev: info.dev, ino: info.ino };
+  } catch {
+    return null;
+  }
+}
+
+async function assertOutputDoesNotOverwriteInputs(
+  outputPath: string,
+  inputPaths: string[]
+): Promise<void> {
+  const resolvedOut = path.resolve(outputPath);
+  const canonicalOut = await resolveCanonicalPath(outputPath);
+  const outStat = await tryStatFileIdentity(outputPath);
+
+  for (const inputPath of inputPaths) {
+    const resolvedIn = path.resolve(inputPath);
+    if (resolvedOut === resolvedIn) {
+      throw new UsageError(
+        `Output path "${outputPath}" must not overwrite input file "${inputPath}".`
+      );
+    }
+
+    const canonicalIn = await resolveCanonicalPath(inputPath);
+    if (canonicalOut === canonicalIn) {
+      throw new UsageError(
+        `Output path "${outputPath}" resolves to the same path as input file "${inputPath}".`
+      );
+    }
+
+    // 通过 dev+ino 捕获硬链接以及大小写不敏感文件系统上的同文件覆盖
+    const inStat = await tryStatFileIdentity(inputPath);
+    if (
+      outStat !== null &&
+      inStat !== null &&
+      outStat.dev === inStat.dev &&
+      outStat.ino === inStat.ino &&
+      outStat.ino !== 0n
+    ) {
+      throw new UsageError(
+        `Output path "${outputPath}" refers to the same file as input file "${inputPath}".`
+      );
+    }
+  }
+}
+
+async function writeOutput(content: string, outputPath: string | null): Promise<void> {
+  if (outputPath !== null) {
+    try {
+      await writeFile(outputPath, content, "utf8");
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       throw new AuditRequestError(
-        `Failed to write output file "${parsed.outputPath}": ${msg}`
+        `Failed to write output file "${outputPath}": ${msg}`
       );
     }
     return;
   }
 
-  process.stdout.write(rendered);
+  process.stdout.write(content);
+}
+
+async function readJsonFile(filePath: string): Promise<unknown> {
+  let raw: string;
+  try {
+    raw = await readFile(filePath, "utf8");
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new AuditRequestError(`Failed to read JSON file "${filePath}": ${msg}`);
+  }
+
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new AuditRequestError(`Malformed JSON file "${filePath}": ${msg}`);
+  }
+}
+
+async function main(): Promise<void> {
+  const parsed = parseCliArgs(process.argv.slice(2));
+
+  switch (parsed.kind) {
+    case "help": {
+      process.stdout.write(getHelpText());
+      return;
+    }
+
+    case "version": {
+      process.stdout.write(`${TOOL_VERSION}\n`);
+      return;
+    }
+
+    case "audit": {
+      const report = await auditUrl(parsed.url);
+      const rendered = renderAuditReport(report, parsed.format);
+      await writeOutput(rendered, parsed.outputPath);
+      return;
+    }
+
+    case "batch": {
+      if (parsed.outputPath !== null) {
+        await assertOutputDoesNotOverwriteInputs(parsed.outputPath, [
+          parsed.inputPath,
+        ]);
+      }
+
+      let rawList: string;
+      try {
+        rawList = await readFile(parsed.inputPath, "utf8");
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        throw new AuditRequestError(
+          `Failed to read URL list "${parsed.inputPath}": ${msg}`
+        );
+      }
+
+      const report = await auditBatch(rawList, parsed.concurrency);
+      const rendered = formatBatch(report, parsed.format);
+      await writeOutput(rendered, parsed.outputPath);
+
+      if (report.failed > 0) {
+        process.stderr.write(
+          `Batch completed with ${report.failed} of ${report.total} URL(s) failed.\n`
+        );
+        process.exitCode = 1;
+      }
+      return;
+    }
+
+    case "diff": {
+      if (parsed.outputPath !== null) {
+        await assertOutputDoesNotOverwriteInputs(parsed.outputPath, [
+          parsed.beforePath,
+          parsed.afterPath,
+        ]);
+      }
+
+      const beforeData = await readJsonFile(parsed.beforePath);
+      const afterData = await readJsonFile(parsed.afterPath);
+
+      let report: ReturnType<typeof diffReports>;
+      try {
+        report = diffReports(beforeData, afterData);
+      } catch (err) {
+        // diff 输入文件结构非法属于输入文件异常，统一映射为退出码 1
+        const msg = err instanceof Error ? err.message : String(err);
+        throw new AuditRequestError(`Failed to diff reports: ${msg}`);
+      }
+
+      const rendered = formatDiff(report, parsed.format);
+      await writeOutput(rendered, parsed.outputPath);
+      return;
+    }
+
+    case "render": {
+      const options: { waitMs?: number; browserPath?: string } = {
+        waitMs: parsed.waitMs,
+      };
+      if (parsed.browserPath !== null) {
+        options.browserPath = parsed.browserPath;
+      }
+
+      const report = await renderUrl(parsed.url, options);
+      const rendered = formatRender(report, parsed.format);
+      await writeOutput(rendered, parsed.outputPath);
+      return;
+    }
+  }
 }
 
 main().catch((err: unknown) => {

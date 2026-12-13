@@ -1,7 +1,7 @@
 {
   "name": "geo-evidence",
-  "version": "0.2.0",
-  "description": "Evidence-based static HTML and origin-probe technical auditor for search and AI visibility.",
+  "version": "0.3.0",
+  "description": "Audit public pages, compare saved reports and inspect HTML before and after JavaScript runs.",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -23,6 +23,7 @@
   "dependencies": {
     "cheerio": "^1.0.0",
     "fast-xml-parser": "^5.12.1",
+    "playwright-core": "1.66.0",
     "robots-parser": "^3.0.1"
   },
   "devDependencies": {

@@ -14,7 +14,7 @@ function readPackageVersion(): string {
   } catch {
     // 兜底使用内置版本号，避免异常打包路径导致启动失败
   }
-  return "0.2.0";
+  return "0.3.0";
 }
 
 export const TOOL_VERSION = readPackageVersion();
