@@ -8,7 +8,7 @@
 
 ## 离线体验
 
-请使用 Node.js 22.14 或更高版本和 npm。安装完成后，虚构案例可在本地运行，无需 API 密钥。
+请使用 Node.js 22.14 及以上版本和 npm。安装完成后，虚构案例可在本地运行，无需 API 密钥。
 
 ```sh
 git clone https://github.com/AlureLove/geo-evidence.git
@@ -27,21 +27,21 @@ node dist/cli.js measure examples/zh-CN/field-notes/after.csv --baseline example
 | 有效推荐 | 1/3 | 2/3 |
 | 错误推荐 | 0/1 | 1/1 |
 
-**看看 B5。** 回答把一款仅支持 Mac 的软件推荐给 Windows 用户，还引用了写明这一限制的官网。统计时，这条回答同时计入官网引用和错误推荐。
+**看看 B5。** 回答把一款仅支持 Mac 的软件推荐给 Windows 用户，还引用了写明这一限制的官网页面。统计时，这条回答同时计入官网引用和错误推荐。
 
 ## 在自己的网站上实测
 
 | 目标 | 命令 | 指南 |
 |---|---|---|
-| 检查初始 HTML、robots.txt、站点地图和 llms.txt | `audit` | [单页审计](docs/zh-CN/v0.2.md) |
-| 比较快照、批量检查页面或核对浏览器渲染结果 | `diff`、`batch`、`render` | [复测](docs/zh-CN/v0.3.md) |
+| 检查初始 HTML、robots.txt、sitemap.xml 和 llms.txt | `audit` | [单页审计](docs/zh-CN/v0.2.md) |
+| 比较快照、批量检查页面或对比文档响应与渲染后的 DOM | `diff`、`batch`、`render` | [复测](docs/zh-CN/v0.3.md) |
 | 采集回答并统计人工复核后的记录 | `collect`、`measure` | [效果评估](docs/zh-CN/v0.4.md) |
 | 向多个模型重复提问，跟踪变化 | `matrix`、`trend` | [多模型趋势](docs/zh-CN/v0.5.md) |
-| 检查接口、导入已有回答并准备复核材料 | `probe`、`import`、`review-plan` | [搜索证据](docs/zh-CN/v0.6.md) |
+| 校验配置（可按需在线检测）、导入手动保存的观察记录并准备复核提示词 | `probe`、`import`、`review-plan` | [搜索证据](docs/zh-CN/v0.6.md) |
 
-各轮固定问题、语言、模型和搜索设置。评分前人工核对事实与引用。仅凭回答变化无法确定原因或判断销量是否增长。
+各轮固定问题、语言、模型和搜索设置。评分前人工核对事实与引用。仅凭回答变化无法确定原因或对销量的影响。
 
-密钥和原始回答请保存在私有目录。先用 `matrix --dry-run` 预览请求数，实际调用 API 可能产生费用。
+密钥和原始回答请私密保存。先用 `matrix --dry-run` 预览请求数，实际调用 API 可能产生费用。
 
 [参与贡献](CONTRIBUTING.md)
 

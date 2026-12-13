@@ -19,7 +19,7 @@ mkdir -p reports
 node dist/cli.js measure examples/field-notes/after.csv --baseline examples/field-notes/before.csv -f html -o reports/comparison.html
 ```
 
-`reports/comparison.html`을 열어 보세요. 질문 다섯 개 중 하나는 브랜드를 직접 언급합니다. 세 개는 제품이 요구 조건을 충족하는 경우이고 나머지 하나는 충족하지 못하는 경우입니다.
+`reports/comparison.html`을 열어 보세요. 질문 다섯 개 중 하나는 브랜드를 직접 묻는 질문이고, 세 개는 제품이 요구 조건을 충족하는 경우, 나머지 하나는 충족하지 못하는 경우입니다.
 
 | 지표 | 변경 전 | 변경 후 |
 |---|---:|---:|
@@ -33,15 +33,15 @@ node dist/cli.js measure examples/field-notes/after.csv --baseline examples/fiel
 
 | 목적 | 명령어 | 가이드(영어) |
 |---|---|---|
-| 초기 HTML, robots.txt, 사이트맵, llms.txt 확인 | `audit` | [페이지 진단](docs/v0.2.md) |
-| 스냅샷 비교, 여러 페이지 일괄 진단, 브라우저 렌더링 확인 | `diff`, `batch`, `render` | [재검증](docs/v0.3.md) |
+| 초기 HTML, robots.txt, sitemap.xml, llms.txt 확인 | `audit` | [페이지 진단](docs/v0.2.md) |
+| 스냅샷 비교, 여러 페이지 일괄 진단, 문서 응답과 렌더링된 DOM 비교 | `diff`, `batch`, `render` | [재검증](docs/v0.3.md) |
 | 답변 수집 및 사람이 검토한 기록 집계 | `collect`, `measure` | [효과 측정](docs/v0.4.md) |
 | 여러 모델에 같은 질문을 반복하고 변화 추적 | `matrix`, `trend` | [모델별 추이](docs/v0.5.md) |
-| 연결 확인, 저장된 답변 가져오기, 검토 자료 준비 | `probe`, `import`, `review-plan` | [검색 근거](docs/v0.6.md) |
+| 설정 검증(선택적 온라인 점검 포함), 수동으로 저장한 관찰 기록 가져오기, 검토용 프롬프트 준비 | `probe`, `import`, `review-plan` | [검색 근거](docs/v0.6.md) |
 
 회차마다 질문, 언어, 모델, 검색 설정을 동일하게 유지하세요. 점수를 매기기 전에 사실과 인용 출처를 직접 확인하세요. 답변의 변화만으로는 원인이나 매출에 미친 영향을 판단할 수 없습니다.
 
-키와 답변 원문은 비공개 디렉터리에 보관하세요. `matrix --dry-run`으로 요청 수를 미리 확인할 수 있습니다. 실제 API 호출에는 비용이 발생할 수 있습니다.
+키와 답변 원문은 비공개로 보관하세요. `matrix --dry-run`으로 요청 수를 미리 확인할 수 있습니다. 실제 API 호출에는 비용이 발생할 수 있습니다.
 
 [기여 가이드(영어)](CONTRIBUTING.md)
 

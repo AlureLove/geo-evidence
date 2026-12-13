@@ -33,11 +33,11 @@ node dist/cli.js measure examples/field-notes/after.csv --baseline examples/fiel
 
 | 目的 | コマンド | ガイド（英語） |
 |---|---|---|
-| 初期 HTML、robots.txt、サイトマップ、llms.txt を調べる | `audit` | [ページ監査](docs/v0.2.md) |
-| スナップショットの比較、複数ページの監査、ブラウザ表示の確認を行う | `diff`、`batch`、`render` | [再検証](docs/v0.3.md) |
+| 初期 HTML、robots.txt、sitemap.xml、llms.txt を調べる | `audit` | [ページ監査](docs/v0.2.md) |
+| スナップショットの比較、複数ページの監査、ドキュメント応答とレンダリング済み DOM の比較を行う | `diff`、`batch`、`render` | [再検証](docs/v0.3.md) |
 | 回答を収集し、人が確認した記録を集計する | `collect`、`measure` | [効果測定](docs/v0.4.md) |
 | 複数のモデルに同じ質問を繰り返し、変化を追う | `matrix`、`trend` | [モデル別の推移](docs/v0.5.md) |
-| 接続先を確認し、保存済みの回答を取り込んでレビューを準備する | `probe`、`import`、`review-plan` | [検索の記録](docs/v0.6.md) |
+| 設定の検証（任意のオンライン確認を含む）、手動で保存した観察記録の取り込み、レビュー用プロンプトの準備を行う | `probe`、`import`、`review-plan` | [検索の根拠](docs/v0.6.md) |
 
 毎回、質問、言語、モデル、検索設定をそろえます。採点前に事実と引用元を人の目で確認してください。回答の変化だけでは、原因や売上への影響は判断できません。
 
