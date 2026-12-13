@@ -13,6 +13,8 @@ export const MIN_RENDER_WAIT_MS = 0;
 export const MAX_RENDER_WAIT_MS = 10_000;
 
 export type ParsedCliCommand =
+  | { kind: "import"; planPath: string; recordsPath: string; outputDir: string }
+  | { kind: "review-plan"; captureDir: string; factsPath: string; outputPath: string }
   | { kind: "help" }
   | { kind: "version" }
   | {
@@ -64,6 +66,12 @@ export type ParsedCliCommand =
       dryRun: true;
     }
   | {
+      kind: "probe";
+      targetsPath: string;
+      live: boolean;
+      format: "text" | "json";
+    }
+  | {
       kind: "measure";
       reviewedPath: string;
       baselinePath: string | null;
@@ -78,22 +86,28 @@ export type ParsedCliCommand =
     };
 
 type Subcommand =
+  | "import"
+  | "review-plan"
   | "audit"
   | "batch"
   | "diff"
   | "render"
   | "collect"
   | "matrix"
+  | "probe"
   | "measure"
   | "trend";
 
 const VALID_COMMANDS = new Set<Subcommand>([
+  "import",
+  "review-plan",
   "audit",
   "batch",
   "diff",
   "render",
   "collect",
   "matrix",
+  "probe",
   "measure",
   "trend",
 ]);
@@ -123,33 +137,37 @@ export function getHelpText(): string {
   return `${TOOL_NAME} v${TOOL_VERSION}
 
 Usage:
+  ${TOOL_NAME} import <web-plan.csv> <answers.json> --output <new-dir>
+  ${TOOL_NAME} review-plan <capture-dir> <facts.md> --output <new-plan.csv>
   ${TOOL_NAME} audit <url> [--format text|json|html] [--output <file>]
   ${TOOL_NAME} batch <urls.txt> [--concurrency N] [--format text|json|html] [--output <file>]
   ${TOOL_NAME} diff <before.json> <after.json> [--format text|json|html] [--output <file>]
   ${TOOL_NAME} render <url> [--wait-ms N] [--browser-path <path>] [--format text|json|html] [--output <file>]
   ${TOOL_NAME} collect <plan.csv> --endpoint <url> --output <new-dir>
   ${TOOL_NAME} matrix <plan.csv> --targets <targets.json> [--output <new-dir>] [--dry-run]
+  ${TOOL_NAME} probe --targets <targets.json> [--live] [--format text|json]
   ${TOOL_NAME} measure <reviewed.csv> [--baseline <old.csv>] [--format text|json|html] [--output <file>]
   ${TOOL_NAME} trend <oldest.csv> <next.csv> [more.csv ...] [--format text|json|html] [--output <file>]
   ${TOOL_NAME} --help
   ${TOOL_NAME} --version
 
 Options:
-  --format, -f <format>     Output format: text (default), json, html (not supported for collect/matrix)
-  --output, -o <path>       Write report to file, or (collect/matrix) required new output directory
+  --format, -f <format>     Output format: text (default), json, html (probe: text|json; not supported for collect/matrix/import/review-plan)
+  --output, -o <path>       Write a report or new review plan, or use a new directory for collect/matrix/import (not supported for probe)
   --concurrency <N>         (batch) Max concurrent audits: integer 1..8 (default: 3)
   --wait-ms <N>             (render) Extra wait time in ms: integer 0..10000 (default: 1000)
   --browser-path <path>     (render) Explicit Chromium/Chrome executable path
   --endpoint <url>          (collect) Required HTTP(S) endpoint URL (reads GEO_API_KEY from env)
-  --targets <targets.json>  (matrix) Required JSON file listing target models and endpoints
+  --targets <targets.json>  (matrix/probe) Required JSON file listing target models and endpoints
   --dry-run                 (matrix) Preview target request counts without sending requests or creating output
+  --live                    (probe) Send one minimal, potentially billable API call per ready target (default: offline)
   --baseline <old.csv>      (measure) Optional baseline reviewed CSV for before/after comparison
   --help, -h                Show this help message
   --version, -v             Show tool version
 
 Exit codes:
   0  Completed (even if audits, diffs, measure, or trend reports have findings, regressions, or noncomparable rounds)
-  1  Request, I/O, validation, malformed input file, runtime error, or any failed item in batch/collect/matrix
+  1  Request, I/O, validation, malformed input file, runtime error, or any failed/missing/skipped item in batch/collect/matrix/probe
   2  CLI usage, argument, or unsafe output overwrite error
 `;
 }
@@ -173,7 +191,7 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
   const rawCommand = argv[0] ?? "";
   if (!VALID_COMMANDS.has(rawCommand as Subcommand)) {
     throw new UsageError(
-      `Unknown command "${rawCommand}". Expected one of: audit, batch, diff, render, collect, matrix, measure, trend. Run "${TOOL_NAME} --help" for usage.`
+      `Unknown command "${rawCommand}". Expected one of: import, review-plan, audit, batch, diff, render, collect, matrix, probe, measure, trend. Run "${TOOL_NAME} --help" for usage.`
     );
   }
   const command = rawCommand as Subcommand;
@@ -186,11 +204,17 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
   let endpoint: string | null = null;
   let targetsPath: string | null = null;
   let dryRun = false;
+  let live = false;
   let baselinePath: string | null = null;
   const positionals: string[] = [];
 
   for (let i = 1; i < argv.length; i++) {
     const arg = argv[i] ?? "";
+
+    if ((command === "import" || command === "review-plan") &&
+        (arg === "--format" || arg === "-f" || arg.startsWith("--format="))) {
+      throw new UsageError(`Format options are not supported for ${command}.`);
+    }
 
     if (arg === "--format" || arg === "-f") {
       if (command === "collect" || command === "matrix") {
@@ -200,10 +224,20 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
       }
       const next = argv[i + 1];
       if (!next || next.startsWith("-")) {
-        throw new UsageError(`Option ${arg} requires a value (text, json, or html).`);
+        throw new UsageError(
+          command === "probe"
+            ? `Option ${arg} requires a value (text or json).`
+            : `Option ${arg} requires a value (text, json, or html).`
+        );
       }
       i++;
-      if (!VALID_FORMATS.has(next as OutputFormat)) {
+      if (command === "probe") {
+        if (next !== "text" && next !== "json") {
+          throw new UsageError(
+            `Invalid format "${next}" for the "probe" command. Expected one of: text, json.`
+          );
+        }
+      } else if (!VALID_FORMATS.has(next as OutputFormat)) {
         throw new UsageError(
           `Invalid format "${next}". Expected one of: text, json, html.`
         );
@@ -219,7 +253,13 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
         );
       }
       const value = arg.slice("--format=".length);
-      if (!VALID_FORMATS.has(value as OutputFormat)) {
+      if (command === "probe") {
+        if (value !== "text" && value !== "json") {
+          throw new UsageError(
+            `Invalid format "${value}" for the "probe" command. Expected one of: text, json.`
+          );
+        }
+      } else if (!VALID_FORMATS.has(value as OutputFormat)) {
         throw new UsageError(
           `Invalid format "${value}". Expected one of: text, json, html.`
         );
@@ -229,6 +269,11 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
     }
 
     if (arg === "--output" || arg === "-o") {
+      if (command === "probe") {
+        throw new UsageError(
+          `Option ${arg} is not supported for the "probe" command.`
+        );
+      }
       const next = argv[i + 1];
       if (!next || next.startsWith("-") || next.trim().length === 0) {
         throw new UsageError(
@@ -243,6 +288,11 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
     }
 
     if (arg.startsWith("--output=")) {
+      if (command === "probe") {
+        throw new UsageError(
+          `Option --output is not supported for the "probe" command.`
+        );
+      }
       const value = arg.slice("--output=".length);
       if (value.trim().length === 0) {
         throw new UsageError(
@@ -394,9 +444,9 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
     }
 
     if (arg === "--targets") {
-      if (command !== "matrix") {
+      if (command !== "matrix" && command !== "probe") {
         throw new UsageError(
-          `Option --targets is only supported for the "matrix" command.`
+          `Option --targets is only supported for the "matrix" and "probe" commands.`
         );
       }
       const next = argv[i + 1];
@@ -409,9 +459,9 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
     }
 
     if (arg.startsWith("--targets=")) {
-      if (command !== "matrix") {
+      if (command !== "matrix" && command !== "probe") {
         throw new UsageError(
-          `Option --targets is only supported for the "matrix" command.`
+          `Option --targets is only supported for the "matrix" and "probe" commands.`
         );
       }
       const value = arg.slice("--targets=".length);
@@ -429,6 +479,16 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
         );
       }
       dryRun = true;
+      continue;
+    }
+
+    if (arg === "--live") {
+      if (command !== "probe") {
+        throw new UsageError(
+          `Option --live is only supported for the "probe" command.`
+        );
+      }
+      live = true;
       continue;
     }
 
@@ -471,6 +531,17 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
   }
 
   switch (command) {
+    case "import":
+    case "review-plan": {
+      const [first, second] = positionals;
+      if (positionals.length !== 2 || !first?.trim() || !second?.trim() || !outputPath?.trim()) {
+        throw new UsageError(`${command} requires two inputs and a new --output path.`);
+      }
+      return command === "import"
+        ? { kind: "import", planPath: first, recordsPath: second, outputDir: outputPath }
+        : { kind: "review-plan", captureDir: first, factsPath: second, outputPath };
+    }
+
     case "audit": {
       if (positionals.length === 0) {
         throw new UsageError(`Missing <url> argument. Usage: ${TOOL_NAME} audit <url>`);
@@ -651,6 +722,26 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
         targetsPath,
         outputDir: outputPath,
         dryRun: false,
+      };
+    }
+
+    case "probe": {
+      if (positionals.length > 0) {
+        throw new UsageError(
+          `Unexpected argument "${positionals[0] ?? ""}". The "probe" command does not accept positional arguments. Usage: ${TOOL_NAME} probe --targets <targets.json> [--live] [--format text|json]`
+        );
+      }
+      if (targetsPath === null) {
+        throw new UsageError(
+          `Missing required option --targets <targets.json> for the "probe" command.`
+        );
+      }
+      const probeFormat: "text" | "json" = format === "json" ? "json" : "text";
+      return {
+        kind: "probe",
+        targetsPath,
+        live,
+        format: probeFormat,
       };
     }
 

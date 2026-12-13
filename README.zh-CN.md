@@ -24,7 +24,7 @@ node dist/cli.js collect private/plan.csv --endpoint "$CHAT_ENDPOINT" -o private
 node dist/cli.js measure private/round-b/runs.csv --baseline private/round-a/runs.csv
 ```
 
-详见 [v0.4 使用说明与验收标准](docs/v0.4.md)。`collect` 和实际执行的 `matrix` 会发送问题。CSV 的地域和搜索条件仅供记录，API 的观测结果不能代表其他产品界面。
+详见 [v0.4 使用说明与验收标准](docs/v0.4.md)。调用 `collect`、实采 `matrix` 或 `probe --live` 时会发送问题。CSV 的地域和搜索条件仅供记录，API 的观测结果不能代表其他产品界面。
 
 ## 跟踪多个模型的变化
 
@@ -39,6 +39,17 @@ node dist/cli.js trend examples/field-notes/history/2026-11-01.csv examples/fiel
 打开 `reports/trend.html`。前两轮总体有效推荐均为 3/6，但 cedar 从 1/3 升到 2/3，birch 从 2/3 降到 1/3。逐个模型查看，才能发现这两种变化。某个模型缺测时，报告保留空位，不跨轮计算变化。
 
 实际采集前，请替换示例中的地址和模型，核对每个目标的密钥变量及请求费用。完整步骤见 [v0.5 多模型采集与趋势报告](docs/v0.5.md)。
+
+## 核对搜索证据与消费端回答
+
+[十个服务的配置模板](examples/search/targets.example.json)覆盖 OpenAI、Gemini、Anthropic、Perplexity、xAI、DeepSeek、豆包、Kimi、通义千问和腾讯混元。按实际账户替换地址和模型标识，只保留授权目标。协议经过本地模拟验收，真实账号权限需要单独验证。
+
+```sh
+node dist/cli.js matrix examples/field-notes/plan.csv --targets examples/search/targets.example.json --dry-run
+node dist/cli.js probe --targets private/targets.json
+```
+
+`probe` 默认离线检查清单与密钥状态。加 `--live` 才会向每个就绪目标发送一次可能计费的测试问题。实采时分开记录搜索意图、触发证据、检索来源和正文引用。可按自行填写的 token 单价估算费用。网页与 App 的手工观测用 `import` 导入，`review-plan` 在本地生成待复核计划，正式评分须经人工确认。详见 [v0.6 平台协议、示例和操作指南](docs/v0.6.md)。
 
 ## 从源码运行单页审计
 

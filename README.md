@@ -27,7 +27,7 @@ node dist/cli.js collect private/plan.csv --endpoint "$CHAT_ENDPOINT" -o private
 node dist/cli.js measure private/round-b/runs.csv --baseline private/round-a/runs.csv
 ```
 
-Both `collect` and live `matrix` runs send prompts. The endpoint receives the model name and prompt text. Local labels record the test conditions and do not configure search or location. Keep records of API calls separate from consumer product observations. See the [v0.4 workflow](docs/v0.4.md) for the CSV fields, interpretation and limits.
+The original `collect` command sends the model name and prompt text. Local labels record the test conditions and do not configure search or location. Keep records of API calls separate from consumer product observations. See the [v0.4 workflow](docs/v0.4.md) for the CSV fields, interpretation and limits.
 
 ## Track several models over time
 
@@ -42,6 +42,25 @@ node dist/cli.js trend examples/field-notes/history/2026-11-01.csv examples/fiel
 The first two rounds both have 3 suitable recommendations in 6 eligible answers. Cedar improves from 1/3 to 2/3 while Birch falls from 2/3 to 1/3. Open `reports/trend.html` to inspect each model. A missing round breaks the comparison for that model.
 
 To collect live answers, use your own trusted [target list](examples/field-notes/history/targets.json). Set each target’s `keyEnv` to a dedicated environment variable name such as `GEO_CEDAR_API_KEY` or omit it for an unauthenticated endpoint. Replace `--dry-run` with `-o private/round-a` only after checking destinations and cost. Review each round before passing its CSV to `trend` in chronological order. Use a distinct `campaign_id` per round. [Detailed workflow in Chinese](docs/v0.5.md).
+
+## Check search evidence and review consumer answers
+
+[Provider templates](examples/search/targets.example.json) cover OpenAI, Gemini, Anthropic, Perplexity, xAI, DeepSeek, Doubao, Kimi, Qwen and Tencent Hunyuan. Select only trusted endpoints, replace placeholder model IDs and set the named environment variables for your account. The implementation is tested with local HTTP fixtures. Availability depends on the endpoint, model and account.
+
+```sh
+node dist/cli.js matrix examples/field-notes/plan.csv --targets examples/search/targets.example.json --dry-run
+node dist/cli.js probe --targets private/targets.json
+```
+
+The preview counts requests. The offline probe validates target settings and key availability. Add `--live` only to send a fixed, potentially billable test prompt to each ready target. For collection, use `matrix` with your private plan and target list. Explicit providers record requested search mode, observed search evidence, retrieved sources, inline citations and available token counts separately. Optional `inputUsdPerMillion` and `outputUsdPerMillion` give a partial estimate excluding tools.
+
+```sh
+mkdir -p private
+node dist/cli.js import examples/search/web-plan.csv examples/search/web-answers.json -o private/demo-web
+node dist/cli.js review-plan private/demo-web examples/field-notes/brief.md -o private/suggestions.csv
+```
+
+Both steps run offline. Import manually saved web or app observations separately from API calls. A review plan includes the original answers and your verified facts. Only run it through a trusted model after checking data sharing and fees. Verify suggestions before labeling a copy of the original run sheet. [Full workflow and protocol references](docs/v0.6.md).
 
 ## Audit a page from source
 

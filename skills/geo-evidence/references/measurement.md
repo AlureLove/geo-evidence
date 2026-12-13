@@ -27,6 +27,8 @@
 
 多模型采集时，先用 `geo-evidence matrix plan.csv --targets targets.json --dry-run` 核对目标与请求数。只向已授权的服务发送问题，确认地址、密钥归属和费用后将 `--dry-run` 换成 `-o private/round-a`。每轮使用不同的 `campaign_id`。复核后按时间从早到晚执行 `geo-evidence trend a.csv b.csv c.csv`。先看每个模型的分母、缺测和相邻轮变化，再解释汇总值。缺测前后的两次观测不能拼成相邻变化。
 
+使用 v0.6 时，可先运行 `geo-evidence probe --targets targets.json` 离线检查，只有经授权才加 `--live` 发送可能计费的固定测试问题。启用搜索、实际触发、候选来源与回答引用分列记录。不要把检索到的网页直接计入官网引用。手工保存的网页或 App 观察可用 `geo-evidence import web-plan.csv answers.json -o private/web` 导入。用 `geo-evidence review-plan private/web facts.md -o private/review.csv` 在本地准备复核问题。对外提交复核计划前单独确认允许共享的事实、原文、引用及费用。复核模型的建议只供人工核查，正式标签写入原采集表的副本。
+
 两轮各用一个 `campaign_id`，轮次编号可不同。保持题库版本、题目、模型、平台、语言和其他观测条件一致。按提示列出不可比的原因，保留错误和缺失记录，不通过删除样本获得更好的比例。标记为 `unknown` 的有效回答仍在相应问题的分母里，单列未知记录。结果须与人工判定依据一起复核。
 
 每个比例报分子、分母及对应记录 ID。按平台、语言、问题组分别给出，跨组汇总说明权重。只在可比时计算百分点变化，零分母记 N/A。
