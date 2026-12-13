@@ -1,6 +1,6 @@
 {
   "site_name": "GEO Evidence",
-  "meta_title": "GEO Evidence — Open-Source CLI & Agent Skill to Trace AI Recommendations",
+  "meta_title": "GEO Evidence — Open-Source CLI & Agent Skill for AI Search",
   "meta_description": "GEO Evidence is an open-source CLI and Agent Skill to audit page visibility, replay fixed prompts across rounds, and compare AI answers against product facts.",
   "og_image_alt": "GEO Evidence observatory graphic with the headline Trace what AI recommends",
   "skip_link": "Skip to main content",
