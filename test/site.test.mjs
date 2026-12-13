@@ -13,17 +13,123 @@ const CANARY = "canary-secret-token-9f3a7c2e";
 const SRC_EXTS = new Set([".js", ".mjs", ".svg", ".json", ".css"]);
 const DIST_EXTS = new Set([".html", ".css", ".js", ".svg", ".json", ".txt", ".xml", ".webmanifest"]);
 const LOCALES = [
-  { id: "en", rel: "index.html", url: "/", lang: /^en(?:-[a-z0-9]+)*$/i },
-  { id: "zh-cn", rel: "zh-cn/index.html", url: "/zh-cn/", lang: /^zh-(?:cn|hans)(?:-[a-z0-9]+)*$/i },
-  { id: "zh-tw", rel: "zh-tw/index.html", url: "/zh-tw/", lang: /^zh-(?:tw|hant)(?:-[a-z0-9]+)*$/i },
-  { id: "ja", rel: "ja/index.html", url: "/ja/", lang: /^ja(?:-[a-z0-9]+)*$/i },
-  { id: "ko", rel: "ko/index.html", url: "/ko/", lang: /^ko(?:-[a-z0-9]+)*$/i },
+  { id: "en", rel: "index.html", url: "/", lang: /^en(?:-[a-z0-9]+)*$/i, script: /[a-z]{3,}/i },
+  { id: "zh-cn", rel: "zh-cn/index.html", url: "/zh-cn/", lang: /^zh-(?:cn|hans)(?:-[a-z0-9]+)*$/i, script: /\p{Script=Han}/u },
+  { id: "zh-tw", rel: "zh-tw/index.html", url: "/zh-tw/", lang: /^zh-(?:tw|hant)(?:-[a-z0-9]+)*$/i, script: /\p{Script=Han}/u },
+  { id: "ja", rel: "ja/index.html", url: "/ja/", lang: /^ja(?:-[a-z0-9]+)*$/i, script: /\p{Script=Hiragana}|\p{Script=Katakana}/u },
+  { id: "ko", rel: "ko/index.html", url: "/ko/", lang: /^ko(?:-[a-z0-9]+)*$/i, script: /\p{Script=Hangul}/u },
+];
+const GUIDES = [
+  {
+    slug: "api-vs-manual",
+    titleKey: "api_title",
+    requiredTokens: ["product_surface", "citation_urls"],
+    commandPattern: /\b(?:measure|import)\b/i,
+  },
+  {
+    slug: "page-audit",
+    titleKey: "audit_title",
+    requiredTokens: ["robots.txt", "sitemap.xml", "llms.txt"],
+    commandPattern: /\b(?:diff|render)\b/i,
+  },
+];
+
+const guideUrl = (loc, slug) => `${loc.url}guides/${slug}/`;
+const guideRel = (loc, slug) => `${loc.url.replace(/^\/+/, "")}guides/${slug}/index.html`;
+const EXPECTED_PAGES = [
+  ...LOCALES.map((loc) => ({ rel: loc.rel, url: loc.url })),
+  ...LOCALES.flatMap((loc) => GUIDES.map((g) => ({ rel: guideRel(loc, g.slug), url: guideUrl(loc, g.slug) }))),
 ];
 
 const read = (p) => readFile(p, "utf8");
-const visibleText = ($) => { const b = $("body").clone(); b.find("script,style,noscript,template").remove(); return b.text().replace(/\s+/g, " ").trim(); };
+const normalizeSpace = (s) => s.replace(/\s+/g, " ").trim();
+const visibleText = ($, root = $("body")) => {
+  const b = root.clone();
+  b.find("script,style,noscript,template").remove();
+  return normalizeSpace(b.text());
+};
 const ldNodes = (x) => Array.isArray(x) ? x.flatMap(ldNodes) : x && typeof x === "object" ? [...(x["@type"] ? [x] : []), ...(Array.isArray(x["@graph"]) ? x["@graph"].flatMap(ldNodes) : [])] : [];
+const allLdNodes = (x) => Array.isArray(x) ? x.flatMap(allLdNodes) : x && typeof x === "object" ? [...(x["@type"] ? [x] : []), ...Object.values(x).flatMap(allLdNodes)] : [];
+const hasLdType = (node, type) => node["@type"] === type || (Array.isArray(node["@type"]) && node["@type"].includes(type));
+const hasLicense = (lic) => (typeof lic === "string" && lic.trim().length > 0) || (Boolean(lic) && typeof lic === "object" && ((typeof lic.url === "string" && lic.url.trim().length > 0) || (typeof lic.name === "string" && lic.name.trim().length > 0)));
 const walk = async (dir) => (await readdir(dir, { recursive: true, withFileTypes: true })).filter((e) => e.isFile()).map((e) => path.relative(dir, path.join(e.parentPath ?? e.path, e.name)).split(path.sep).join("/")).sort();
+
+async function copySiteSources(srcDir, dstDir, isRoot = true) {
+  for (const e of await readdir(srcDir, { withFileTypes: true })) {
+    if (e.name.startsWith(".")) continue;
+    if (isRoot && e.isDirectory() && e.name === "dist") continue;
+    const srcPath = path.join(srcDir, e.name);
+    const dstPath = path.join(dstDir, e.name);
+    if (e.isDirectory()) {
+      await copySiteSources(srcPath, dstPath, false);
+    } else if (e.isFile() && SRC_EXTS.has(path.extname(e.name).toLowerCase())) {
+      await mkdir(dstDir, { recursive: true });
+      await cp(srcPath, dstPath);
+    }
+  }
+}
+
+function resolveLocalHref(href, baseUrl) {
+  const ref = (href ?? "").trim();
+  if (!ref || ref === "#" || /^(?:mailto:|tel:|javascript:|data:|blob:)/i.test(ref)) return null;
+  return new URL(ref, baseUrl);
+}
+
+function findLocaleString(obj, key) {
+  if (!obj || typeof obj !== "object") return null;
+  if (typeof obj[key] === "string" && obj[key].trim()) return obj[key].trim();
+  for (const val of Object.values(obj)) {
+    if (val && typeof val === "object" && !Array.isArray(val)) {
+      const found = findLocaleString(val, key);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+function parseJsonLd($, rel, required) {
+  const scripts = $('script[type="application/ld+json"]').toArray();
+  if (required) assert.ok(scripts.length > 0, `Missing JSON-LD in ${rel}`);
+  const collected = [];
+  for (const el of scripts) {
+    const parsed = JSON.parse($(el).text());
+    const topNodes = ldNodes(parsed);
+    assert.ok(topNodes.length && topNodes.every((x) => Object.keys(x).length > 1), `Invalid JSON-LD in ${rel}`);
+    collected.push(...allLdNodes(parsed));
+  }
+  return collected;
+}
+
+function checkCanonicalAndHreflang($, { rel, loc, expected, defaultUrl, expectedUrls, altsByUrl, selfByUrl }) {
+  const canon = $('link[rel="canonical"]');
+  assert.ok(canon.length === 1 && new URL((canon.attr("href") ?? "").trim()).href === expected, `Bad canonical in ${rel}`);
+  const alts = new Map();
+  $('link[rel="alternate"][hreflang]').each((_, el) => {
+    const code = ($(el).attr("hreflang") ?? "").trim().toLowerCase();
+    const href = ($(el).attr("href") ?? "").trim();
+    assert.ok(code && href.startsWith(ORIGIN) && !alts.has(code), `Bad hreflang ${code} in ${rel}`);
+    alts.set(code, new URL(href).href);
+  });
+  assert.equal(alts.get("x-default"), defaultUrl, `Bad x-default in ${rel}`);
+  const self = [...alts].find(([c, h]) => c !== "x-default" && h === expected);
+  assert.ok(self && loc.lang.test(self[0]), `Missing self hreflang in ${rel}`);
+  const langUrls = new Set([...alts].filter(([c]) => c !== "x-default").map(([, h]) => h));
+  assert.equal(langUrls.size, expectedUrls.length, `Unexpected hreflang targets in ${rel}`);
+  for (const u of expectedUrls) assert.ok(langUrls.has(u), `Missing alternate ${u} in ${rel}`);
+  altsByUrl.set(expected, alts);
+  selfByUrl.set(expected, self[0]);
+  return expected;
+}
+
+function assertReciprocalHreflang(altsByUrl, selfByUrl, label) {
+  for (const [url, alts] of altsByUrl) {
+    for (const [c, target] of alts) {
+      if (c !== "x-default") {
+        assert.equal(altsByUrl.get(target)?.get(selfByUrl.get(url)), url, `Non-reciprocal ${c} in ${label}`);
+      }
+    }
+  }
+}
 
 async function resolveDist(distDir, pathname) {
   let decoded; try { decoded = decodeURIComponent(pathname); } catch { return null; }
@@ -50,9 +156,8 @@ describe("static site build", () => {
     tmpRoot = await mkdtemp(path.join(os.tmpdir(), "geo-evidence-site-"));
     tmpSite = path.join(tmpRoot, "site"); tmpDist = path.join(tmpSite, "dist");
     await mkdir(tmpSite, { recursive: true });
-    // 仅按扩展名白名单复制构建源资产，不携带现有 site/dist
-    for (const e of await readdir(SITE_SRC, { withFileTypes: true }))
-      if (e.isFile() && SRC_EXTS.has(path.extname(e.name).toLowerCase())) await cp(path.join(SITE_SRC, e.name), path.join(tmpSite, e.name));
+    // 仅按扩展名白名单递归复制构建源资产，跳过现有 site/dist，兼容后续拆分指南源码子目录
+    await copySiteSources(SITE_SRC, tmpSite);
     execFileSync(process.execPath, [path.join("site", "build.mjs")], { cwd: tmpRoot, env: { PATH: process.env.PATH ?? "", SITE_ORIGIN: ORIGIN, CLOUDFLARE_API_TOKEN: CANARY } });
   });
   after(async () => { if (tmpRoot) await rm(tmpRoot, { recursive: true, force: true }); });
@@ -62,30 +167,89 @@ describe("static site build", () => {
     for (const loc of LOCALES) {
       const expected = `${ORIGIN}${loc.url}`, $ = load(await read(path.join(tmpDist, loc.rel)));
       assert.match(($("html").attr("lang") ?? "").trim(), loc.lang, `Bad lang in ${loc.rel}`);
-      const canon = $('link[rel="canonical"]');
-      assert.ok(canon.length === 1 && new URL((canon.attr("href") ?? "").trim()).href === expected, `Bad canonical in ${loc.rel}`);
-      const alts = new Map();
-      $('link[rel="alternate"][hreflang]').each((_, el) => {
-        const code = ($(el).attr("hreflang") ?? "").trim().toLowerCase(), href = ($(el).attr("href") ?? "").trim();
-        assert.ok(code && href.startsWith(ORIGIN) && !alts.has(code), `Bad hreflang ${code} in ${loc.rel}`);
-        alts.set(code, new URL(href).href);
-      });
-      assert.equal(alts.get("x-default"), `${ORIGIN}/`, `Bad x-default in ${loc.rel}`);
-      const self = [...alts].find(([c, h]) => c !== "x-default" && h === expected);
-      assert.ok(self && loc.lang.test(self[0]), `Missing self hreflang in ${loc.rel}`);
-      const langUrls = new Set([...alts].filter(([c]) => c !== "x-default").map(([, h]) => h));
-      for (const u of expectedUrls) assert.ok(langUrls.has(u), `Missing alternate ${u} in ${loc.rel}`);
-      altsByUrl.set(expected, alts); selfByUrl.set(expected, self[0]);
-      const ld = $('script[type="application/ld+json"]').toArray();
-      assert.ok(ld.length && ld.every((el) => { const n = ldNodes(JSON.parse($(el).text())); return n.length && n.every((x) => Object.keys(x).length > 1); }), `Invalid JSON-LD in ${loc.rel}`);
-      assert.ok($("title").text().trim() && ($('meta[name="description"]').attr("content") ?? "").trim() && $("h1").first().text().trim() && visibleText($).length >= 120, `Incomplete static HTML in ${loc.rel}`);
+      checkCanonicalAndHreflang($, { rel: loc.rel, loc, expected, defaultUrl: `${ORIGIN}/`, expectedUrls, altsByUrl, selfByUrl });
+      const ld = parseJsonLd($, loc.rel, true);
+      const software = ld.find((n) => hasLdType(n, "SoftwareApplication"));
+      assert.ok(software, `Missing SoftwareApplication JSON-LD in ${loc.rel}`);
+      assert.equal(software["@id"], `${ORIGIN}/#software`, `Bad SoftwareApplication @id in ${loc.rel}`);
+      assert.ok(hasLicense(software.license), `Missing SoftwareApplication license in ${loc.rel}`);
+      const text = visibleText($);
+      assert.ok($("title").text().trim() && ($('meta[name="description"]').attr("content") ?? "").trim() && $("h1").first().text().trim() && text.length >= 120, `Incomplete static HTML in ${loc.rel}`);
+      assert.ok(text.includes("AlureLove/geo-evidence"), `Missing repository identifier in ${loc.rel}`);
+      assert.match(text, /\bMIT\b/, `Missing MIT license mention in ${loc.rel}`);
+      assert.ok(text.includes("22.14+"), `Missing Node.js 22.14+ requirement in ${loc.rel}`);
+      assert.ok(text.includes("GEO Evidence"), `Missing brand name in ${loc.rel}`);
+      const localPaths = new Set(
+        $("a[href]")
+          .toArray()
+          .map((el) => resolveLocalHref($(el).attr("href"), expected))
+          .filter((u) => u && u.origin === ORIGIN)
+          .map((u) => u.pathname),
+      );
+      for (const g of GUIDES) {
+        assert.ok(localPaths.has(guideUrl(loc, g.slug)), `Home ${loc.rel} missing link to ${guideUrl(loc, g.slug)}`);
+      }
     }
-    for (const [url, alts] of altsByUrl) for (const [c, target] of alts) if (c !== "x-default") assert.equal(altsByUrl.get(target)?.get(selfByUrl.get(url)), url, `Non-reciprocal ${c}`);
+    assertReciprocalHreflang(altsByUrl, selfByUrl, "homepages");
+  });
+
+  it("pre-renders both localized guides per locale with unique canonicals, reciprocal hreflang, and real content", async () => {
+    const localeDicts = new Map(
+      await Promise.all(LOCALES.map(async (l) => [l.id, JSON.parse(await read(path.join(tmpSite, `${l.id}.json`)))])),
+    );
+    const seenCanonicals = new Set(LOCALES.map((l) => `${ORIGIN}${l.url}`));
+    for (const guide of GUIDES) {
+      const altsByUrl = new Map(), selfByUrl = new Map();
+      const expectedUrls = LOCALES.map((l) => `${ORIGIN}${guideUrl(l, guide.slug)}`);
+      const defaultUrl = `${ORIGIN}/guides/${guide.slug}/`;
+      const h1ByLocale = new Map(), textByLocale = new Map();
+      for (const loc of LOCALES) {
+        const rel = guideRel(loc, guide.slug), expected = `${ORIGIN}${guideUrl(loc, guide.slug)}`;
+        const $ = load(await read(path.join(tmpDist, rel)));
+        assert.match(($("html").attr("lang") ?? "").trim(), loc.lang, `Bad lang in ${rel}`);
+        const canonHref = checkCanonicalAndHreflang($, { rel, loc, expected, defaultUrl, expectedUrls, altsByUrl, selfByUrl });
+        assert.ok(!seenCanonicals.has(canonHref), `Duplicate canonical ${canonHref} in ${rel}`);
+        seenCanonicals.add(canonHref);
+        parseJsonLd($, rel, false);
+
+        const h1 = $("h1");
+        assert.equal(h1.length, 1, `Expected exactly one H1 in ${rel}`);
+        const h1Text = normalizeSpace(h1.text());
+        const expectedTitle = findLocaleString(localeDicts.get(loc.id), guide.titleKey);
+        assert.ok(expectedTitle, `Missing locale key ${guide.titleKey} in ${loc.id}.json`);
+        assert.ok(h1Text.includes(normalizeSpace(expectedTitle)), `H1 in ${rel} must use locale key ${guide.titleKey}`);
+
+        const scope = $("main").length ? $("main") : $("body");
+        const contentText = visibleText($, scope);
+        assert.ok($("title").text().trim() && ($('meta[name="description"]').attr("content") ?? "").trim() && contentText.length >= 200, `Incomplete static guide HTML in ${rel}`);
+        const codeSnippets = scope.find("code, pre").toArray().map((el) => $(el).text().trim()).filter(Boolean);
+        assert.ok(codeSnippets.length > 0, `Missing code content in ${rel}`);
+        assert.match(contentText, loc.script, `Expected localized text in ${rel}`);
+
+        for (const token of guide.requiredTokens) {
+          assert.ok(contentText.includes(token), `Missing ${token} in ${rel}`);
+        }
+        assert.match(contentText, guide.commandPattern, `Missing command reference in ${rel}`);
+
+        h1ByLocale.set(loc.id, h1Text);
+        textByLocale.set(loc.id, contentText);
+      }
+      for (const loc of LOCALES) {
+        if (loc.id === "en") continue;
+        assert.notEqual(h1ByLocale.get(loc.id), h1ByLocale.get("en"), `Untranslated H1 in ${loc.id} ${guide.slug}`);
+        assert.notEqual(textByLocale.get(loc.id), textByLocale.get("en"), `Untranslated content in ${loc.id} ${guide.slug}`);
+      }
+      assert.notEqual(textByLocale.get("zh-tw"), textByLocale.get("zh-cn"), `zh-tw guide matches zh-cn in ${guide.slug}`);
+      assertReciprocalHreflang(altsByUrl, selfByUrl, guide.slug);
+    }
+    assert.equal(seenCanonicals.size, EXPECTED_PAGES.length, "Expected 15 unique canonical URLs");
   });
 
   it("verifies local links and fragments across built HTML files", async () => {
     const htmlRels = (await walk(tmpDist)).filter((f) => f.endsWith(".html"));
-    assert.ok(htmlRels.length >= LOCALES.length + 1);
+    assert.ok(htmlRels.length >= EXPECTED_PAGES.length + 1, "Expected 15 content pages plus 404.html");
+    for (const page of EXPECTED_PAGES) assert.ok(htmlRels.includes(page.rel), `Missing built page ${page.rel}`);
+    assert.ok(htmlRels.includes("404.html"), "Missing 404.html");
     const pages = new Map(), targets = new Map();
     for (const rel of htmlRels) {
       const full = path.resolve(tmpDist, rel), $ = load(await read(full));
@@ -113,18 +277,26 @@ describe("static site build", () => {
     assert.ok(/^user-agent:\s*\*/im.test(robots) && !/^disallow:\s*\/\s*$/im.test(robots) && new RegExp(`^sitemap:\\s*${ORIGIN.replace(/\./g, "\\.")}/sitemap\\.xml\\s*$`, "im").test(robots));
     const $map = load(await read(path.join(tmpDist, "sitemap.xml")), { xmlMode: true });
     const locs = $map("url > loc").toArray().map((el) => new URL($map(el).text().trim()).href);
-    assert.ok(LOCALES.every((l) => locs.includes(`${ORIGIN}${l.url}`)) && !locs.some((u) => u.endsWith("/404.html")), "Invalid sitemap.xml");
+    const expectedSitemapUrls = EXPECTED_PAGES.map((p) => `${ORIGIN}${p.url}`);
+    assert.equal(new Set(locs).size, locs.length, "Duplicate URLs in sitemap.xml");
+    assert.equal(locs.length, expectedSitemapUrls.length, "Expected 15 URLs in sitemap.xml");
+    assert.ok(expectedSitemapUrls.every((u) => locs.includes(u)) && !locs.some((u) => /\/404(?:\.html)?\/?$/i.test(new URL(u).pathname)), "Invalid sitemap.xml");
     const llms = await read(path.join(tmpDist, "llms.txt"));
     assert.ok(llms.trim().length >= 80 && /^#\s+\S/m.test(llms) && llms.includes(ORIGIN));
+    for (const g of GUIDES) assert.ok(llms.includes(`${ORIGIN}/guides/${g.slug}/`), `llms.txt missing English guide ${g.slug}`);
     const $404 = load(await read(path.join(tmpDist, "404.html")));
     assert.ok(($404("html").attr("lang") ?? "").trim() && $404("title").text().trim() && visibleText($404).length >= 20);
     assert.ok($404("a[href]").toArray().some((el) => { const h = ($404(el).attr("href") ?? "").trim(); if (!h || /^(?:mailto:|tel:|javascript:)/i.test(h)) return false; const u = new URL(h, `${ORIGIN}/404.html`); return u.origin === ORIGIN && u.pathname === "/"; }), "404.html must link to /");
   });
 
   it("keeps all five source locale dictionaries in key parity", async () => {
-    const [base, ...rest] = await Promise.all(LOCALES.map(async (l) => [l.id, collectKeys(JSON.parse(await read(path.join(tmpSite, `${l.id}.json`)))).sort()]));
+    const dicts = await Promise.all(LOCALES.map(async (l) => [l.id, JSON.parse(await read(path.join(tmpSite, `${l.id}.json`)))]));
+    const [base, ...rest] = dicts.map(([id, dict]) => [id, collectKeys(dict).sort()]);
     assert.ok(base[1].length > 0);
     for (const [id, keys] of rest) assert.deepEqual(keys, base[1], `Key mismatch in ${id}.json`);
+    for (const [id, dict] of dicts) {
+      for (const g of GUIDES) assert.ok(findLocaleString(dict, g.titleKey), `Missing ${g.titleKey} in ${id}.json`);
+    }
   });
 
   it("emits only allowlisted asset extensions with no build scripts or canary leaks", async () => {

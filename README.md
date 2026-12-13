@@ -2,9 +2,9 @@
 
 **English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-**Does AI search recommend your product to the right people?** GEO Evidence is an open-source command-line toolkit and agent skill for generative engine optimization (GEO). Check what a page exposes, collect answers to the same questions before and after a change, and verify each recommendation against product facts.
+**Does AI search recommend your product to the right people?** GEO Evidence ([AlureLove/geo-evidence](https://github.com/AlureLove/geo-evidence)) is an open-source Node.js CLI and Agent Skill for generative engine optimization (GEO). It compares page snapshots and manually reviewed model answers against verified product facts without automatic grading. Human review of claims and citations is required before computing metrics. Released under the [MIT](LICENSE) license, it permits modification and redistribution while retaining copyright and permission notices. It requires Node.js 22.14+ and runs its offline demo locally after setup with no API key.
 
-[Website](https://geo-evidence-y1u.pages.dev/) · [Example report](examples/field-notes/report.md) · [CLI guide](docs/cli.md) · [Agent skill](skills/geo-evidence/SKILL.md)
+[Website](https://geo-evidence-y1u.pages.dev/) · [API vs manual guide](https://geo-evidence-y1u.pages.dev/guides/api-vs-manual/) · [Page audit guide](https://geo-evidence-y1u.pages.dev/guides/page-audit/) · [Example report](examples/field-notes/report.md) · [CLI guide](docs/cli.md) · [Agent skill](skills/geo-evidence/SKILL.md)
 
 ## Try it offline
 
@@ -40,6 +40,7 @@ Open `reports/comparison.html`. The five questions include one brand question, t
 | Validate config with optional live checks, import manually saved observations and prepare review prompts | `probe`, `import`, `review-plan` | [Search evidence](docs/v0.6.md) |
 | Save timestamped crawl snapshots for a URL list and replay technical changes offline | `monitor`, `history` | [Crawl monitoring](docs/v0.8.md) |
 | Estimate planned requests and USD costs offline before running a model matrix | `matrix --budget` | [Matrix budget](docs/v0.9.md) |
+| Measure manually imported web observations separately from API rounds and review both site workflows | `import`, `measure` | [API vs manual](docs/v0.10.md) |
 
 Keep questions, language, model and search settings fixed between rounds. Verify claims and citations by hand before scoring. A change in answers alone cannot establish what caused it or how sales changed.
 
