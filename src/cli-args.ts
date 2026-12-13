@@ -42,11 +42,37 @@ export type ParsedCliCommand =
       browserPath: string | null;
       format: OutputFormat;
       outputPath: string | null;
+    }
+  | {
+      kind: "collect";
+      planPath: string;
+      endpoint: string;
+      outputDir: string;
+    }
+  | {
+      kind: "measure";
+      reviewedPath: string;
+      baselinePath: string | null;
+      format: OutputFormat;
+      outputPath: string | null;
     };
 
-type Subcommand = "audit" | "batch" | "diff" | "render";
+type Subcommand =
+  | "audit"
+  | "batch"
+  | "diff"
+  | "render"
+  | "collect"
+  | "measure";
 
-const VALID_COMMANDS = new Set<Subcommand>(["audit", "batch", "diff", "render"]);
+const VALID_COMMANDS = new Set<Subcommand>([
+  "audit",
+  "batch",
+  "diff",
+  "render",
+  "collect",
+  "measure",
+]);
 const VALID_FORMATS = new Set<OutputFormat>(["text", "json", "html"]);
 
 function parseIntegerInRange(
@@ -77,21 +103,25 @@ Usage:
   ${TOOL_NAME} batch <urls.txt> [--concurrency N] [--format text|json|html] [--output <file>]
   ${TOOL_NAME} diff <before.json> <after.json> [--format text|json|html] [--output <file>]
   ${TOOL_NAME} render <url> [--wait-ms N] [--browser-path <path>] [--format text|json|html] [--output <file>]
+  ${TOOL_NAME} collect <plan.csv> --endpoint <url> --output <new-dir>
+  ${TOOL_NAME} measure <reviewed.csv> [--baseline <old.csv>] [--format text|json|html] [--output <file>]
   ${TOOL_NAME} --help
   ${TOOL_NAME} --version
 
 Options:
-  --format, -f <format>     Output format: text (default), json, html
-  --output, -o <file>       Write report to file instead of stdout
+  --format, -f <format>     Output format: text (default), json, html (not supported for collect)
+  --output, -o <path>       Write report to file, or (collect) required new output directory
   --concurrency <N>         (batch) Max concurrent audits: integer 1..8 (default: 3)
   --wait-ms <N>             (render) Extra wait time in ms: integer 0..10000 (default: 1000)
   --browser-path <path>     (render) Explicit Chromium/Chrome executable path
+  --endpoint <url>          (collect) Required HTTP(S) endpoint URL (reads GEO_API_KEY from env)
+  --baseline <old.csv>      (measure) Optional baseline reviewed CSV for before/after comparison
   --help, -h                Show this help message
   --version, -v             Show tool version
 
 Exit codes:
-  0  Completed (even if checks, diffs, or audits report warn/fail findings or regressions)
-  1  Request, I/O, malformed input file, runtime error, or any failed URL in batch mode
+  0  Completed (even if audits, diffs, or measure reports have findings, regressions, or noncomparable baselines)
+  1  Request, I/O, validation, malformed input file, runtime error, or any failed item in batch/collect
   2  CLI usage, argument, or unsafe output overwrite error
 `;
 }
@@ -115,7 +145,7 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
   const rawCommand = argv[0] ?? "";
   if (!VALID_COMMANDS.has(rawCommand as Subcommand)) {
     throw new UsageError(
-      `Unknown command "${rawCommand}". Expected one of: audit, batch, diff, render. Run "${TOOL_NAME} --help" for usage.`
+      `Unknown command "${rawCommand}". Expected one of: audit, batch, diff, render, collect, measure. Run "${TOOL_NAME} --help" for usage.`
     );
   }
   const command = rawCommand as Subcommand;
@@ -125,12 +155,19 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
   let concurrency = DEFAULT_BATCH_CONCURRENCY;
   let waitMs = DEFAULT_RENDER_WAIT_MS;
   let browserPath: string | null = null;
+  let endpoint: string | null = null;
+  let baselinePath: string | null = null;
   const positionals: string[] = [];
 
   for (let i = 1; i < argv.length; i++) {
     const arg = argv[i] ?? "";
 
     if (arg === "--format" || arg === "-f") {
+      if (command === "collect") {
+        throw new UsageError(
+          `Option ${arg} is not supported for the "collect" command.`
+        );
+      }
       const next = argv[i + 1];
       if (!next || next.startsWith("-")) {
         throw new UsageError(`Option ${arg} requires a value (text, json, or html).`);
@@ -146,6 +183,11 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
     }
 
     if (arg.startsWith("--format=")) {
+      if (command === "collect") {
+        throw new UsageError(
+          `Option --format is not supported for the "collect" command.`
+        );
+      }
       const value = arg.slice("--format=".length);
       if (!VALID_FORMATS.has(value as OutputFormat)) {
         throw new UsageError(
@@ -158,8 +200,12 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
 
     if (arg === "--output" || arg === "-o") {
       const next = argv[i + 1];
-      if (!next || next.startsWith("-")) {
-        throw new UsageError(`Option ${arg} requires a file path.`);
+      if (!next || next.startsWith("-") || next.trim().length === 0) {
+        throw new UsageError(
+          command === "collect"
+            ? `Option ${arg} requires a non-empty output directory path.`
+            : `Option ${arg} requires a file path.`
+        );
       }
       i++;
       outputPath = next;
@@ -168,8 +214,12 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
 
     if (arg.startsWith("--output=")) {
       const value = arg.slice("--output=".length);
-      if (!value) {
-        throw new UsageError("Option --output requires a non-empty file path.");
+      if (value.trim().length === 0) {
+        throw new UsageError(
+          command === "collect"
+            ? "Option --output requires a non-empty output directory path."
+            : "Option --output requires a non-empty file path."
+        );
       }
       outputPath = value;
       continue;
@@ -280,6 +330,68 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
       continue;
     }
 
+    if (arg === "--endpoint") {
+      if (command !== "collect") {
+        throw new UsageError(
+          `Option --endpoint is only supported for the "collect" command.`
+        );
+      }
+      const next = argv[i + 1];
+      if (!next || next.startsWith("-") || next.trim().length === 0) {
+        throw new UsageError(
+          "Option --endpoint requires an http:// or https:// URL."
+        );
+      }
+      i++;
+      endpoint = next;
+      continue;
+    }
+
+    if (arg.startsWith("--endpoint=")) {
+      if (command !== "collect") {
+        throw new UsageError(
+          `Option --endpoint is only supported for the "collect" command.`
+        );
+      }
+      const value = arg.slice("--endpoint=".length);
+      if (value.trim().length === 0) {
+        throw new UsageError(
+          "Option --endpoint requires an http:// or https:// URL."
+        );
+      }
+      endpoint = value;
+      continue;
+    }
+
+    if (arg === "--baseline") {
+      if (command !== "measure") {
+        throw new UsageError(
+          `Option --baseline is only supported for the "measure" command.`
+        );
+      }
+      const next = argv[i + 1];
+      if (!next || next.startsWith("-") || next.trim().length === 0) {
+        throw new UsageError("Option --baseline requires a non-empty file path.");
+      }
+      i++;
+      baselinePath = next;
+      continue;
+    }
+
+    if (arg.startsWith("--baseline=")) {
+      if (command !== "measure") {
+        throw new UsageError(
+          `Option --baseline is only supported for the "measure" command.`
+        );
+      }
+      const value = arg.slice("--baseline=".length);
+      if (value.trim().length === 0) {
+        throw new UsageError("Option --baseline requires a non-empty file path.");
+      }
+      baselinePath = value;
+      continue;
+    }
+
     if (arg.startsWith("-")) {
       throw new UsageError(
         `Unknown option "${arg}". Run "${TOOL_NAME} --help" for usage.`
@@ -376,6 +488,73 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
         url: validated.href,
         waitMs,
         browserPath,
+        format,
+        outputPath,
+      };
+    }
+
+    case "collect": {
+      if (positionals.length === 0) {
+        throw new UsageError(
+          `Missing <plan.csv> argument. Usage: ${TOOL_NAME} collect <plan.csv> --endpoint <url> --output <new-dir>`
+        );
+      }
+      if (positionals.length > 1) {
+        throw new UsageError(
+          `Unexpected extra argument "${positionals[1]}". Provide exactly one <plan.csv> file.`
+        );
+      }
+      const planPath = positionals[0] ?? "";
+      if (planPath.trim().length === 0) {
+        throw new UsageError(
+          `Missing <plan.csv> argument. Usage: ${TOOL_NAME} collect <plan.csv> --endpoint <url> --output <new-dir>`
+        );
+      }
+      if (endpoint === null) {
+        throw new UsageError(
+          `Missing required option --endpoint <url> for the "collect" command.`
+        );
+      }
+      let validatedEndpoint: URL;
+      try {
+        validatedEndpoint = validateHttpUrl(endpoint);
+      } catch {
+        throw new UsageError("Invalid --endpoint. Provide a complete HTTP or HTTPS URL without credentials.");
+      }
+      if (outputPath === null || outputPath.trim().length === 0) {
+        throw new UsageError(
+          `Missing required option --output <new-dir> for the "collect" command.`
+        );
+      }
+      return {
+        kind: "collect",
+        planPath,
+        endpoint: validatedEndpoint.href,
+        outputDir: outputPath,
+      };
+    }
+
+    case "measure": {
+      if (positionals.length === 0) {
+        throw new UsageError(
+          `Missing <reviewed.csv> argument. Usage: ${TOOL_NAME} measure <reviewed.csv> [--baseline <old.csv>]`
+        );
+      }
+      if (positionals.length > 1) {
+        throw new UsageError(
+          `Unexpected extra argument "${positionals[1]}". Provide exactly one <reviewed.csv> file.`
+        );
+      }
+      const reviewedPath = positionals[0] ?? "";
+      if (reviewedPath.trim().length === 0) {
+        throw new UsageError(
+          `Missing <reviewed.csv> argument. Usage: ${TOOL_NAME} measure <reviewed.csv> [--baseline <old.csv>]`
+        );
+      }
+      return {
+        kind: "measure",
+        reviewedPath,
+        baselinePath,
         format,
         outputPath,
       };

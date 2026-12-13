@@ -1,7 +1,7 @@
 {
   "name": "geo-evidence",
-  "version": "0.3.0",
-  "description": "Audit public pages, compare saved reports and inspect HTML before and after JavaScript runs.",
+  "version": "0.4.0",
+  "description": "Audit webpages, collect model answers and measure mentions, recommendations and citations against verified facts.",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -22,6 +22,8 @@
   },
   "dependencies": {
     "cheerio": "^1.0.0",
+    "csv-parse": "7.0.3",
+    "csv-stringify": "6.9.0",
     "fast-xml-parser": "^5.12.1",
     "playwright-core": "1.66.0",
     "robots-parser": "^3.0.1"

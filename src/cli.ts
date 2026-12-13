@@ -5,17 +5,20 @@ import path from "node:path";
 import { auditUrl } from "./audit.js";
 import { auditBatch } from "./batch.js";
 import { getHelpText, parseCliArgs } from "./cli-args.js";
+import { collectRuns } from "./collect.js";
 import { diffReports } from "./diff.js";
 import { formatBatch } from "./formatters/batch.js";
 import { formatDiff } from "./formatters/diff.js";
 import { formatHtmlReport } from "./formatters/html.js";
 import { formatJsonReport } from "./formatters/json.js";
+import { formatMeasurement } from "./formatters/measure.js";
 import { formatRender } from "./formatters/render.js";
 import { formatTextReport } from "./formatters/text.js";
+import { measureRuns } from "./measure.js";
 import { renderUrl } from "./render.js";
 import { AuditRequestError, UsageError } from "./types.js";
 import type { AuditReport, OutputFormat } from "./types.js";
-import { TOOL_VERSION } from "./version.js";
+import { TOOL_NAME, TOOL_VERSION } from "./version.js";
 
 function renderAuditReport(report: AuditReport, format: OutputFormat): string {
   switch (format) {
@@ -108,6 +111,15 @@ async function writeOutput(content: string, outputPath: string | null): Promise<
   }
 
   process.stdout.write(content);
+}
+
+async function readTextFile(filePath: string, label: string): Promise<string> {
+  try {
+    return await readFile(filePath, "utf8");
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new AuditRequestError(`Failed to read ${label} "${filePath}": ${msg}`);
+  }
 }
 
 async function readJsonFile(filePath: string): Promise<unknown> {
@@ -213,6 +225,75 @@ async function main(): Promise<void> {
 
       const report = await renderUrl(parsed.url, options);
       const rendered = formatRender(report, parsed.format);
+      await writeOutput(rendered, parsed.outputPath);
+      return;
+    }
+
+    case "collect": {
+      // 防止输出目录或其 runs.csv 覆盖计划输入文件
+      await assertOutputDoesNotOverwriteInputs(parsed.outputDir, [parsed.planPath]);
+      await assertOutputDoesNotOverwriteInputs(
+        path.join(parsed.outputDir, "runs.csv"),
+        [parsed.planPath]
+      );
+
+      const csvText = await readTextFile(parsed.planPath, "plan CSV");
+
+      let result: { total: number; succeeded: number; failed: number };
+      try {
+        result = await collectRuns(csvText, {
+          endpoint: parsed.endpoint,
+          outputDir: parsed.outputDir,
+          apiKey: process.env.GEO_API_KEY,
+        });
+      } catch (err) {
+        // 计划校验、目录冲突或请求失败统一映射为退出码 1
+        const msg = err instanceof Error ? err.message : String(err);
+        throw new AuditRequestError(`Failed to collect runs: ${msg}`);
+      }
+
+      const runsCsvPath = path.join(parsed.outputDir, "runs.csv");
+      const summaryLines = [
+        `Collected ${result.total} run(s): ${result.succeeded} succeeded, ${result.failed} failed.`,
+        `Runs CSV: ${runsCsvPath}`,
+        `Reminder: Manually review the collected answers and fill the review columns in ${runsCsvPath} before running "${TOOL_NAME} measure".`,
+      ];
+      process.stdout.write(`${summaryLines.join("\n")}\n`);
+
+      if (result.failed > 0) {
+        process.stderr.write(
+          `Collection completed with ${result.failed} of ${result.total} run(s) failed.\n`
+        );
+        process.exitCode = 1;
+      }
+      return;
+    }
+
+    case "measure": {
+      if (parsed.outputPath !== null) {
+        const inputPaths =
+          parsed.baselinePath !== null
+            ? [parsed.reviewedPath, parsed.baselinePath]
+            : [parsed.reviewedPath];
+        await assertOutputDoesNotOverwriteInputs(parsed.outputPath, inputPaths);
+      }
+
+      const csvText = await readTextFile(parsed.reviewedPath, "reviewed CSV");
+      const baselineCsvText =
+        parsed.baselinePath !== null
+          ? await readTextFile(parsed.baselinePath, "baseline CSV")
+          : undefined;
+
+      let report: Awaited<ReturnType<typeof measureRuns>>;
+      try {
+        report = await measureRuns(csvText, baselineCsvText);
+      } catch (err) {
+        // CSV 校验与度量解析失败属于输入文件异常，统一映射为退出码 1
+        const msg = err instanceof Error ? err.message : String(err);
+        throw new AuditRequestError(`Failed to measure runs: ${msg}`);
+      }
+
+      const rendered = formatMeasurement(report, parsed.format);
       await writeOutput(rendered, parsed.outputPath);
       return;
     }
