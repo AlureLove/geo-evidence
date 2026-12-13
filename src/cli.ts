@@ -2,10 +2,21 @@
 
 import { readFile, realpath, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { importAnswers, prepareReview } from "./review.js";
 import { auditUrl } from "./audit.js";
 import { auditBatch } from "./batch.js";
 import { getHelpText, parseCliArgs } from "./cli-args.js";
-import { collectMatrix, collectRuns, previewMatrix } from "./collect.js";
+import {
+  collectMatrix,
+  collectRuns,
+  previewMatrix,
+  probeTargets,
+} from "./collect.js";
+import type {
+  MatrixTargetPreview,
+  ProbeItem,
+  UsageTotals,
+} from "./collect.js";
 import { diffReports } from "./diff.js";
 import { formatBatch } from "./formatters/batch.js";
 import { formatDiff } from "./formatters/diff.js";
@@ -141,6 +152,130 @@ async function readJsonFile(filePath: string): Promise<unknown> {
   }
 }
 
+function sanitizeInlineText(raw: string): string {
+  return raw
+    .replace(/https?:\/\/\S+/gi, "[redacted-url]")
+    .replace(/[\u0000-\u001F\u007F-\u009F]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isProbeIssue(item: ProbeItem): boolean {
+  return (
+    item.keyStatus === "missing" ||
+    item.status === "error" ||
+    item.status === "skipped"
+  );
+}
+
+function formatProbeText(items: ProbeItem[], live: boolean): string {
+  const modeLabel = live ? "live" : "offline";
+  const lines: string[] = [
+    `Probe (${modeLabel}): ${items.length} target(s).`,
+  ];
+
+  for (const item of items) {
+    const requestedSearch = item.search ? "on" : "off";
+    const parts = [
+      `status=${item.status}`,
+      `key=${item.keyStatus}`,
+      `search requested=${requestedSearch} observed=${item.searchTriggered}`,
+      `citations=${item.citations}`,
+    ];
+    if (item.error !== undefined) {
+      const safeError = sanitizeInlineText(item.error);
+      if (safeError.length > 0) {
+        parts.push(`error=${safeError}`);
+      }
+    }
+    lines.push(
+      `  - ${item.platform} / ${item.model} [provider=${item.provider}]: ${parts.join(", ")}`
+    );
+  }
+
+  if (live) {
+    lines.push(
+      "Note: --live sends one minimal, potentially billable API call per ready target."
+    );
+  } else {
+    lines.push(
+      "Note: Offline probe makes no network requests. Pass --live to send one minimal, potentially billable API call per ready target."
+    );
+  }
+  lines.push(
+    "Scope: API probe results do not prove consumer product behavior."
+  );
+
+  return `${lines.join("\n")}\n`;
+}
+
+function formatMatrixPreviewTarget(target: MatrixTargetPreview): string {
+  const details: string[] = [];
+  if (target.provider !== undefined) {
+    details.push(`provider=${target.provider}`);
+  }
+  if (target.search !== undefined) {
+    details.push(`search=${target.search ? "on" : "off"}`);
+  }
+  const suffix = details.length > 0 ? ` [${details.join(", ")}]` : "";
+  return `  - ${target.platform} / ${target.model}${suffix}: ${target.requests} request(s)`;
+}
+
+function formatUsd(amount: number): string {
+  if (!Number.isFinite(amount)) {
+    return "unavailable";
+  }
+  if (amount === 0) {
+    return "$0.0000";
+  }
+  const abs = Math.abs(amount);
+  if (abs < 0.000001) {
+    return "<$0.000001";
+  }
+  if (abs < 0.0001) {
+    return `$${amount.toFixed(6)}`;
+  }
+  return `$${amount.toFixed(4)}`;
+}
+
+function formatMatrixUsageLines(
+  usage: UsageTotals,
+  totalRuns: number
+): string[] {
+  const lines: string[] = [];
+
+  if (usage.reportedRuns === 0) {
+    lines.push(
+      `Usage: unavailable (0/${totalRuns} runs reported token usage).`
+    );
+  } else {
+    const coverageLabel =
+      usage.reportedRuns < totalRuns
+        ? `partial, ${usage.reportedRuns}/${totalRuns} runs reported`
+        : `${usage.reportedRuns}/${totalRuns} runs reported`;
+    lines.push(
+      `Usage: ${usage.inputTokens} input, ${usage.outputTokens} output tokens (${coverageLabel}).`
+    );
+  }
+
+  if (usage.estimatedUsd === null || usage.pricedRuns === 0) {
+    lines.push(
+      `Estimated USD: unavailable (${usage.pricedRuns}/${totalRuns} runs priced; excludes tools, not a bill).`
+    );
+  } else {
+    // 仅基于 token 单价的估算永远不包含搜索/工具费，明确标注 partial、excludes tools、not a bill
+    const priceLabel =
+      usage.pricedRuns < totalRuns
+        ? `partial, ${usage.pricedRuns}/${totalRuns} runs priced; excludes tools, not a bill`
+        : `partial estimate, ${usage.pricedRuns}/${totalRuns} runs priced; excludes tools, not a bill`;
+    lines.push(
+      `Estimated USD: ${formatUsd(usage.estimatedUsd)} (${priceLabel}).`
+    );
+  }
+
+  return lines;
+}
+
 async function main(): Promise<void> {
   const parsed = parseCliArgs(process.argv.slice(2));
 
@@ -152,6 +287,30 @@ async function main(): Promise<void> {
 
     case "version": {
       process.stdout.write(`${TOOL_VERSION}\n`);
+      return;
+    }
+
+    case "import": {
+      await assertOutputDoesNotOverwriteInputs(parsed.outputDir, [parsed.planPath, parsed.recordsPath]);
+      const plan = await readTextFile(parsed.planPath, "consumer plan");
+      const records = await readTextFile(parsed.recordsPath, "observations");
+      const count = await importAnswers(plan, records, parsed.outputDir).catch((err: unknown) => {
+        if (err instanceof UsageError) throw new AuditRequestError(err.message);
+        throw err;
+      });
+      process.stdout.write(`Imported ${count} observations. Review runs.csv before measuring.\n`);
+      return;
+    }
+
+    case "review-plan": {
+      const facts = await readTextFile(parsed.factsPath, "verified facts");
+      const plan = await prepareReview(parsed.captureDir, facts).catch((err: unknown) => {
+        if (err instanceof UsageError) throw new AuditRequestError(err.message);
+        throw err;
+      });
+      // Refuse any pre-existing destination, including the source evidence.
+      await writeFile(parsed.outputPath, plan, { encoding: "utf8", flag: "wx", mode: 0o600 });
+      process.stdout.write("Local review plan saved. No data sent. Check privacy and verify all suggestions manually.\n");
       return;
     }
 
@@ -285,13 +444,10 @@ async function main(): Promise<void> {
           throw new AuditRequestError(`Failed to preview matrix: ${msg}`);
         }
 
-        // 预览只输出计数与平台/模型信息，绝不输出 endpoint 或密钥相关字段
+        // 预览只输出计数与平台/模型信息（显式 provider 时附带 provider 与 search），绝不输出 endpoint 或密钥相关字段
         const previewLines = [
           `Matrix dry run: ${preview.total} total request(s) across ${preview.targets.length} target(s).`,
-          ...preview.targets.map(
-            (target) =>
-              `  - ${target.platform} / ${target.model}: ${target.requests} request(s)`
-          ),
+          ...preview.targets.map(formatMatrixPreviewTarget),
           "No requests were made and no output directory was created.",
         ];
         process.stdout.write(`${previewLines.join("\n")}\n`);
@@ -328,6 +484,9 @@ async function main(): Promise<void> {
       const runsCsvPath = path.join(parsed.outputDir, "runs.csv");
       const summaryLines = [
         `Collected ${result.total} run(s): ${result.succeeded} succeeded, ${result.failed} failed.`,
+        ...(result.usage !== undefined
+          ? formatMatrixUsageLines(result.usage, result.total)
+          : []),
         `Runs CSV: ${runsCsvPath}`,
         `Reminder: Manually review the collected answers and fill the review columns in ${runsCsvPath} before running "${TOOL_NAME} measure" or "${TOOL_NAME} trend".`,
       ];
@@ -336,6 +495,37 @@ async function main(): Promise<void> {
       if (result.failed > 0) {
         process.stderr.write(
           `Matrix collection completed with ${result.failed} of ${result.total} run(s) failed.\n`
+        );
+        process.exitCode = 1;
+      }
+      return;
+    }
+
+    case "probe": {
+      const targetsJson = await readTextFile(parsed.targetsPath, "targets JSON");
+
+      let items: ProbeItem[];
+      try {
+        items = await probeTargets(targetsJson, {
+          live: parsed.live,
+          env: process.env,
+        });
+      } catch (err) {
+        // 目标配置校验失败属于输入文件异常，统一映射为退出码 1
+        const msg = err instanceof Error ? err.message : String(err);
+        throw new AuditRequestError(`Failed to probe targets: ${msg}`);
+      }
+
+      const rendered =
+        parsed.format === "json"
+          ? `${JSON.stringify(items, null, 2)}\n`
+          : formatProbeText(items, parsed.live);
+      process.stdout.write(rendered);
+
+      const issueCount = items.filter(isProbeIssue).length;
+      if (issueCount > 0) {
+        process.stderr.write(
+          `Probe completed with ${issueCount} of ${items.length} target(s) reporting missing key, error, or skipped status.\n`
         );
         process.exitCode = 1;
       }

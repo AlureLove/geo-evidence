@@ -1,5 +1,7 @@
 import { lstat, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { providerEvidence, providerRequest, usesResponsesApi, validateProvider } from "./providers.js";
+import type { Provider, ProviderEvidence } from "./providers.js";
 import { parseRuns, serializeRuns } from "./runs.js";
 import type { RunRow } from "./runs.js";
 import { UsageError } from "./types.js";
@@ -8,7 +10,19 @@ const DEFAULT_TIMEOUT_MS = 60_000;
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024; // 2 MiB
 const MATRIX_KEY_ENV_PATTERN = /^GEO_[A-Z0-9_]+_API_KEY$/;
 const CONTROL_CHAR_PATTERN = /[\u0000-\u001F\u007F-\u009F]/;
-const ALLOWED_MATRIX_TARGET_KEYS = new Set(["platform", "model", "endpoint", "keyEnv"]);
+const PROBE_BASIC_PROMPT = "Reply with OK.";
+const PROBE_SEARCH_PROMPT =
+  "Search the web for the official IANA example domains page and cite its URL.";
+const ALLOWED_MATRIX_TARGET_KEYS = new Set([
+  "platform",
+  "model",
+  "endpoint",
+  "keyEnv",
+  "provider",
+  "search",
+  "inputUsdPerMillion",
+  "outputUsdPerMillion",
+]);
 const LITERAL_KEY_FIELD_NAMES = new Set([
   "apikey",
   "api_key",
@@ -22,6 +36,14 @@ const LITERAL_KEY_FIELD_NAMES = new Set([
   "bearer",
 ]);
 
+export type UsageTotals = {
+  inputTokens: number;
+  outputTokens: number;
+  reportedRuns: number;
+  estimatedUsd: number | null;
+  pricedRuns: number;
+};
+
 export interface CollectOptions {
   endpoint: string;
   outputDir: string;
@@ -33,12 +55,15 @@ export interface CollectSummary {
   total: number;
   succeeded: number;
   failed: number;
+  usage?: UsageTotals;
 }
 
 export interface MatrixTargetPreview {
   platform: string;
   model: string;
   requests: number;
+  provider?: string;
+  search?: boolean;
 }
 
 export interface MatrixPreview {
@@ -52,25 +77,53 @@ export interface CollectMatrixOptions {
   timeoutMs?: number;
 }
 
+export interface ProbeItem {
+  platform: string;
+  model: string;
+  provider: string;
+  search: boolean;
+  keyStatus: "ready" | "missing" | "none";
+  status: "offline" | "ok" | "error" | "skipped";
+  searchTriggered: "yes" | "no" | "unknown";
+  citations: number;
+  error?: string;
+}
+
 interface ValidatedMatrixTarget {
   platform: string;
   model: string;
   endpointUrl: URL;
   keyEnv: string | undefined;
+  provider: Provider | undefined;
+  search: boolean;
+  inputUsdPerMillion: number | undefined;
+  outputUsdPerMillion: number | undefined;
 }
 
 interface PlannedExecution {
   row: RunRow;
   endpointUrl: URL;
   apiKey: string | undefined;
+  provider: Provider | undefined;
+  search: boolean;
+  inputUsdPerMillion: number | undefined;
+  outputUsdPerMillion: number | undefined;
 }
 
-interface CallSuccess {
+interface LegacyCallSuccess {
   ok: true;
+  kind: "legacy";
   answer: string;
   providerModel?: string;
   annotations?: unknown;
   citations?: unknown;
+}
+
+interface ProviderCallSuccess {
+  ok: true;
+  kind: "provider";
+  provider: Provider;
+  evidence: ProviderEvidence;
 }
 
 interface CallFailure {
@@ -78,7 +131,8 @@ interface CallFailure {
   reason: string;
 }
 
-type CallResult = CallSuccess | CallFailure;
+type CallResult = LegacyCallSuccess | ProviderCallSuccess | CallFailure;
+type TransportResult = { ok: true; bodyText: string } | CallFailure;
 
 function hasOwn(obj: object, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(obj, key);
@@ -264,6 +318,26 @@ function validateMatrixLabel(
   return trimmed;
 }
 
+function validatePricePerMillion(
+  raw: unknown,
+  field: "inputUsdPerMillion" | "outputUsdPerMillion",
+  targetLabel: string
+): number {
+  if (typeof raw !== "number" || !Number.isFinite(raw) || raw < 0) {
+    throw new UsageError(`${targetLabel}: "${field}" must be a finite non-negative number.`);
+  }
+  return raw === 0 ? 0 : raw;
+}
+
+function validateGeminiEndpoint(endpointUrl: URL, model: string, targetLabel: string): void {
+  const expectedSuffix = `/models/${model}:generateContent`;
+  if (model.includes("/") || !endpointUrl.pathname.endsWith(expectedSuffix)) {
+    throw new UsageError(
+      `${targetLabel}: Gemini endpoint pathname must end with /models/<model>:generateContent matching "model".`
+    );
+  }
+}
+
 function parseMatrixTargets(targetsJson: string): ValidatedMatrixTarget[] {
   if (typeof targetsJson !== "string") {
     throw new UsageError("Targets JSON must be a string.");
@@ -336,7 +410,79 @@ function parseMatrixTargets(targetsJson: string): ValidatedMatrixTarget[] {
       keyEnv = rawKeyEnv;
     }
 
-    targets.push({ platform, model, endpointUrl, keyEnv });
+    const hasProvider = hasOwn(entry, "provider") && entry.provider !== undefined;
+    const hasSearch = hasOwn(entry, "search") && entry.search !== undefined;
+    const hasInputPrice =
+      hasOwn(entry, "inputUsdPerMillion") && entry.inputUsdPerMillion !== undefined;
+    const hasOutputPrice =
+      hasOwn(entry, "outputUsdPerMillion") && entry.outputUsdPerMillion !== undefined;
+
+    let provider: Provider | undefined;
+    let search = false;
+    let inputUsdPerMillion: number | undefined;
+    let outputUsdPerMillion: number | undefined;
+
+    if (!hasProvider) {
+      // 未声明 provider 时保持 v0.5 遗留兼容行为，禁止单独配置 search 或单价字段
+      if (hasSearch) {
+        throw new UsageError(`${targetLabel}: "search" requires an explicit "provider".`);
+      }
+      if (hasInputPrice || hasOutputPrice) {
+        throw new UsageError(`${targetLabel}: pricing fields require an explicit "provider".`);
+      }
+    } else {
+      if (hasSearch) {
+        if (typeof entry.search !== "boolean") {
+          throw new UsageError(`${targetLabel}: "search" must be a boolean.`);
+        }
+        search = entry.search;
+      }
+
+      try {
+        provider = validateProvider(entry.provider, search);
+      } catch (err) {
+        if (err instanceof UsageError) {
+          throw new UsageError(`${targetLabel}: ${err.message}`);
+        }
+        throw err;
+      }
+
+      if (provider === "gemini") {
+        validateGeminiEndpoint(endpointUrl, model, targetLabel);
+      }
+      if (usesResponsesApi(provider) && /\/chat\/completions\/?$/.test(endpointUrl.pathname)) {
+        throw new UsageError(`${targetLabel}: this provider requires a Responses endpoint. Use provider "chat" for plain Chat Completions.`);
+      }
+
+      if (hasInputPrice !== hasOutputPrice) {
+        throw new UsageError(
+          `${targetLabel}: "inputUsdPerMillion" and "outputUsdPerMillion" must both be provided or both be omitted.`
+        );
+      }
+      if (hasInputPrice && hasOutputPrice) {
+        inputUsdPerMillion = validatePricePerMillion(
+          entry.inputUsdPerMillion,
+          "inputUsdPerMillion",
+          targetLabel
+        );
+        outputUsdPerMillion = validatePricePerMillion(
+          entry.outputUsdPerMillion,
+          "outputUsdPerMillion",
+          targetLabel
+        );
+      }
+    }
+
+    targets.push({
+      platform,
+      model,
+      endpointUrl,
+      keyEnv,
+      provider,
+      search,
+      inputUsdPerMillion,
+      outputUsdPerMillion,
+    });
   }
 
   return targets;
@@ -391,6 +537,25 @@ function parseMatrixPlan(csv: string): RunRow[] {
   return parsedRows;
 }
 
+function inspectTargetApiKey(
+  target: ValidatedMatrixTarget,
+  env: NodeJS.ProcessEnv
+): { keyStatus: "ready" | "missing" | "none"; apiKey: string | undefined } {
+  if (target.keyEnv === undefined) {
+    // 未配置 keyEnv 明确表示无鉴权请求，绝不回退读取 GEO_API_KEY
+    return { keyStatus: "none", apiKey: undefined };
+  }
+  const rawKey = hasOwn(env, target.keyEnv) ? env[target.keyEnv] : undefined;
+  if (rawKey === undefined) {
+    return { keyStatus: "missing", apiKey: undefined };
+  }
+  try {
+    return { keyStatus: "ready", apiKey: validateApiKeyValue(rawKey, "API key") };
+  } catch {
+    return { keyStatus: "missing", apiKey: undefined };
+  }
+}
+
 function resolveTargetApiKeys(
   targets: ValidatedMatrixTarget[],
   env: NodeJS.ProcessEnv
@@ -411,6 +576,29 @@ function resolveTargetApiKeys(
   });
 }
 
+function preflightProviderRequests(
+  planRows: RunRow[],
+  targets: ValidatedMatrixTarget[],
+  apiKeys: (string | undefined)[]
+): void {
+  const samplePrompt = planRows[0]?.prompt_text ?? "";
+  for (let i = 0; i < targets.length; i++) {
+    const target = targets[i];
+    if (target === undefined || target.provider === undefined) {
+      continue;
+    }
+    const targetLabel = `Target ${i + 1}`;
+    try {
+      providerRequest(target.provider, target.model, samplePrompt, target.search, apiKeys[i]);
+    } catch (err) {
+      if (err instanceof UsageError) {
+        throw new UsageError(`${targetLabel}: ${err.message}`);
+      }
+      throw new UsageError(`${targetLabel}: failed to build provider request.`);
+    }
+  }
+}
+
 function expandMatrixExecutions(
   planRows: RunRow[],
   targets: ValidatedMatrixTarget[],
@@ -427,15 +615,25 @@ function expandMatrixExecutions(
     const runPrefix = `t${targetIdx + 1}-`;
 
     for (const planRow of planRows) {
+      const row: RunRow = {
+        ...planRow,
+        platform: target.platform,
+        model: target.model,
+        run_id: `${runPrefix}${planRow.run_id ?? ""}`,
+      };
+      if (target.provider !== undefined) {
+        // 显式 provider 目标统一以目标的 search 配置覆写 search_mode，避免与实际请求参数脱节
+        row.search_mode = target.search ? "on" : "off";
+      }
+
       executions.push({
-        row: {
-          ...planRow,
-          platform: target.platform,
-          model: target.model,
-          run_id: `${runPrefix}${planRow.run_id ?? ""}`,
-        },
+        row,
         endpointUrl: target.endpointUrl,
         apiKey,
+        provider: target.provider,
+        search: target.search,
+        inputUsdPerMillion: target.inputUsdPerMillion,
+        outputUsdPerMillion: target.outputUsdPerMillion,
       });
     }
   }
@@ -541,7 +739,7 @@ function classifyFinishReason(finishReason: unknown): string | null {
   return "Response did not finish normally";
 }
 
-function extractCompletionEvidence(bodyText: string): CallResult {
+function extractCompletionEvidence(bodyText: string): LegacyCallSuccess | CallFailure {
   let payload: unknown;
   try {
     payload = JSON.parse(bodyText);
@@ -606,7 +804,7 @@ function extractCompletionEvidence(bodyText: string): CallResult {
         ? message.citations
         : undefined;
 
-  const result: CallSuccess = { ok: true, answer: content };
+  const result: LegacyCallSuccess = { ok: true, kind: "legacy", answer: content };
   if (providerModel !== undefined) {
     result.providerModel = providerModel;
   }
@@ -668,32 +866,81 @@ async function readBoundedBody(
   return { ok: true, text: Buffer.concat(chunks).toString("utf8") };
 }
 
-async function executeSingleRun(
+function normalizeRequestHeaders(headers: Record<string, string>): Record<string, string> {
+  const normalized: Record<string, string> = { ...headers };
+  const hasAccept = Object.keys(normalized).some((key) => key.toLowerCase() === "accept");
+  if (!hasAccept) {
+    normalized.accept = "application/json";
+  }
+  return normalized;
+}
+
+function sanitizeProviderError(
+  err: unknown,
+  fallback: string,
+  sensitiveValues: readonly string[]
+): string {
+  if (!(err instanceof Error)) {
+    return fallback;
+  }
+  const message = err.message.trim();
+  if (message.length === 0 || message.length > 200 || CONTROL_CHAR_PATTERN.test(message)) {
+    return fallback;
+  }
+  for (const sensitive of sensitiveValues) {
+    if (sensitive.length > 0 && message.includes(sensitive)) {
+      return fallback;
+    }
+  }
+  return message;
+}
+
+function normalizeTokenCount(value: number | null): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+    return null;
+  }
+  return value === 0 ? 0 : value;
+}
+
+function roundUsd(value: number): number {
+  if (value === 0) {
+    return 0;
+  }
+  return Math.abs(value) < 1e15 ? Number(value.toFixed(12)) : value;
+}
+
+function computeEstimatedUsd(
+  inputTokens: number | null,
+  outputTokens: number | null,
+  inputUsdPerMillion: number | undefined,
+  outputUsdPerMillion: number | undefined
+): number | null {
+  if (
+    inputTokens === null ||
+    outputTokens === null ||
+    inputUsdPerMillion === undefined ||
+    outputUsdPerMillion === undefined
+  ) {
+    return null;
+  }
+  return roundUsd(
+    (inputTokens * inputUsdPerMillion + outputTokens * outputUsdPerMillion) / 1_000_000
+  );
+}
+
+async function postJsonRequest(
   endpointUrl: URL,
-  model: string,
-  promptText: string,
-  apiKey: string | undefined,
+  headers: Record<string, string>,
+  body: Record<string, unknown>,
   timeoutMs: number
-): Promise<CallResult> {
+): Promise<TransportResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => {
     controller.abort();
   }, timeoutMs);
 
   try {
-    const headers: Record<string, string> = {
-      "content-type": "application/json",
-      accept: "application/json",
-    };
-    if (apiKey !== undefined) {
-      headers.authorization = `Bearer ${apiKey}`;
-    }
-
-    // 严格只发送 model 与单条 user message，不附加任何其他参数，也不自动重试
-    const requestBody = JSON.stringify({
-      model,
-      messages: [{ role: "user", content: promptText }],
-    });
+    const requestBody = JSON.stringify(body);
 
     let response: Response;
     try {
@@ -737,9 +984,96 @@ async function executeSingleRun(
       return bodyResult;
     }
 
-    return extractCompletionEvidence(bodyResult.text);
+    return { ok: true, bodyText: bodyResult.text };
   } finally {
     clearTimeout(timer);
+  }
+}
+
+async function executeLegacyRun(
+  endpointUrl: URL,
+  model: string,
+  promptText: string,
+  apiKey: string | undefined,
+  timeoutMs: number
+): Promise<LegacyCallSuccess | CallFailure> {
+  const headers: Record<string, string> = {
+    "content-type": "application/json",
+    accept: "application/json",
+  };
+  if (apiKey !== undefined) {
+    headers.authorization = `Bearer ${apiKey}`;
+  }
+
+  // 严格只发送 model 与单条 user message，不附加任何其他参数，也不自动重试
+  const transport = await postJsonRequest(
+    endpointUrl,
+    headers,
+    {
+      model,
+      messages: [{ role: "user", content: promptText }],
+    },
+    timeoutMs
+  );
+  if (!transport.ok) {
+    return transport;
+  }
+
+  return extractCompletionEvidence(transport.bodyText);
+}
+
+async function executeProviderRun(
+  provider: Provider,
+  endpointUrl: URL,
+  model: string,
+  promptText: string,
+  search: boolean,
+  apiKey: string | undefined,
+  timeoutMs: number
+): Promise<ProviderCallSuccess | CallFailure> {
+  const sensitiveValues: string[] = [endpointUrl.href, endpointUrl.hostname];
+  if (apiKey !== undefined) {
+    sensitiveValues.push(apiKey);
+  }
+  if (promptText.length >= 8) {
+    sensitiveValues.push(promptText);
+  }
+
+  let builtRequest: { headers: Record<string, string>; body: Record<string, unknown> };
+  try {
+    builtRequest = providerRequest(provider, model, promptText, search, apiKey);
+  } catch (err) {
+    return {
+      ok: false,
+      reason: sanitizeProviderError(err, "Provider request configuration error", sensitiveValues),
+    };
+  }
+
+  const transport = await postJsonRequest(
+    endpointUrl,
+    normalizeRequestHeaders(builtRequest.headers),
+    builtRequest.body,
+    timeoutMs
+  );
+  if (!transport.ok) {
+    return transport;
+  }
+
+  let payload: unknown;
+  try {
+    payload = JSON.parse(transport.bodyText);
+  } catch {
+    return { ok: false, reason: "Invalid JSON response" };
+  }
+
+  try {
+    const evidence = providerEvidence(provider, payload);
+    return { ok: true, kind: "provider", provider, evidence };
+  } catch (err) {
+    return {
+      ok: false,
+      reason: sanitizeProviderError(err, "Invalid provider response", sensitiveValues),
+    };
   }
 }
 
@@ -748,7 +1082,8 @@ async function executeCollection(
   resolvedOutputDir: string,
   displayOutputDir: string,
   timeoutMs: number,
-  includePlatformInEvidence: boolean
+  includePlatformInEvidence: boolean,
+  trackExplicitUsage: boolean
 ): Promise<CollectSummary> {
   const answersDir = await createExclusiveOutputDir(resolvedOutputDir, displayOutputDir);
   const runsCsvPath = path.join(resolvedOutputDir, "runs.csv");
@@ -766,6 +1101,11 @@ async function executeCollection(
 
   let succeeded = 0;
   let failed = 0;
+  let totalInputTokens = 0;
+  let totalOutputTokens = 0;
+  let reportedRuns = 0;
+  let totalEstimatedUsd = 0;
+  let pricedRuns = 0;
 
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
@@ -776,50 +1116,122 @@ async function executeCollection(
 
     const model = row.model ?? "";
     const promptText = row.prompt_text ?? "";
-    const result = await executeSingleRun(
-      execution.endpointUrl,
-      model,
-      promptText,
-      execution.apiKey,
-      timeoutMs
-    );
+    const result: CallResult =
+      execution.provider !== undefined
+        ? await executeProviderRun(
+            execution.provider,
+            execution.endpointUrl,
+            model,
+            promptText,
+            execution.search,
+            execution.apiKey,
+            timeoutMs
+          )
+        : await executeLegacyRun(
+            execution.endpointUrl,
+            model,
+            promptText,
+            execution.apiKey,
+            timeoutMs
+          );
     const timestamp = new Date().toISOString();
 
     if (result.ok) {
       const fileName = `${String(i + 1).padStart(4, "0")}.json`;
       const relativeEvidencePath = `answers/${fileName}`;
 
-      const artifact: Record<string, unknown> = {
-        run_id: row.run_id ?? "",
-        prompt_id: row.prompt_id ?? "",
-      };
-      if (includePlatformInEvidence) {
-        artifact.platform = row.platform ?? "";
-      }
-      artifact.model = model;
-      if (result.providerModel !== undefined) {
-        artifact.provider_model = result.providerModel;
-      }
-      artifact.timestamp = timestamp;
-      artifact.answer = result.answer;
-      if (result.annotations !== undefined) {
-        artifact.annotations = result.annotations;
-      }
-      if (result.citations !== undefined) {
-        artifact.citations = result.citations;
+      if (result.kind === "legacy") {
+        const artifact: Record<string, unknown> = {
+          run_id: row.run_id ?? "",
+          prompt_id: row.prompt_id ?? "",
+        };
+        if (includePlatformInEvidence) {
+          artifact.platform = row.platform ?? "";
+        }
+        artifact.model = model;
+        if (result.providerModel !== undefined) {
+          artifact.provider_model = result.providerModel;
+        }
+        artifact.timestamp = timestamp;
+        artifact.answer = result.answer;
+        if (result.annotations !== undefined) {
+          artifact.annotations = result.annotations;
+        }
+        if (result.citations !== undefined) {
+          artifact.citations = result.citations;
+        }
+
+        await writeFile(
+          path.join(answersDir, fileName),
+          `${JSON.stringify(artifact, null, 2)}\n`,
+          "utf8"
+        );
+
+        // 保持人工复核列为空，强制经过人工复核后才能通过 measure
+        row.run_at = timestamp;
+        row.run_status = "valid";
+        row.answer_evidence_path = relativeEvidencePath;
+        row.review_notes = "";
+      } else {
+        const { evidence } = result;
+        const inputTokens = normalizeTokenCount(evidence.inputTokens);
+        const outputTokens = normalizeTokenCount(evidence.outputTokens);
+        const estimatedUsd = computeEstimatedUsd(
+          inputTokens,
+          outputTokens,
+          execution.inputUsdPerMillion,
+          execution.outputUsdPerMillion
+        );
+
+        const artifact: Record<string, unknown> = {
+          run_id: row.run_id ?? "",
+          prompt_id: row.prompt_id ?? "",
+        };
+        if (includePlatformInEvidence) {
+          artifact.platform = row.platform ?? "";
+        }
+        artifact.model = model;
+        if (evidence.providerModel !== undefined) {
+          artifact.provider_model = evidence.providerModel;
+        }
+        artifact.provider = result.provider;
+        artifact.search_requested = execution.search;
+        artifact.search_triggered = evidence.searchTriggered;
+        artifact.timestamp = timestamp;
+        artifact.answer = evidence.answer;
+        artifact.citation_urls = [...evidence.citationUrls];
+        artifact.source_urls = [...evidence.sourceUrls];
+        artifact.usage = {
+          inputTokens,
+          outputTokens,
+          estimatedUsd,
+        };
+
+        await writeFile(
+          path.join(answersDir, fileName),
+          `${JSON.stringify(artifact, null, 2)}\n`,
+          "utf8"
+        );
+
+        // 仅自动写入客观接口证据（搜索触发状态与引用链接），人工复核列仍保持空白
+        row.run_at = timestamp;
+        row.run_status = "valid";
+        row.search_or_ai_triggered = evidence.searchTriggered;
+        row.citation_urls = evidence.citationUrls.join("|");
+        row.answer_evidence_path = relativeEvidencePath;
+        row.review_notes = "";
+
+        if (inputTokens !== null && outputTokens !== null) {
+          totalInputTokens += inputTokens;
+          totalOutputTokens += outputTokens;
+          reportedRuns++;
+          if (estimatedUsd !== null) {
+            totalEstimatedUsd += estimatedUsd;
+            pricedRuns++;
+          }
+        }
       }
 
-      await writeFile(
-        path.join(answersDir, fileName),
-        `${JSON.stringify(artifact, null, 2)}\n`,
-        "utf8"
-      );
-
-      // 保持人工复核列为空，强制经过人工复核后才能通过 measure
-      row.run_at = timestamp;
-      row.run_status = "valid";
-      row.answer_evidence_path = relativeEvidencePath;
-      row.review_notes = "";
       succeeded++;
     } else {
       row.run_at = timestamp;
@@ -832,11 +1244,21 @@ async function executeCollection(
     await writeRunsCsv(runsCsvPath, rows);
   }
 
-  return {
+  const summary: CollectSummary = {
     total: rows.length,
     succeeded,
     failed,
   };
+  if (trackExplicitUsage) {
+    summary.usage = {
+      inputTokens: totalInputTokens,
+      outputTokens: totalOutputTokens,
+      reportedRuns,
+      estimatedUsd: pricedRuns > 0 ? roundUsd(totalEstimatedUsd) : null,
+      pricedRuns,
+    };
+  }
+  return summary;
 }
 
 export async function collectRuns(
@@ -853,9 +1275,20 @@ export async function collectRuns(
     row,
     endpointUrl,
     apiKey,
+    provider: undefined,
+    search: false,
+    inputUsdPerMillion: undefined,
+    outputUsdPerMillion: undefined,
   }));
 
-  return executeCollection(executions, resolvedOutputDir, options.outputDir, timeoutMs, false);
+  return executeCollection(
+    executions,
+    resolvedOutputDir,
+    options.outputDir,
+    timeoutMs,
+    false,
+    false
+  );
 }
 
 export function previewMatrix(csv: string, targetsJson: string): MatrixPreview {
@@ -864,11 +1297,18 @@ export function previewMatrix(csv: string, targetsJson: string): MatrixPreview {
 
   return {
     total: planRows.length * targets.length,
-    targets: targets.map((target) => ({
-      platform: target.platform,
-      model: target.model,
-      requests: planRows.length,
-    })),
+    targets: targets.map((target) => {
+      const item: MatrixTargetPreview = {
+        platform: target.platform,
+        model: target.model,
+        requests: planRows.length,
+      };
+      if (target.provider !== undefined) {
+        item.provider = target.provider;
+        item.search = target.search;
+      }
+      return item;
+    }),
   };
 }
 
@@ -883,7 +1323,122 @@ export async function collectMatrix(
   const planRows = parseMatrixPlan(csv);
   const targets = parseMatrixTargets(targetsJson);
   const apiKeys = resolveTargetApiKeys(targets, env);
+  preflightProviderRequests(planRows, targets, apiKeys);
   const executions = expandMatrixExecutions(planRows, targets, apiKeys);
+  const hasExplicitTargets = targets.some((target) => target.provider !== undefined);
 
-  return executeCollection(executions, resolvedOutputDir, options.outputDir, timeoutMs, true);
+  return executeCollection(
+    executions,
+    resolvedOutputDir,
+    options.outputDir,
+    timeoutMs,
+    true,
+    hasExplicitTargets
+  );
+}
+
+export async function probeTargets(
+  targetsJson: string,
+  options?: { live?: boolean; env?: NodeJS.ProcessEnv; timeoutMs?: number }
+): Promise<ProbeItem[]> {
+  let live = false;
+  let env: NodeJS.ProcessEnv = process.env;
+  let rawTimeoutMs: unknown;
+
+  if (options !== undefined) {
+    if (!isPlainObject(options)) {
+      throw new UsageError("Probe options must be an object when provided.");
+    }
+    if (options.live !== undefined) {
+      if (typeof options.live !== "boolean") {
+        throw new UsageError('Probe option "live" must be a boolean.');
+      }
+      live = options.live;
+    }
+    if (options.env !== undefined) {
+      if (!isPlainObject(options.env)) {
+        throw new UsageError("Environment map must be an object when provided.");
+      }
+      env = options.env;
+    }
+    rawTimeoutMs = options.timeoutMs;
+  }
+
+  const timeoutMs = validateTimeoutMs(rawTimeoutMs);
+
+  // 发起任何探测请求前，先完整校验全部目标配置
+  const targets = parseMatrixTargets(targetsJson);
+  const items: ProbeItem[] = [];
+
+  for (const target of targets) {
+    const effectiveProvider: Provider = target.provider ?? "chat";
+    const { keyStatus, apiKey } = inspectTargetApiKey(target, env);
+
+    if (!live) {
+      items.push({
+        platform: target.platform,
+        model: target.model,
+        provider: effectiveProvider,
+        search: target.search,
+        keyStatus,
+        status: "offline",
+        searchTriggered: "unknown",
+        citations: 0,
+      });
+      continue;
+    }
+
+    if (keyStatus === "missing") {
+      items.push({
+        platform: target.platform,
+        model: target.model,
+        provider: effectiveProvider,
+        search: target.search,
+        keyStatus,
+        status: "skipped",
+        searchTriggered: "unknown",
+        citations: 0,
+      });
+      continue;
+    }
+
+    // 探测阶段仅发送固定最小提示词，不依赖客户计划表，也不落盘任何文件
+    const promptText = target.search ? PROBE_SEARCH_PROMPT : PROBE_BASIC_PROMPT;
+    const result = await executeProviderRun(
+      effectiveProvider,
+      target.endpointUrl,
+      target.model,
+      promptText,
+      target.search,
+      apiKey,
+      timeoutMs
+    );
+
+    if (result.ok) {
+      items.push({
+        platform: target.platform,
+        model: target.model,
+        provider: effectiveProvider,
+        search: target.search,
+        keyStatus,
+        status: "ok",
+        searchTriggered: result.evidence.searchTriggered,
+        citations: result.evidence.citationUrls.length,
+      });
+    } else {
+      items.push({
+        platform: target.platform,
+        model: target.model,
+        provider: effectiveProvider,
+        search: target.search,
+        keyStatus,
+        status: "error",
+        searchTriggered: "unknown",
+        citations: 0,
+        error: result.reason,
+      });
+    }
+  }
+
+  return items;
 }

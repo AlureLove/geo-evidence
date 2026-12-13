@@ -1,5 +1,8 @@
 export { auditUrl, AUDIT_SCOPE_NOTE } from "./audit.js";
-export { collectRuns, collectMatrix, previewMatrix } from "./collect.js";
+export { collectRuns, collectMatrix, previewMatrix, probeTargets } from "./collect.js";
+export type { ProbeItem, UsageTotals } from "./collect.js";
+export type { Provider, ProviderEvidence } from "./providers.js";
+export { importAnswers, prepareReview } from "./review.js";
 export { trendRuns, TREND_SCHEMA_VERSION } from "./trend.js";
 export type { TrendReport, TrendPoint } from "./trend.js";
 export { formatTrend } from "./formatters/trend.js";

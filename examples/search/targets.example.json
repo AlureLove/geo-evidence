@@ -1,0 +1,82 @@
+[
+  {
+    "platform": "openai",
+    "provider": "openai",
+    "model": "gpt-model-id",
+    "endpoint": "https://api.openai.com/v1/responses",
+    "keyEnv": "GEO_OPENAI_API_KEY",
+    "search": true
+  },
+  {
+    "platform": "gemini",
+    "provider": "gemini",
+    "model": "gemini-model-id",
+    "endpoint": "https://generativelanguage.googleapis.com/v1beta/models/gemini-model-id:generateContent",
+    "keyEnv": "GEO_GEMINI_API_KEY",
+    "search": true
+  },
+  {
+    "platform": "anthropic",
+    "provider": "anthropic",
+    "model": "claude-model-id",
+    "endpoint": "https://api.anthropic.com/v1/messages",
+    "keyEnv": "GEO_ANTHROPIC_API_KEY",
+    "search": true
+  },
+  {
+    "platform": "perplexity",
+    "provider": "perplexity",
+    "model": "perplexity/sonar",
+    "endpoint": "https://api.perplexity.ai/v1/responses",
+    "keyEnv": "GEO_PERPLEXITY_API_KEY",
+    "search": true
+  },
+  {
+    "platform": "xai",
+    "provider": "xai",
+    "model": "grok-model-id",
+    "endpoint": "https://api.x.ai/v1/responses",
+    "keyEnv": "GEO_XAI_API_KEY",
+    "search": true
+  },
+  {
+    "platform": "deepseek",
+    "provider": "deepseek",
+    "model": "deepseek-model-id",
+    "endpoint": "https://api.deepseek.com/responses",
+    "keyEnv": "GEO_DEEPSEEK_API_KEY",
+    "search": true
+  },
+  {
+    "platform": "doubao",
+    "provider": "doubao",
+    "model": "doubao-endpoint-id",
+    "endpoint": "https://ark.cn-beijing.volces.com/api/v3/chat/completions",
+    "keyEnv": "GEO_DOUBAO_API_KEY",
+    "search": true
+  },
+  {
+    "platform": "kimi",
+    "provider": "kimi",
+    "model": "kimi-model-id",
+    "endpoint": "https://api.moonshot.cn/v1/responses",
+    "keyEnv": "GEO_KIMI_API_KEY",
+    "search": true
+  },
+  {
+    "platform": "qwen",
+    "provider": "qwen",
+    "model": "qwen-model-id",
+    "endpoint": "https://dashscope.aliyuncs.com/compatible-mode/v1/responses",
+    "keyEnv": "GEO_QWEN_API_KEY",
+    "search": true
+  },
+  {
+    "platform": "hunyuan",
+    "provider": "hunyuan",
+    "model": "hunyuan-model-id",
+    "endpoint": "https://api.hunyuan.cloud.tencent.com/v1/chat/completions",
+    "keyEnv": "GEO_HUNYUAN_API_KEY",
+    "search": true
+  }
+]
