@@ -1,0 +1,11 @@
+/private/
+/reports/
+.env
+.env.*
+.DS_Store
+*.log
+*.zip
+*.pdf
+*.xlsx
+__pycache__/
+*.pyc

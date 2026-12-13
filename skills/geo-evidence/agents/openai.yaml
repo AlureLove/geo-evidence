@@ -1,0 +1,4 @@
+interface:
+  display_name: "GEO Evidence"
+  short_description: "Audit AI visibility and verify recommendation quality"
+  default_prompt: "Use $geo-evidence to audit my website and define a repeatable before-and-after evaluation."

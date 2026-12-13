@@ -1,0 +1,32 @@
+# GEO Evidence
+
+**改完网站之后，AI 会把产品推荐给真正适合的人吗？** 用固定问题、原始回答和已核实的产品事实检查效果。适合维护官网的开发者、独立产品团队和需要向客户解释结果的顾问。
+
+[English](README.md) · [查看示例报告](examples/field-notes/report.md) · [技能入口](skills/geo-evidence/SKILL.md)
+
+## 先试一个案例
+
+一家虚构的笔记应用，改版前出现在 5 条回答中的 2 条，改版后出现在全部 5 条里。新出现的推荐中有一条会误导用户。
+
+让能读取本地文件的助手打开项目，直接发送下面这段话。样例无需联网查询或另配搜索平台密钥。
+
+> 阅读 skills/geo-evidence/SKILL.md。只使用 examples/field-notes/brief.md 和 examples/field-notes/answers.csv 的数据，离线评估两轮结果。给出每项指标的分子、分母和回答编号，指出错误推荐，说明能否证明业务增长。完成后再与示例报告核对。
+
+可以直接查看[业务事实](examples/field-notes/brief.md)、[十条模拟回答](examples/field-notes/answers.csv)和[参考答案](examples/field-notes/report.md)。这些数字仅演示评估方法。
+
+## 用在自己的项目
+
+直接让助手读取[技能入口](skills/geo-evidence/SKILL.md)，或把 `skills/geo-evidence` 整个目录复制到所用工具的技能目录。保留目录名和内部结构，具体位置取决于工具。该目录遵循 [Agent Skills 规范](https://agentskills.io/specification)。
+
+| 你的任务 | 可以直接用的提示 |
+|---|---|
+| 上线前审计 | 使用 $geo-evidence 只读检查我的网站，目标是让日本用户找到支持离线使用的产品。按证据列出最值得修的三项和验收方法。 |
+| 评审报价 | 使用 $geo-evidence 审阅这份提案。把已证实的问题、供应商声称的结果和待核实事项分开，并列出能验证承诺的证据。 |
+| 改版前留基线 | 使用 $geo-evidence 根据真实产品限制设计品牌题、非品牌题和不适用场景。先定判定标准，再记录回答。 |
+| 效果复盘 | 使用 $geo-evidence 对比两轮记录，按平台和语言拆分。列出错误推荐、缺失证据和下一项值得尝试的改动。 |
+
+技能提供审计方法与记录模板。线上实测取决于助手能访问的网站、平台及数据。没有实测结果时，报告会标记未验证。项目不含托管爬虫、定时监测或付费模型接口。
+
+## 数据放在哪里
+
+把[空白模板](skills/geo-evidence/assets)复制到仓库以外的工作目录，或使用已忽略的 `private/`。保留事实依据、审计记录、问题和原始回答。公开贡献请用虚构材料，详见[贡献指南](CONTRIBUTING.md)。
