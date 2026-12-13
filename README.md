@@ -25,3 +25,7 @@ Compare your findings with the [reference report](examples/field-notes/report.md
 > Use $geo-evidence to audit our product and pricing pages for desktop users in Japan. Which claims can you verify? Give three prioritized changes, an acceptance check for each, and a baseline question set. Keep the site unchanged.
 
 The skill provides instructions and templates. It does not run a hosted crawler, query paid providers automatically, or establish that an edit caused a sale. Treat client data as private. See [contribution guidelines](CONTRIBUTING.md).
+
+## License
+
+[MIT](LICENSE)

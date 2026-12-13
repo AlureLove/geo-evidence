@@ -30,3 +30,7 @@
 ## 数据放在哪里
 
 把[空白模板](skills/geo-evidence/assets)复制到仓库以外的工作目录，或使用已忽略的 `private/`。保留事实依据、审计记录、问题和原始回答。公开贡献请用虚构材料，详见[贡献指南](CONTRIBUTING.md)。
+
+## 许可证
+
+[MIT](LICENSE)

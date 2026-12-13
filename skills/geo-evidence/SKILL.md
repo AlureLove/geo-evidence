@@ -1,5 +1,6 @@
 ---
 name: geo-evidence
+license: MIT
 description: Audit AI search visibility, review GEO or AEO proposals, plan evidence-based website fixes and evaluate before/after answers against verified product facts. Use for GEO 审计、AI 搜索推荐、引用准确性、多语言站点优化、改版复测和商业归因.
 ---
 
