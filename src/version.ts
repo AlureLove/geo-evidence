@@ -14,7 +14,7 @@ function readPackageVersion(): string {
   } catch {
     // Fall back to the built-in version string so unusual bundle paths do not break startup.
   }
-  return "0.9.0";
+  return "0.10.0";
 }
 
 export const TOOL_VERSION = readPackageVersion();

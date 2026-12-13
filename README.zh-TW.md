@@ -2,9 +2,9 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · **繁體中文** · [日本語](README.ja.md) · [한국어](README.ko.md)
 
-**AI 搜尋會把你的產品推薦給合適的人嗎？** GEO Evidence 是一套開源的生成式引擎最佳化（GEO）命令列工具與 AI 代理技能。先檢查網頁公開了哪些資訊，再用同一組問題比較改版前後的回答，逐一核對推薦是否符合產品事實。
+**AI 搜尋會把你的產品推薦給合適的人嗎？** GEO Evidence（[AlureLove/geo-evidence](https://github.com/AlureLove/geo-evidence)）是一套開源的生成式引擎最佳化（GEO）Node.js 命令列工具與 Agent Skill，用來比較網頁快照與人工複核後的模型回答，逐一核對推薦是否符合產品事實。工具不提供自動評分，計算指標前必須由人工核對陳述與引用來源。專案採用 [MIT](LICENSE) 授權條款，允許修改與再散布，但須保留著作權與授權聲明。執行需要 Node.js 22.14 以上版本，完成安裝後即可在本機執行離線示範，無須 API 金鑰。
 
-[官方網站](https://geo-evidence-y1u.pages.dev/zh-tw/) · [範例報告（英文）](examples/field-notes/report.md) · [命令列指南（英文）](docs/cli.md) · [技能說明（英文）](skills/geo-evidence/SKILL.md)
+[官方網站](https://geo-evidence-y1u.pages.dev/zh-tw/) · [API 與手動觀察指南](https://geo-evidence-y1u.pages.dev/zh-tw/guides/api-vs-manual/) · [網頁檢查指南](https://geo-evidence-y1u.pages.dev/zh-tw/guides/page-audit/) · [範例報告（英文）](examples/field-notes/report.md) · [命令列指南（英文）](docs/cli.md) · [技能說明（英文）](skills/geo-evidence/SKILL.md)
 
 ## 離線試用
 
@@ -40,6 +40,7 @@ node dist/cli.js measure examples/field-notes/after.csv --baseline examples/fiel
 | 驗證設定（可選線上檢測）、匯入手動儲存的觀察紀錄並準備複核提示詞 | `probe`、`import`、`review-plan` | [搜尋證據](docs/v0.6.md) |
 | 為 URL 清單儲存含時間戳記的抓取快照，並離線重播技術變化 | `monitor`、`history` | [抓取監測](docs/v0.8.md) |
 | 執行多模型矩陣前離線估算請求次數與美元預算，並依上限攔截 | `matrix --budget` | [矩陣預算](docs/v0.9.md) |
+| 將手動匯入的網頁觀察與 API 輪次分開統計，並對照官網兩條工作流 | `import`、`measure` | [API 與手動觀察](docs/v0.10.md) |
 
 每輪都使用相同的問題、語言、模型與搜尋設定。評分前請人工核對事實與引用來源。單憑回答的變化，無法確定原因或對銷量的影響。
 

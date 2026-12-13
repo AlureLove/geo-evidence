@@ -1,13 +1,29 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { renderFacts, renderGuide } from "./guides.mjs";
 
 const SITE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.join(SITE_DIR, "dist");
 const DEFAULT_ORIGIN = "http://localhost:8787";
 const REPO_URL = "https://github.com/AlureLove/geo-evidence";
 const BLOB_URL = `${REPO_URL}/blob/main`;
-const APP_VERSION = "0.9.0";
+const APP_VERSION = "0.10.0";
+
+const GUIDES = [
+  {
+    slug: "api-vs-manual",
+    subPath: "guides/api-vs-manual/",
+    titleKey: "api_title",
+    descriptionKey: "api_description",
+  },
+  {
+    slug: "page-audit",
+    subPath: "guides/page-audit/",
+    titleKey: "audit_title",
+    descriptionKey: "audit_description",
+  },
+];
 
 const LOCALES = [
   {
@@ -190,6 +206,23 @@ function resolveSiteOrigin(raw) {
   return parsed.origin;
 }
 
+function resolveGoogleSiteVerification(raw) {
+  if (raw === undefined) {
+    return "";
+  }
+  if (typeof raw !== "string") {
+    throw new Error("GOOGLE_SITE_VERIFICATION must be a string");
+  }
+  const trimmed = raw.trim();
+  if (trimmed === "") {
+    return "";
+  }
+  if (!/^[a-zA-Z0-9_-]+$/.test(trimmed)) {
+    throw new Error("Invalid GOOGLE_SITE_VERIFICATION value");
+  }
+  return trimmed;
+}
+
 function escapeHtml(value) {
   return String(value)
     .replaceAll("&", "&amp;")
@@ -203,6 +236,14 @@ function serializeJsonLd(data) {
   return JSON.stringify(data).replaceAll("<", "\\u003c");
 }
 
+function pageRoute(locale, subPath = "") {
+  return `${locale.route}${subPath}`;
+}
+
+function pageOutPath(route) {
+  return `${route.replace(/^\/+/, "")}index.html`;
+}
+
 function readFlatLocaleMap(filePath) {
   if (!fs.existsSync(filePath)) {
     throw new Error(`Missing required locale file: ${filePath}`);
@@ -213,8 +254,8 @@ function readFlatLocaleMap(filePath) {
     throw new Error(`Locale file ${filePath} must be a flat JSON object`);
   }
   for (const [key, value] of Object.entries(parsed)) {
-    if (typeof value !== "string") {
-      throw new Error(`Locale key "${key}" in ${filePath} must be a string`);
+    if (typeof value !== "string" || value.trim() === "") {
+      throw new Error(`Locale key "${key}" in ${filePath} must be a non-empty string`);
     }
   }
   return parsed;
@@ -245,22 +286,164 @@ function loadLocaleStrings(baseStrings, locale) {
       `Locale file site/${locale.id}.json is missing ${missingKeys.length} required dictionary key(s): ${missingKeys.join(", ")}`,
     );
   }
+  const extraKeys = Object.keys(strings).filter(
+    (key) => !Object.prototype.hasOwnProperty.call(baseStrings, key),
+  );
+  if (extraKeys.length > 0) {
+    throw new Error(
+      `Locale file site/${locale.id}.json has ${extraKeys.length} unexpected extra dictionary key(s): ${extraKeys.join(", ")}`,
+    );
+  }
   return createStrictLocaleProxy(strings, locale.id);
 }
 
-function buildHead({ origin, locale, t, isNotFound = false }) {
-  const canonicalUrl = `${origin}${locale.route}`;
+function buildJsonLd({ origin, locale, t, canonicalUrl, guide = null }) {
+  const softwareId = `${origin}/#software`;
+  const sourceCodeId = `${origin}/#source-code`;
+  const homeUrl = `${origin}${locale.route}`;
+  const licenseUrl = `${BLOB_URL}/LICENSE`;
+
+  const softwareNode = {
+    "@type": "SoftwareApplication",
+    "@id": softwareId,
+    name: t.site_name,
+    softwareVersion: APP_VERSION,
+    applicationCategory: "DeveloperApplication",
+    operatingSystem: "macOS, Linux, Windows",
+    softwareRequirements: "Node.js 22.14+",
+    url: homeUrl,
+    sameAs: REPO_URL,
+    downloadUrl: REPO_URL,
+    license: licenseUrl,
+    isAccessibleForFree: true,
+    inLanguage: locale.htmlLang,
+    description: locale.schemaDescription,
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "USD",
+    },
+  };
+
+  if (!guide) {
+    softwareNode.featureList = [t.facts_license_a, t.facts_runtime_a, t.facts_review_a];
+  }
+
+  const sourceCodeNode = {
+    "@type": "SoftwareSourceCode",
+    "@id": sourceCodeId,
+    name: t.site_name,
+    version: APP_VERSION,
+    codeRepository: REPO_URL,
+    runtimePlatform: "Node.js 22.14+",
+    license: licenseUrl,
+    targetProduct: {
+      "@id": softwareId,
+    },
+  };
+
+  const graph = [softwareNode, sourceCodeNode];
+
+  if (guide) {
+    const guideTitle = t[guide.titleKey];
+    const guideDescription = t[guide.descriptionKey];
+    graph.push({
+      "@type": "TechArticle",
+      "@id": `${canonicalUrl}#article`,
+      headline: guideTitle,
+      name: guideTitle,
+      description: guideDescription,
+      url: canonicalUrl,
+      mainEntityOfPage: {
+        "@type": "WebPage",
+        "@id": canonicalUrl,
+      },
+      inLanguage: locale.htmlLang,
+      license: licenseUrl,
+      about: {
+        "@id": softwareId,
+      },
+      isPartOf: {
+        "@type": "WebSite",
+        "@id": `${origin}/#website`,
+        name: t.site_name,
+        url: `${origin}/`,
+      },
+    });
+  } else {
+    graph.push({
+      "@type": "FAQPage",
+      "@id": `${canonicalUrl}#facts`,
+      name: t.facts_title,
+      inLanguage: locale.htmlLang,
+      about: {
+        "@id": softwareId,
+      },
+      mainEntity: [
+        {
+          "@type": "Question",
+          name: t.facts_license_q,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: t.facts_license_a,
+          },
+        },
+        {
+          "@type": "Question",
+          name: t.facts_runtime_q,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: t.facts_runtime_a,
+          },
+        },
+        {
+          "@type": "Question",
+          name: t.facts_review_q,
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: t.facts_review_a,
+          },
+        },
+      ],
+    });
+  }
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": graph,
+  };
+}
+
+function buildHead({
+  origin,
+  locale,
+  t,
+  guide = null,
+  isNotFound = false,
+  googleSiteVerification = "",
+}) {
+  const subPath = guide ? guide.subPath : "";
+  const canonicalUrl = `${origin}${pageRoute(locale, subPath)}`;
   const ogImageUrl = `${origin}/social.svg`;
-  const title = isNotFound ? t.not_found_title : t.meta_title;
+  const guideTitle = guide ? t[guide.titleKey] : "";
+  const title = isNotFound
+    ? t.not_found_title
+    : guide
+      ? guideTitle.includes(t.site_name)
+        ? guideTitle
+        : `${guideTitle} — ${t.site_name}`
+      : t.meta_title;
+  const description = guide ? t[guide.descriptionKey] : t.meta_description;
+  const ogType = guide ? "article" : "website";
 
   const alternateLinks = isNotFound
     ? ""
     : [
         ...LOCALES.map(
           (item) =>
-            `  <link rel="alternate" hreflang="${escapeHtml(item.hreflang)}" href="${escapeHtml(origin + item.route)}">`,
+            `  <link rel="alternate" hreflang="${escapeHtml(item.hreflang)}" href="${escapeHtml(origin + pageRoute(item, subPath))}">`,
         ),
-        `  <link rel="alternate" hreflang="x-default" href="${escapeHtml(origin)}/">`,
+        `  <link rel="alternate" hreflang="x-default" href="${escapeHtml(origin + pageRoute(LOCALES[0], subPath))}">`,
       ].join("\n");
 
   const ogAlternates = isNotFound
@@ -274,45 +457,32 @@ function buildHead({ origin, locale, t, isNotFound = false }) {
 
   const jsonLd = isNotFound
     ? ""
-    : `  <script type="application/ld+json">${serializeJsonLd({
-        "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
-        name: "GEO Evidence",
-        softwareVersion: APP_VERSION,
-        applicationCategory: "DeveloperApplication",
-        operatingSystem: "macOS, Linux, Windows",
-        runtimePlatform: "Node.js 22.14+",
-        url: canonicalUrl,
-        codeRepository: REPO_URL,
-        downloadUrl: REPO_URL,
-        license: `${BLOB_URL}/LICENSE`,
-        isAccessibleForFree: true,
-        inLanguage: locale.htmlLang,
-        description: locale.schemaDescription,
-        offers: {
-          "@type": "Offer",
-          price: "0",
-          priceCurrency: "USD",
-        },
-      })}</script>`;
+    : `  <script type="application/ld+json">${serializeJsonLd(
+        buildJsonLd({ origin, locale, t, canonicalUrl, guide }),
+      )}</script>`;
 
-  const sculptureScript = isNotFound
-    ? ""
-    : `\n  <script type="module" src="/sculpture.js"></script>`;
+  const sculptureScript =
+    isNotFound || guide ? "" : `\n  <script type="module" src="/sculpture.js"></script>`;
+
+  const isEnglishRootHome = !isNotFound && !guide && locale.id === "en" && locale.route === "/";
+  const verificationMeta =
+    isEnglishRootHome && googleSiteVerification
+      ? `\n  <meta name="google-site-verification" content="${escapeHtml(googleSiteVerification)}">`
+      : "";
 
   return `<head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${escapeHtml(title)}</title>
-  <meta name="description" content="${escapeHtml(t.meta_description)}">
+  <meta name="description" content="${escapeHtml(description)}">
   <meta name="theme-color" content="#070b12">
-  ${isNotFound ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${escapeHtml(canonicalUrl)}">`}
+  ${isNotFound ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${escapeHtml(canonicalUrl)}">`}${verificationMeta}
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
 ${alternateLinks}
-  <meta property="og:type" content="website">
+  <meta property="og:type" content="${ogType}">
   <meta property="og:site_name" content="${escapeHtml(t.site_name)}">
   <meta property="og:title" content="${escapeHtml(title)}">
-  <meta property="og:description" content="${escapeHtml(t.meta_description)}">${isNotFound ? "" : `\n  <meta property="og:url" content="${escapeHtml(canonicalUrl)}">`}
+  <meta property="og:description" content="${escapeHtml(description)}">${isNotFound ? "" : `\n  <meta property="og:url" content="${escapeHtml(canonicalUrl)}">`}
   <meta property="og:locale" content="${escapeHtml(locale.ogLocale)}">
 ${ogAlternates}
   <meta property="og:image" content="${escapeHtml(ogImageUrl)}">
@@ -322,7 +492,7 @@ ${ogAlternates}
   <meta property="og:image:alt" content="${escapeHtml(t.og_image_alt)}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${escapeHtml(title)}">
-  <meta name="twitter:description" content="${escapeHtml(t.meta_description)}">
+  <meta name="twitter:description" content="${escapeHtml(description)}">
   <meta name="twitter:image" content="${escapeHtml(ogImageUrl)}">
   <meta name="twitter:image:alt" content="${escapeHtml(t.og_image_alt)}">
 ${jsonLd}
@@ -331,11 +501,13 @@ ${jsonLd}
 </head>`;
 }
 
-function buildHeader({ locale, t, isNotFound = false }) {
-  const anchorPrefix = isNotFound ? "/" : "";
+function buildHeader({ locale, t, currentSubPath = "", isNotFound = false }) {
+  const anchorPrefix = isNotFound || currentSubPath ? locale.route : "";
+  const switchSubPath = isNotFound ? "" : currentSubPath;
   const langItems = LOCALES.map((item) => {
     const isCurrent = !isNotFound && item.id === locale.id;
-    return `              <li><a href="${escapeHtml(item.route)}" lang="${escapeHtml(item.htmlLang)}" hreflang="${escapeHtml(item.hreflang)}"${isCurrent ? ' aria-current="page"' : ""}>${escapeHtml(item.nativeLabel)}</a></li>`;
+    const href = pageRoute(item, switchSubPath);
+    return `              <li><a href="${escapeHtml(href)}" lang="${escapeHtml(item.htmlLang)}" hreflang="${escapeHtml(item.hreflang)}"${isCurrent ? ' aria-current="page"' : ""}>${escapeHtml(item.nativeLabel)}</a></li>`;
   }).join("\n");
 
   return `<header class="site-header">
@@ -351,9 +523,10 @@ function buildHeader({ locale, t, isNotFound = false }) {
           <span>${escapeHtml(t.nav_menu)}</span>
         </button>
         <ul id="site-menu" class="site-menu" popover="auto">
-          <li><a class="nav-link" href="${anchorPrefix}#example">${escapeHtml(t.nav_example)}</a></li>
-          <li><a class="nav-link" href="${anchorPrefix}#workflow">${escapeHtml(t.nav_workflow)}</a></li>
-          <li><a class="nav-link" href="${anchorPrefix}#quickstart">${escapeHtml(t.nav_quickstart)}</a></li>
+          <li><a class="nav-link" href="${escapeHtml(anchorPrefix)}#example">${escapeHtml(t.nav_example)}</a></li>
+          <li><a class="nav-link" href="${escapeHtml(anchorPrefix)}#workflow">${escapeHtml(t.nav_workflow)}</a></li>
+          <li><a class="nav-link" href="${escapeHtml(anchorPrefix)}#quickstart">${escapeHtml(t.nav_quickstart)}</a></li>
+          <li><a class="nav-link" href="${escapeHtml(anchorPrefix)}#site-guides">${escapeHtml(t.guides_label)}</a></li>
           <li class="nav-dropdown">
             <button class="dropdown-trigger" type="button" aria-expanded="false" aria-controls="lang-menu" popovertarget="lang-menu">
               ${GLOBE_ICON_SVG}
@@ -377,7 +550,14 @@ ${langItems}
   </header>`;
 }
 
-function buildFooter({ locale, t, isNotFound = false }) {
+function buildFooter({ locale, t, currentSubPath = "", isNotFound = false }) {
+  const switchSubPath = isNotFound ? "" : currentSubPath;
+  const guideLinks = GUIDES.map((guide) => {
+    const isCurrent = !isNotFound && currentSubPath === guide.subPath;
+    const href = pageRoute(locale, guide.subPath);
+    return `            <li><a href="${escapeHtml(href)}"${isCurrent ? ' aria-current="page"' : ""}>${escapeHtml(t[guide.titleKey])}</a></li>`;
+  }).join("\n");
+
   const readmeLinks = LOCALES.map(
     (item) =>
       `          <li><a href="${escapeHtml(item.readmeUrl)}" lang="${escapeHtml(item.htmlLang)}">${escapeHtml(item.nativeLabel)}</a></li>`,
@@ -385,7 +565,8 @@ function buildFooter({ locale, t, isNotFound = false }) {
 
   const siteLinks = LOCALES.map((item) => {
     const isCurrent = !isNotFound && item.id === locale.id;
-    return `          <li><a href="${escapeHtml(item.route)}" lang="${escapeHtml(item.htmlLang)}" hreflang="${escapeHtml(item.hreflang)}"${isCurrent ? ' aria-current="page"' : ""}>${escapeHtml(item.nativeLabel)}</a></li>`;
+    const href = pageRoute(item, switchSubPath);
+    return `          <li><a href="${escapeHtml(href)}" lang="${escapeHtml(item.htmlLang)}" hreflang="${escapeHtml(item.hreflang)}"${isCurrent ? ' aria-current="page"' : ""}>${escapeHtml(item.nativeLabel)}</a></li>`;
   }).join("\n");
 
   return `<footer class="site-footer">
@@ -399,6 +580,12 @@ function buildFooter({ locale, t, isNotFound = false }) {
         <p class="footer-version">${escapeHtml(t.footer_version)}</p>
       </div>
       <div class="footer-col">
+        <div style="margin-block-end: 1.5rem;">
+          <h2>${escapeHtml(t.guides_label)}</h2>
+          <ul class="footer-links" role="list">
+${guideLinks}
+          </ul>
+        </div>
         <h2>${escapeHtml(t.footer_docs_heading)}</h2>
         <ul class="footer-links" role="list">
           <li><a href="${REPO_URL}">${escapeHtml(t.footer_link_repo)}</a></li>
@@ -425,14 +612,14 @@ ${siteLinks}
   </footer>`;
 }
 
-function buildLandingPage({ origin, locale, t }) {
+function buildLandingPage({ origin, locale, t, googleSiteVerification = "" }) {
   const enAttr = locale.id === "en" ? "" : ' lang="en"';
   const budgetGuideUrl =
     locale.id === "zh-cn" ? `${BLOB_URL}/docs/zh-CN/v0.9.md` : `${BLOB_URL}/docs/v0.9.md`;
 
   return `<!doctype html>
 <html lang="${escapeHtml(locale.htmlLang)}">
-${buildHead({ origin, locale, t, isNotFound: false })}
+${buildHead({ origin, locale, t, isNotFound: false, googleSiteVerification })}
 <body>
   ${buildHeader({ locale, t, isNotFound: false })}
 
@@ -487,6 +674,8 @@ ${buildHead({ origin, locale, t, isNotFound: false })}
         </div>
       </div>
     </section>
+
+${renderFacts({ locale, t })}
 
     <section id="example" class="section">
       <div class="container">
@@ -815,6 +1004,26 @@ ${buildHead({ origin, locale, t, isNotFound: false })}
 `;
 }
 
+function buildGuidePage({ origin, locale, t, guide }) {
+  const guideHtml = renderGuide({ slug: guide.slug, locale, t });
+  return `<!doctype html>
+<html lang="${escapeHtml(locale.htmlLang)}">
+${buildHead({ origin, locale, t, guide, isNotFound: false })}
+<body>
+  ${buildHeader({ locale, t, currentSubPath: guide.subPath, isNotFound: false })}
+
+  <main id="content" tabindex="-1">
+${guideHtml}
+  </main>
+
+  ${buildFooter({ locale, t, currentSubPath: guide.subPath, isNotFound: false })}
+
+  <div id="live-status" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>
+`;
+}
+
 function buildNotFoundPage({ origin, locale, t }) {
   return `<!doctype html>
 <html lang="${escapeHtml(locale.htmlLang)}">
@@ -848,18 +1057,24 @@ function buildRobotsTxt(origin) {
 }
 
 function buildSitemapXml(origin) {
-  const urlEntries = LOCALES.map((locale) => {
-    const loc = `${origin}${locale.route}`;
-    const alternates = [
-      ...LOCALES.map(
-        (alt) =>
-          `    <xhtml:link rel="alternate" hreflang="${escapeHtml(alt.hreflang)}" href="${escapeHtml(origin + alt.route)}" />`,
-      ),
-      `    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeHtml(origin)}/" />`,
-    ].join("\n");
+  const pageSubPaths = ["", ...GUIDES.map((guide) => guide.subPath)];
+  const urlEntries = pageSubPaths
+    .flatMap((subPath) => {
+      const defaultHref = `${origin}${pageRoute(LOCALES[0], subPath)}`;
+      return LOCALES.map((locale) => {
+        const loc = `${origin}${pageRoute(locale, subPath)}`;
+        const alternates = [
+          ...LOCALES.map(
+            (alt) =>
+              `    <xhtml:link rel="alternate" hreflang="${escapeHtml(alt.hreflang)}" href="${escapeHtml(origin + pageRoute(alt, subPath))}" />`,
+          ),
+          `    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeHtml(defaultHref)}" />`,
+        ].join("\n");
 
-    return `  <url>\n    <loc>${escapeHtml(loc)}</loc>\n${alternates}\n  </url>`;
-  }).join("\n");
+        return `  <url>\n    <loc>${escapeHtml(loc)}</loc>\n${alternates}\n  </url>`;
+      });
+    })
+    .join("\n");
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
@@ -868,7 +1083,23 @@ ${urlEntries}
 `;
 }
 
-function buildLlmsTxt(origin) {
+function buildLlmsTxt(origin, localeEntries) {
+  const enStrings = localeEntries[0].strings;
+  const enGuides = GUIDES.map(
+    (guide) =>
+      `- [${enStrings[guide.titleKey]}](${origin}${pageRoute(LOCALES[0], guide.subPath)})`,
+  ).join("\n");
+
+  const translatedGuides = localeEntries
+    .slice(1)
+    .flatMap(({ locale, strings }) =>
+      GUIDES.map(
+        (guide) =>
+          `- [${locale.nativeLabel} (${locale.hreflang}) — ${strings[guide.titleKey]}](${origin}${pageRoute(locale, guide.subPath)})`,
+      ),
+    )
+    .join("\n");
+
   const siteList = LOCALES.map(
     (locale) => `- [${locale.nativeLabel} (${locale.hreflang})](${origin}${locale.route})`,
   ).join("\n");
@@ -879,31 +1110,48 @@ function buildLlmsTxt(origin) {
 
   return `# GEO Evidence
 
-> Open-source CLI and agent skill for generative engine optimization (GEO) v${APP_VERSION}, licensed under MIT.
+> Open-source CLI and agent skill for generative engine optimization (GEO), version ${APP_VERSION}, MIT licensed.
 
-GEO Evidence audits what pages expose, replays fixed prompts across rounds and models, and organizes comparison evidence against recorded product facts. Human review of claims and citations is required; the tool does not automatically verify whether AI answers are factually accurate.
+GEO Evidence is an open-source toolkit maintained at [AlureLove/geo-evidence](${REPO_URL}) under the [MIT License](${BLOB_URL}/LICENSE). It requires Node.js 22.14+ and npm, audits what web pages expose, replays fixed prompts across rounds and models, and organizes comparison evidence against recorded product facts. After local setup, the Pineleaf Notes worked example runs completely offline without an API key.
+
+## Limitations
+
+- Human review of claims and citations is required before computing metrics.
+- GEO Evidence does not automatically verify whether AI answers are factually accurate.
+- Changes in model answers alone cannot prove cause or measure sales impact.
+- Optional live API collection may incur provider charges, so preview request volume with matrix --dry-run first.
+- The v0.7 self-test protocol defines 10 fixed English questions with 3 repetitions per model, and no public model results have been published yet.
+
+## Guides
+
+${enGuides}
+
+### Guide translations
+
+${translatedGuides}
 
 ## Site pages
 
 ${siteList}
 
-## Repository and guides
+## Repository, README, and license
 
 - [GitHub repository](${REPO_URL})
+- [README (English)](${BLOB_URL}/README.md)
+- [MIT License](${BLOB_URL}/LICENSE)
 - [CLI guide](${BLOB_URL}/docs/cli.md)
 - [Agent skill](${BLOB_URL}/skills/geo-evidence/SKILL.md)
-- [Page audit guide](${BLOB_URL}/docs/v0.2.md)
-- [Retesting guide](${BLOB_URL}/docs/v0.3.md)
-- [Measurement guide](${BLOB_URL}/docs/v0.4.md)
-- [Multiple models guide](${BLOB_URL}/docs/v0.5.md)
-- [Search evidence guide](${BLOB_URL}/docs/v0.6.md)
+- [Page audit docs](${BLOB_URL}/docs/v0.2.md)
+- [Retesting docs](${BLOB_URL}/docs/v0.3.md)
+- [Measurement docs](${BLOB_URL}/docs/v0.4.md)
+- [Multiple models docs](${BLOB_URL}/docs/v0.5.md)
+- [Search evidence docs](${BLOB_URL}/docs/v0.6.md)
 - [Public self-test protocol](${BLOB_URL}/docs/v0.7.md)
-- [Page monitoring guide](${BLOB_URL}/docs/v0.8.md)
-- [Matrix budget preflight guide](${BLOB_URL}/docs/v0.9.md)
+- [Page monitoring docs](${BLOB_URL}/docs/v0.8.md)
+- [Matrix budget preflight docs](${BLOB_URL}/docs/v0.9.md)
 - [Public self-test plan](${BLOB_URL}/examples/self-test/plan.csv)
 - [Pineleaf Notes report](${BLOB_URL}/examples/field-notes/report.md)
 - [Pineleaf Notes brief](${BLOB_URL}/examples/field-notes/brief.md)
-- [MIT License](${BLOB_URL}/LICENSE)
 
 ## README translations
 
@@ -935,6 +1183,9 @@ function copyStaticAssets() {
 
 function main() {
   const origin = resolveSiteOrigin(process.env.SITE_ORIGIN);
+  const googleSiteVerification = resolveGoogleSiteVerification(
+    process.env.GOOGLE_SITE_VERIFICATION,
+  );
   const enPath = path.join(SITE_DIR, "en.json");
   const baseStrings = readFlatLocaleMap(enPath);
   const localeEntries = LOCALES.map((locale) => ({
@@ -948,15 +1199,31 @@ function main() {
     }
   }
 
-  const renderedPages = localeEntries.map(({ locale, strings }) => ({
-    outPath: locale.outPath,
-    html: buildLandingPage({ origin, locale, t: strings }),
-  }));
+  const renderedPages = [
+    ...localeEntries.map(({ locale, strings }) => ({
+      outPath: locale.outPath,
+      html: buildLandingPage({
+        origin,
+        locale,
+        t: strings,
+        googleSiteVerification: locale.id === "en" ? googleSiteVerification : "",
+      }),
+    })),
+    ...localeEntries.flatMap(({ locale, strings }) =>
+      GUIDES.map((guide) => ({
+        outPath: pageOutPath(pageRoute(locale, guide.subPath)),
+        html: buildGuidePage({ origin, locale, t: strings, guide }),
+      })),
+    ),
+  ];
   const notFoundHtml = buildNotFoundPage({
     origin,
     locale: LOCALES[0],
     t: localeEntries[0].strings,
   });
+  const robotsTxt = buildRobotsTxt(origin);
+  const sitemapXml = buildSitemapXml(origin);
+  const llmsTxt = buildLlmsTxt(origin, localeEntries);
 
   fs.rmSync(DIST_DIR, { recursive: true, force: true });
   fs.mkdirSync(DIST_DIR, { recursive: true });
@@ -968,9 +1235,9 @@ function main() {
   }
 
   writeFileEnsured(path.join(DIST_DIR, "404.html"), notFoundHtml);
-  writeFileEnsured(path.join(DIST_DIR, "robots.txt"), buildRobotsTxt(origin));
-  writeFileEnsured(path.join(DIST_DIR, "sitemap.xml"), buildSitemapXml(origin));
-  writeFileEnsured(path.join(DIST_DIR, "llms.txt"), buildLlmsTxt(origin));
+  writeFileEnsured(path.join(DIST_DIR, "robots.txt"), robotsTxt);
+  writeFileEnsured(path.join(DIST_DIR, "sitemap.xml"), sitemapXml);
+  writeFileEnsured(path.join(DIST_DIR, "llms.txt"), llmsTxt);
 
   console.log(`Built GEO Evidence site for ${origin} -> ${path.relative(process.cwd(), DIST_DIR)}`);
 }

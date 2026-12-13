@@ -2,9 +2,9 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · **日本語** · [한국어](README.ko.md)
 
-**AI 検索は、あなたの製品を必要としている人に勧めていますか？** GEO Evidence は、生成エンジン最適化（GEO）のためのオープンソースの CLI ツールとエージェントスキルです。ページから読み取れる情報を調べ、サイトの変更前後に同じ質問をして、回答の一つひとつを製品の仕様と照らし合わせます。
+**AI 検索は、あなたの製品を必要としている人に勧めていますか？** GEO Evidence（[AlureLove/geo-evidence](https://github.com/AlureLove/geo-evidence)）は、生成エンジン最適化（GEO）のためのオープンソースの Node.js CLI ツールおよび Agent Skill です。ページのスナップショットと人が確認したモデルの回答を比較し、各推奨が製品の事実と一致しているかを確かめます。自動採点は行わず、指標を算出する前に主張と引用元を人の目で確認する必要があります。[MIT](LICENSE) ライセンスの下で公開されており、著作権表示と許諾表示を残すことで改変や再配布ができます。Node.js 22.14 以上が必要で、セットアップ後は API キーなしでオフラインデモを手元で実行できます。
 
-[公式サイト](https://geo-evidence-y1u.pages.dev/ja/) · [レポート例（英語）](examples/field-notes/report.md) · [CLI ガイド（英語）](docs/cli.md) · [スキルの使い方（英語）](skills/geo-evidence/SKILL.md)
+[公式サイト](https://geo-evidence-y1u.pages.dev/ja/) · [API と手動観察ガイド](https://geo-evidence-y1u.pages.dev/ja/guides/api-vs-manual/) · [ページ監査ガイド](https://geo-evidence-y1u.pages.dev/ja/guides/page-audit/) · [レポート例（英語）](examples/field-notes/report.md) · [CLI ガイド（英語）](docs/cli.md) · [スキルの使い方（英語）](skills/geo-evidence/SKILL.md)
 
 ## オフラインで試す
 
@@ -40,6 +40,7 @@ node dist/cli.js measure examples/field-notes/after.csv --baseline examples/fiel
 | 設定の検証（任意のオンライン確認を含む）、手動で保存した観察記録の取り込み、レビュー用プロンプトの準備を行う | `probe`、`import`、`review-plan` | [検索の根拠](docs/v0.6.md) |
 | URL リストのタイムスタンプ付きクロールスナップショットを保存し、技術面の変化をオフラインで再生する | `monitor`、`history` | [クロール監視](docs/v0.8.md) |
 | 複数モデル実行前にリクエスト数と想定費用をオフラインで見積もり、上限超過を防ぐ | `matrix --budget` | [マトリクス予算](docs/v0.9.md) |
+| 手動で取り込んだ Web 観察記録と API ラウンドを分けて集計し、サイトの手順を確認する | `import`、`measure` | [API と手動観察](docs/v0.10.md) |
 
 毎回、質問、言語、モデル、検索設定をそろえます。採点前に事実と引用元を人の目で確認してください。回答の変化だけでは、原因や売上への影響は判断できません。
 
