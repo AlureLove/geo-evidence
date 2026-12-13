@@ -4,7 +4,7 @@
 
 **AI 搜索会把你的产品推荐给合适的人吗？** GEO Evidence 是一套开源的生成式引擎优化（GEO）命令行工具和智能体技能。先检查网页公开了哪些信息，再用同一组问题对比改版前后的回答，逐条核对推荐是否符合产品事实。
 
-[示例报告](examples/zh-CN/field-notes/report.md) · [命令行指南](docs/zh-CN/cli.md) · [技能说明](skills/geo-evidence/references/zh-CN/guide.md)
+[官方网站](https://geo-evidence-y1u.pages.dev/zh-cn/) · [示例报告](examples/zh-CN/field-notes/report.md) · [命令行指南](docs/zh-CN/cli.md) · [技能说明](skills/geo-evidence/references/zh-CN/guide.md)
 
 ## 离线体验
 

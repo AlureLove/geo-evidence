@@ -4,7 +4,7 @@
 
 **Does AI search recommend your product to the right people?** GEO Evidence is an open-source command-line toolkit and agent skill for generative engine optimization (GEO). Check what a page exposes, collect answers to the same questions before and after a change, and verify each recommendation against product facts.
 
-[Example report](examples/field-notes/report.md) · [CLI guide](docs/cli.md) · [Agent skill](skills/geo-evidence/SKILL.md)
+[Website](https://geo-evidence-y1u.pages.dev/) · [Example report](examples/field-notes/report.md) · [CLI guide](docs/cli.md) · [Agent skill](skills/geo-evidence/SKILL.md)
 
 ## Try it offline
 

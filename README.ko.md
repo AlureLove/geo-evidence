@@ -4,7 +4,7 @@
 
 **AI 검색은 제품이 필요한 사람에게 그 제품을 추천할까요?** GEO Evidence는 생성형 엔진 최적화(GEO)를 위한 오픈 소스 명령줄 도구와 에이전트 스킬입니다. 웹페이지에서 어떤 정보를 읽을 수 있는지 확인하고, 사이트 변경 전후에 같은 질문을 던져 각 답변이 실제 제품 사양과 일치하는지 검토합니다.
 
-[보고서 예시(영어)](examples/field-notes/report.md) · [CLI 가이드(영어)](docs/cli.md) · [스킬 사용법(영어)](skills/geo-evidence/SKILL.md)
+[공식 사이트](https://geo-evidence-y1u.pages.dev/ko/) · [보고서 예시(영어)](examples/field-notes/report.md) · [CLI 가이드(영어)](docs/cli.md) · [스킬 사용법(영어)](skills/geo-evidence/SKILL.md)
 
 ## 오프라인에서 체험하기
 

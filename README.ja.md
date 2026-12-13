@@ -4,7 +4,7 @@
 
 **AI 検索は、あなたの製品を必要としている人に勧めていますか？** GEO Evidence は、生成エンジン最適化（GEO）のためのオープンソースの CLI ツールとエージェントスキルです。ページから読み取れる情報を調べ、サイトの変更前後に同じ質問をして、回答の一つひとつを製品の仕様と照らし合わせます。
 
-[レポート例（英語）](examples/field-notes/report.md) · [CLI ガイド（英語）](docs/cli.md) · [スキルの使い方（英語）](skills/geo-evidence/SKILL.md)
+[公式サイト](https://geo-evidence-y1u.pages.dev/ja/) · [レポート例（英語）](examples/field-notes/report.md) · [CLI ガイド（英語）](docs/cli.md) · [スキルの使い方（英語）](skills/geo-evidence/SKILL.md)
 
 ## オフラインで試す
 
