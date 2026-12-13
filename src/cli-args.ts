@@ -50,9 +50,29 @@ export type ParsedCliCommand =
       outputDir: string;
     }
   | {
+      kind: "matrix";
+      planPath: string;
+      targetsPath: string;
+      outputDir: string;
+      dryRun: false;
+    }
+  | {
+      kind: "matrix";
+      planPath: string;
+      targetsPath: string;
+      outputDir: null;
+      dryRun: true;
+    }
+  | {
       kind: "measure";
       reviewedPath: string;
       baselinePath: string | null;
+      format: OutputFormat;
+      outputPath: string | null;
+    }
+  | {
+      kind: "trend";
+      inputPaths: string[];
       format: OutputFormat;
       outputPath: string | null;
     };
@@ -63,7 +83,9 @@ type Subcommand =
   | "diff"
   | "render"
   | "collect"
-  | "measure";
+  | "matrix"
+  | "measure"
+  | "trend";
 
 const VALID_COMMANDS = new Set<Subcommand>([
   "audit",
@@ -71,7 +93,9 @@ const VALID_COMMANDS = new Set<Subcommand>([
   "diff",
   "render",
   "collect",
+  "matrix",
   "measure",
+  "trend",
 ]);
 const VALID_FORMATS = new Set<OutputFormat>(["text", "json", "html"]);
 
@@ -104,24 +128,28 @@ Usage:
   ${TOOL_NAME} diff <before.json> <after.json> [--format text|json|html] [--output <file>]
   ${TOOL_NAME} render <url> [--wait-ms N] [--browser-path <path>] [--format text|json|html] [--output <file>]
   ${TOOL_NAME} collect <plan.csv> --endpoint <url> --output <new-dir>
+  ${TOOL_NAME} matrix <plan.csv> --targets <targets.json> [--output <new-dir>] [--dry-run]
   ${TOOL_NAME} measure <reviewed.csv> [--baseline <old.csv>] [--format text|json|html] [--output <file>]
+  ${TOOL_NAME} trend <oldest.csv> <next.csv> [more.csv ...] [--format text|json|html] [--output <file>]
   ${TOOL_NAME} --help
   ${TOOL_NAME} --version
 
 Options:
-  --format, -f <format>     Output format: text (default), json, html (not supported for collect)
-  --output, -o <path>       Write report to file, or (collect) required new output directory
+  --format, -f <format>     Output format: text (default), json, html (not supported for collect/matrix)
+  --output, -o <path>       Write report to file, or (collect/matrix) required new output directory
   --concurrency <N>         (batch) Max concurrent audits: integer 1..8 (default: 3)
   --wait-ms <N>             (render) Extra wait time in ms: integer 0..10000 (default: 1000)
   --browser-path <path>     (render) Explicit Chromium/Chrome executable path
   --endpoint <url>          (collect) Required HTTP(S) endpoint URL (reads GEO_API_KEY from env)
+  --targets <targets.json>  (matrix) Required JSON file listing target models and endpoints
+  --dry-run                 (matrix) Preview target request counts without sending requests or creating output
   --baseline <old.csv>      (measure) Optional baseline reviewed CSV for before/after comparison
   --help, -h                Show this help message
   --version, -v             Show tool version
 
 Exit codes:
-  0  Completed (even if audits, diffs, or measure reports have findings, regressions, or noncomparable baselines)
-  1  Request, I/O, validation, malformed input file, runtime error, or any failed item in batch/collect
+  0  Completed (even if audits, diffs, measure, or trend reports have findings, regressions, or noncomparable rounds)
+  1  Request, I/O, validation, malformed input file, runtime error, or any failed item in batch/collect/matrix
   2  CLI usage, argument, or unsafe output overwrite error
 `;
 }
@@ -145,7 +173,7 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
   const rawCommand = argv[0] ?? "";
   if (!VALID_COMMANDS.has(rawCommand as Subcommand)) {
     throw new UsageError(
-      `Unknown command "${rawCommand}". Expected one of: audit, batch, diff, render, collect, measure. Run "${TOOL_NAME} --help" for usage.`
+      `Unknown command "${rawCommand}". Expected one of: audit, batch, diff, render, collect, matrix, measure, trend. Run "${TOOL_NAME} --help" for usage.`
     );
   }
   const command = rawCommand as Subcommand;
@@ -156,6 +184,8 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
   let waitMs = DEFAULT_RENDER_WAIT_MS;
   let browserPath: string | null = null;
   let endpoint: string | null = null;
+  let targetsPath: string | null = null;
+  let dryRun = false;
   let baselinePath: string | null = null;
   const positionals: string[] = [];
 
@@ -163,9 +193,9 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
     const arg = argv[i] ?? "";
 
     if (arg === "--format" || arg === "-f") {
-      if (command === "collect") {
+      if (command === "collect" || command === "matrix") {
         throw new UsageError(
-          `Option ${arg} is not supported for the "collect" command.`
+          `Option ${arg} is not supported for the "${command}" command.`
         );
       }
       const next = argv[i + 1];
@@ -183,9 +213,9 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
     }
 
     if (arg.startsWith("--format=")) {
-      if (command === "collect") {
+      if (command === "collect" || command === "matrix") {
         throw new UsageError(
-          `Option --format is not supported for the "collect" command.`
+          `Option --format is not supported for the "${command}" command.`
         );
       }
       const value = arg.slice("--format=".length);
@@ -202,7 +232,7 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
       const next = argv[i + 1];
       if (!next || next.startsWith("-") || next.trim().length === 0) {
         throw new UsageError(
-          command === "collect"
+          command === "collect" || command === "matrix"
             ? `Option ${arg} requires a non-empty output directory path.`
             : `Option ${arg} requires a file path.`
         );
@@ -216,7 +246,7 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
       const value = arg.slice("--output=".length);
       if (value.trim().length === 0) {
         throw new UsageError(
-          command === "collect"
+          command === "collect" || command === "matrix"
             ? "Option --output requires a non-empty output directory path."
             : "Option --output requires a non-empty file path."
         );
@@ -360,6 +390,45 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
         );
       }
       endpoint = value;
+      continue;
+    }
+
+    if (arg === "--targets") {
+      if (command !== "matrix") {
+        throw new UsageError(
+          `Option --targets is only supported for the "matrix" command.`
+        );
+      }
+      const next = argv[i + 1];
+      if (!next || next.startsWith("-") || next.trim().length === 0) {
+        throw new UsageError("Option --targets requires a non-empty file path.");
+      }
+      i++;
+      targetsPath = next;
+      continue;
+    }
+
+    if (arg.startsWith("--targets=")) {
+      if (command !== "matrix") {
+        throw new UsageError(
+          `Option --targets is only supported for the "matrix" command.`
+        );
+      }
+      const value = arg.slice("--targets=".length);
+      if (value.trim().length === 0) {
+        throw new UsageError("Option --targets requires a non-empty file path.");
+      }
+      targetsPath = value;
+      continue;
+    }
+
+    if (arg === "--dry-run") {
+      if (command !== "matrix") {
+        throw new UsageError(
+          `Option --dry-run is only supported for the "matrix" command.`
+        );
+      }
+      dryRun = true;
       continue;
     }
 
@@ -534,6 +603,57 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
       };
     }
 
+    case "matrix": {
+      if (positionals.length === 0) {
+        throw new UsageError(
+          `Missing <plan.csv> argument. Usage: ${TOOL_NAME} matrix <plan.csv> --targets <targets.json> [--output <new-dir>] [--dry-run]`
+        );
+      }
+      if (positionals.length > 1) {
+        throw new UsageError(
+          `Unexpected extra argument "${positionals[1]}". Provide exactly one <plan.csv> file.`
+        );
+      }
+      const planPath = positionals[0] ?? "";
+      if (planPath.trim().length === 0) {
+        throw new UsageError(
+          `Missing <plan.csv> argument. Usage: ${TOOL_NAME} matrix <plan.csv> --targets <targets.json> [--output <new-dir>] [--dry-run]`
+        );
+      }
+      if (targetsPath === null) {
+        throw new UsageError(
+          `Missing required option --targets <targets.json> for the "matrix" command.`
+        );
+      }
+      // 预览模式不允许同时指定输出目录，避免误解为会写入磁盘
+      if (dryRun && outputPath !== null) {
+        throw new UsageError(
+          `Option --output cannot be used with --dry-run for the "matrix" command.`
+        );
+      }
+      if (dryRun) {
+        return {
+          kind: "matrix",
+          planPath,
+          targetsPath,
+          outputDir: null,
+          dryRun: true,
+        };
+      }
+      if (outputPath === null || outputPath.trim().length === 0) {
+        throw new UsageError(
+          `Missing required option --output <new-dir> for the "matrix" command (or pass --dry-run to preview).`
+        );
+      }
+      return {
+        kind: "matrix",
+        planPath,
+        targetsPath,
+        outputDir: outputPath,
+        dryRun: false,
+      };
+    }
+
     case "measure": {
       if (positionals.length === 0) {
         throw new UsageError(
@@ -555,6 +675,25 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
         kind: "measure",
         reviewedPath,
         baselinePath,
+        format,
+        outputPath,
+      };
+    }
+
+    case "trend": {
+      if (positionals.length < 2) {
+        throw new UsageError(
+          `Missing reviewed CSV arguments. Usage: ${TOOL_NAME} trend <oldest.csv> <next.csv> [more.csv ...]`
+        );
+      }
+      if (positionals.some((item) => item.trim().length === 0)) {
+        throw new UsageError(
+          `Missing reviewed CSV arguments. Usage: ${TOOL_NAME} trend <oldest.csv> <next.csv> [more.csv ...]`
+        );
+      }
+      return {
+        kind: "trend",
+        inputPaths: [...positionals],
         format,
         outputPath,
       };
