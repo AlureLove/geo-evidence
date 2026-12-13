@@ -1,0 +1,166 @@
+import { auditUrl } from "./audit.js";
+import { validateHttpUrl } from "./fetcher.js";
+import { UsageError } from "./types.js";
+import type { AuditReport } from "./types.js";
+
+export const BATCH_SCHEMA_VERSION = "0.3.0" as const;
+export const DEFAULT_BATCH_CONCURRENCY = 3;
+export const MIN_BATCH_CONCURRENCY = 1;
+export const MAX_BATCH_CONCURRENCY = 8;
+
+export interface BatchItemResult {
+  line: number;
+  url: string;
+  report: AuditReport | null;
+  error: string | null;
+}
+
+export interface BatchReport {
+  schemaVersion: "0.3.0";
+  total: number;
+  succeeded: number;
+  failed: number;
+  results: BatchItemResult[];
+}
+
+type ParsedBatchEntry =
+  | { kind: "valid"; line: number; url: string }
+  | { kind: "invalid"; line: number; url: string; error: string };
+
+function canonicalizeBatchUrl(raw: string): string {
+  // 行内空白通常表示误填了多个 URL 或附带注释，避免 WHATWG URL 静默编码为 %20
+  if (/\s/.test(raw)) {
+    throw new UsageError(`Invalid URL: "${raw}". URL must not contain whitespace.`);
+  }
+
+  const parsed = validateHttpUrl(raw);
+  // 去掉 fragment 以便同页不同锚点按同一目标去重，同时保留 query 参数
+  parsed.hash = "";
+  return parsed.href;
+}
+
+function parseBatchInput(input: string): ParsedBatchEntry[] {
+  // 仅剥离文件开头 UTF-8 BOM，避免首行注释或 URL 被 BOM 污染
+  const withoutBom = input.startsWith("\uFEFF") ? input.slice(1) : input;
+  const rawLines = withoutBom.split(/\r\n|\n|\r/);
+
+  const entries: ParsedBatchEntry[] = [];
+  const seenUrls = new Set<string>();
+
+  for (let i = 0; i < rawLines.length; i++) {
+    const lineNumber = i + 1;
+    const trimmed = (rawLines[i] ?? "").trim();
+
+    if (trimmed.length === 0 || trimmed.startsWith("#")) {
+      continue;
+    }
+
+    try {
+      const canonicalUrl = canonicalizeBatchUrl(trimmed);
+      if (seenUrls.has(canonicalUrl)) {
+        continue;
+      }
+      seenUrls.add(canonicalUrl);
+      entries.push({ kind: "valid", line: lineNumber, url: canonicalUrl });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      entries.push({
+        kind: "invalid",
+        line: lineNumber,
+        url: trimmed,
+        error: message,
+      });
+    }
+  }
+
+  return entries;
+}
+
+export async function auditBatch(
+  input: string,
+  concurrency: number = DEFAULT_BATCH_CONCURRENCY
+): Promise<BatchReport> {
+  if (
+    !Number.isInteger(concurrency) ||
+    concurrency < MIN_BATCH_CONCURRENCY ||
+    concurrency > MAX_BATCH_CONCURRENCY
+  ) {
+    throw new UsageError(
+      `Invalid concurrency "${String(concurrency)}". Expected an integer between ${MIN_BATCH_CONCURRENCY} and ${MAX_BATCH_CONCURRENCY}.`
+    );
+  }
+
+  const entries = parseBatchInput(input);
+  if (entries.length === 0) {
+    throw new UsageError(
+      "URL list is empty. Provide at least one http:// or https:// URL."
+    );
+  }
+
+  const results: BatchItemResult[] = entries.map((entry) =>
+    entry.kind === "invalid"
+      ? { line: entry.line, url: entry.url, report: null, error: entry.error }
+      : { line: entry.line, url: entry.url, report: null, error: null }
+  );
+
+  const validTasks: Array<{ resultIndex: number; line: number; url: string }> = [];
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i];
+    if (entry && entry.kind === "valid") {
+      validTasks.push({ resultIndex: i, line: entry.line, url: entry.url });
+    }
+  }
+
+  // 有界 worker 池隔离单条错误，按原始输入顺序回填结果，不做任何自动发现
+  const workerCount = Math.min(concurrency, validTasks.length);
+  let nextTaskIndex = 0;
+
+  async function runWorker(): Promise<void> {
+    while (nextTaskIndex < validTasks.length) {
+      const task = validTasks[nextTaskIndex++];
+      if (!task) {
+        break;
+      }
+
+      try {
+        const report = await auditUrl(task.url);
+        results[task.resultIndex] = {
+          line: task.line,
+          url: task.url,
+          report,
+          error: null,
+        };
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        results[task.resultIndex] = {
+          line: task.line,
+          url: task.url,
+          report: null,
+          error: message,
+        };
+      }
+    }
+  }
+
+  if (workerCount > 0) {
+    await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
+  }
+
+  let succeeded = 0;
+  let failed = 0;
+  for (const item of results) {
+    if (item.report !== null && item.error === null) {
+      succeeded++;
+    } else {
+      failed++;
+    }
+  }
+
+  return {
+    schemaVersion: BATCH_SCHEMA_VERSION,
+    total: results.length,
+    succeeded,
+    failed,
+    results,
+  };
+}

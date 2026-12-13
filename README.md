@@ -23,7 +23,28 @@ Each run requests the page, follows redirects and checks `/robots.txt`, `/sitema
 
 Omit `--output` to pipe the report to another tool. Exit code `0` means the scan completed, even with findings. Code `1` indicates a page or output failure and `2` indicates invalid arguments. Keep reports private because they can contain URLs and page excerpts.
 
-After a change, repeat the JSON command with `reports/after.json` and compare checks by ID. Use the [measurement guide](skills/geo-evidence/references/measurement.md) to investigate changes in actual answers. Run `npm test` to check the CLI against local fixtures. See the [v0.2 plan](docs/v0.2.md) in Chinese.
+## Check a change or review multiple pages
+
+```sh
+# Revisit the same URL after a change
+node dist/cli.js audit https://example.com/ -f json -o reports/after.json
+node dist/cli.js diff reports/before.json reports/after.json -f html -o reports/change.html
+
+# Supply one URL per line
+printf '%s\n' 'https://example.com/' 'https://example.org/' > reports/urls.txt
+node dist/cli.js batch reports/urls.txt --concurrency 2 -f json -o reports/batch.json
+
+# Inspect a trusted page with a local Chrome installation
+node dist/cli.js render https://example.com/ --wait-ms 1500 -f html -o reports/render.html
+```
+
+| Command | How to interpret the result |
+|---|---|
+| `diff` | Reads two single-page audit files offline. Check warnings first. A different final URL, tool version, schema version or reversed chronology suppresses directional claims. |
+| `batch` | Keeps the first occurrence of each URL, ignoring fragments, blank lines and comment lines starting with `#`. Runs 3 page audits at a time by default (1–8). A failed row sets exit code 1 after the report is written. |
+| `render` | Compares the document response and DOM during the same navigation. Executes scripts and loads subresources. Waits 1000 ms after DOMContentLoaded by default (0–10000). Use `--browser-path` for a compatible Chromium executable. |
+
+Only `render` needs a browser. The package does not download one. Run `npm test` for fixture tests and set `GEO_TEST_BROWSER_PATH` to a local Chrome executable to include the browser test. See the [v0.3 guide](docs/v0.3.md) in Chinese. To assess actual recommendations, use the [measurement guide](skills/geo-evidence/references/measurement.md).
 
 ## Try the example without a live search
 

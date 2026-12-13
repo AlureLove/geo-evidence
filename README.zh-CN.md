@@ -21,7 +21,28 @@ node dist/cli.js audit https://example.com/ --format html --output reports/revie
 
 省略 `--output` 可将报告送入管道。退出码 `0` 表示审计完成，报告仍可能包含问题。退出码 `1` 表示主页面请求、内容类型或写入失败，`2` 表示参数有误。报告可能包含网址和网页片段，请保存在私有目录。
 
-改版后将 JSON 输出路径换成 `reports/after.json`，按检查编号对照前后证据。要判断实际推荐有没有变化，再按[测量方法](skills/geo-evidence/references/measurement.md)对照两轮回答。运行 `npm test` 可用本地样例验证命令。详见 [v0.2 开发计划与验收标准](docs/v0.2.md)。
+## 复测改版、批量检查与渲染对照
+
+```sh
+# 改版后，重新采集同一网址并对比
+node dist/cli.js audit https://example.com/ -f json -o reports/after.json
+node dist/cli.js diff reports/before.json reports/after.json -f html -o reports/change.html
+
+# 每行一个网址
+printf '%s\n' 'https://example.com/' 'https://example.org/' > reports/urls.txt
+node dist/cli.js batch reports/urls.txt --concurrency 2 -f json -o reports/batch.json
+
+# 用本机 Chrome 检查可信页面
+node dist/cli.js render https://example.com/ --wait-ms 1500 -f html -o reports/render.html
+```
+
+| 命令 | 如何解读 |
+|---|---|
+| `diff` | 离线读取两份单页审计报告。先看可比性提示。落地页、工具版本、格式版本不同或时间颠倒时，仅展示差异。 |
+| `batch` | 按输入顺序去重，忽略片段、空行和以 `#` 开头的注释。默认同时审计 3 页，可选 1 至 8。有失败行时先输出结果，再返回退出码 1。 |
+| `render` | 对照同一次访问的文档响应和渲染后 DOM。会运行网页脚本并加载子资源，默认在 DOMContentLoaded 后等待 1000 毫秒，可选 0 至 10000。可用 `--browser-path` 指定兼容的 Chromium 可执行文件。 |
+
+只有 `render` 需要浏览器，安装时不会下载浏览器。运行 `npm test` 可用本地样例验证命令，设置 `GEO_TEST_BROWSER_PATH` 指向 Chrome 可执行文件可加入浏览器测试。详见 [v0.3 开发计划与验收标准](docs/v0.3.md)。要判断实际推荐有没有变化，再按[测量方法](skills/geo-evidence/references/measurement.md)对照两轮回答。
 
 ## 先试一个案例
 
