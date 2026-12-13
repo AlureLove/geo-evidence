@@ -11,7 +11,7 @@
   "nav_quickstart": "クイックスタート",
   "nav_language_label": "言語",
   "nav_github": "GitHub",
-  "hero_kicker": "オープンソース / MIT / v0.10.0",
+  "hero_kicker": "オープンソース / MIT / v0.11.0",
   "hero_title_lead": "AIの推薦を",
   "hero_title_accent": "追跡する。",
   "hero_pitch": "GEO Evidenceは、ページの公開情報を監査し、AIの推薦を検証済みの製品事実と照合するオープンソースCLI・エージェントスキルです。",
@@ -108,7 +108,7 @@
   "guardrail_privacy_body": "APIキーはバージョン管理外に保管し、収集した生回答はレビュー完了まで非公開にしてください。",
   "protocol_kicker": "04 / 自己検証プロトコル",
   "protocol_title": "GEO Evidenceのテスト方法",
-  "protocol_body": "GEO Evidence v0.7.0では、同一設定のもとで固定の英語質問10問をモデルごとに3回繰り返すテスト手順を定めています。これらは今後の実施計画であり、公開済みのモデル結果はまだありません。",
+  "protocol_body": "GEO Evidence v0.7.0では、同一設定のもとで固定の英語質問10問をモデルごとに3回繰り返すテスト手順を定めています。リポジトリ事実と照合した変更前のGemini APIベースライン30件（2026年12月14日 JST）を可視性ベースラインガイドで公開しており、Round Bは未実施です。",
   "protocol_stat_questions_value": "10",
   "protocol_stat_questions_label": "固定の英語質問",
   "protocol_stat_reps_value": "3",
@@ -117,7 +117,7 @@
   "protocol_stat_fabricated_label": "モデルごとの予定実行回数",
   "protocol_cta": "GitHubでv0.7プロトコルを読む",
   "footer_tagline": "検証可能なAI回答追跡のためのオープンソースCLIとエージェントスキル。",
-  "footer_version": "v0.10.0 / MITライセンス",
+  "footer_version": "v0.11.0 / MITライセンス",
   "footer_docs_heading": "ドキュメント",
   "footer_readme_heading": "README翻訳",
   "footer_site_heading": "サイトの言語",
@@ -143,5 +143,7 @@
   "api_title": "API検索と手動取り込みのWeb観察を分けて比較",
   "api_description": "APIで収集した検索回答と手動取り込みのWeb観察結果を分けて扱い、人手で主張と引用を確認したうえでオフラインHTML比較レポートを作成します。",
   "audit_title": "初期HTMLのクロールスナップショットと描画後DOMを比較",
-  "audit_description": "初期HTML、robots.txt、sitemap.xml、llms.txtを検査し、保存したクロールスナップショットの差分と描画後DOMとの違いを確認します。"
+  "audit_description": "初期HTML、robots.txt、sitemap.xml、llms.txtを検査し、保存したクロールスナップショットの差分と描画後DOMとの違いを確認します。",
+  "case_title": "変更前のGemini API可視性ベースライン",
+  "case_description": "ブランド回答の9/9件が名称を反復した一方、本プロジェクトを特定したのは0/9件でした。リポジトリ事実と照合した変更前のGemini APIベースライン30件（2026年12月14日 JST）では、公式サイトとリポジトリの公式引用が0/30件、非ブランド探索での適切な推薦が0/15件でした。"
 }

@@ -4,7 +4,7 @@
 
 **AI 검색은 제품이 필요한 사람에게 그 제품을 추천할까요?** GEO Evidence([AlureLove/geo-evidence](https://github.com/AlureLove/geo-evidence))는 생성형 엔진 최적화(GEO)를 위한 오픈 소스 Node.js CLI 도구이자 Agent Skill입니다. 웹페이지 스냅샷과 사람이 직접 검토한 모델 답변을 비교해 각 추천이 실제 제품 사실과 일치하는지 확인합니다. 자동 채점은 지원하지 않으며 지표를 계산하기 전에 주장과 인용 출처를 사람이 직접 검토해야 합니다. [MIT](LICENSE) 라이선스로 제공되어 저작권 및 허가 표시를 유지하는 조건으로 수정과 재배포가 가능합니다. Node.js 22.14 이상이 필요하며 설치 후에는 API 키 없이 오프라인 데모를 로컬에서 실행할 수 있습니다.
 
-[공식 사이트](https://geo-evidence-y1u.pages.dev/ko/) · [API와 수동 관찰 가이드](https://geo-evidence-y1u.pages.dev/ko/guides/api-vs-manual/) · [페이지 진단 가이드](https://geo-evidence-y1u.pages.dev/ko/guides/page-audit/) · [보고서 예시(영어)](examples/field-notes/report.md) · [CLI 가이드(영어)](docs/cli.md) · [스킬 사용법(영어)](skills/geo-evidence/SKILL.md)
+[공식 사이트](https://geo-evidence-y1u.pages.dev/ko/) · [API와 수동 관찰 가이드](https://geo-evidence-y1u.pages.dev/ko/guides/api-vs-manual/) · [페이지 진단 가이드](https://geo-evidence-y1u.pages.dev/ko/guides/page-audit/) · [가시성 베이스라인 가이드](https://geo-evidence-y1u.pages.dev/ko/guides/visibility-baseline/) · [Gemini 베이스라인 기술 글(영어)](docs/gemini-baseline.md) · [보고서 예시(영어)](examples/field-notes/report.md) · [CLI 가이드(영어)](docs/cli.md) · [스킬 사용법(영어)](skills/geo-evidence/SKILL.md)
 
 ## 오프라인에서 체험하기
 

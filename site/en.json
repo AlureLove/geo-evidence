@@ -11,7 +11,7 @@
   "nav_quickstart": "Quickstart",
   "nav_language_label": "Language",
   "nav_github": "GitHub",
-  "hero_kicker": "OPEN SOURCE / MIT / v0.10.0",
+  "hero_kicker": "OPEN SOURCE / MIT / v0.11.0",
   "hero_title_lead": "Trace what AI",
   "hero_title_accent": "recommends.",
   "hero_pitch": "GEO Evidence is an open-source CLI and Agent Skill to audit pages and compare AI recommendations against verified product facts.",
@@ -108,7 +108,7 @@
   "guardrail_privacy_body": "Store API keys outside version control and keep raw collected answers private until reviewed.",
   "protocol_kicker": "04 / SELF-TEST PROTOCOL",
   "protocol_title": "How we test GEO Evidence",
-  "protocol_body": "GEO Evidence v0.7.0 defines the planned self-test protocol. Future runs will test 10 fixed English questions under the same settings with 3 repetitions per model. No model results have been published yet.",
+  "protocol_body": "GEO Evidence v0.7.0 defines the self-test protocol of 10 fixed English questions with 3 repetitions per model. A pre-change Gemini API baseline of 30 responses (14 Dec 2026 JST), checked against repository facts, is now published in the visibility baseline guide, while Round B has not run yet.",
   "protocol_stat_questions_value": "10",
   "protocol_stat_questions_label": "Fixed English questions",
   "protocol_stat_reps_value": "3",
@@ -117,7 +117,7 @@
   "protocol_stat_fabricated_label": "Planned runs per model",
   "protocol_cta": "Read v0.7 protocol on GitHub",
   "footer_tagline": "Open-source CLI and agent skill for verifiable AI answer tracking.",
-  "footer_version": "v0.10.0 / MIT License",
+  "footer_version": "v0.11.0 / MIT License",
   "footer_docs_heading": "Documentation",
   "footer_readme_heading": "README translations",
   "footer_site_heading": "Site languages",
@@ -143,5 +143,7 @@
   "api_title": "Separate API search from manual web observations",
   "api_description": "Keep API-collected search answers separate from manually imported web observations, review claims by hand, and build offline HTML comparison reports.",
   "audit_title": "Compare initial HTML crawl snapshots and rendered DOM",
-  "audit_description": "Inspect initial HTML, robots.txt, sitemap.xml, and llms.txt, compare saved crawl snapshots across changes, and check differences against the rendered DOM."
+  "audit_description": "Inspect initial HTML, robots.txt, sitemap.xml, and llms.txt, compare saved crawl snapshots across changes, and check differences against the rendered DOM.",
+  "case_title": "Pre-change Gemini API visibility baseline",
+  "case_description": "9/9 brand answers repeated the name yet 0/9 identified the project. 30-run Gemini API baseline (14 Dec 2026 JST) had 0/30 official website or repo citations."
 }

@@ -11,7 +11,7 @@
   "nav_quickstart": "快速上手",
   "nav_language_label": "语言",
   "nav_github": "GitHub",
-  "hero_kicker": "开源项目 / MIT / v0.10.0",
+  "hero_kicker": "开源项目 / MIT / v0.11.0",
   "hero_title_lead": "追踪 AI",
   "hero_title_accent": "推荐了什么",
   "hero_pitch": "GEO Evidence 是开源 CLI 与 Agent 技能，用于审计页面公开内容，并将 AI 推荐与经核实的产品事实逐项对照。",
@@ -108,7 +108,7 @@
   "guardrail_privacy_body": "请将 API 密钥存放在版本控制之外，采集到的原始回答在复核前保持私密。",
   "protocol_kicker": "04 / 自测方案",
   "protocol_title": "我们如何测试 GEO Evidence",
-  "protocol_body": "GEO Evidence v0.7.0 规划了一套公开测试方案，包含 10 道固定英文问题，每个模型在相同设置下重复运行 3 次。这些目前仍为测试计划，尚未发布任何公开模型结果。",
+  "protocol_body": "GEO Evidence v0.7.0 定义了包含 10 道固定英文问题、每个模型在相同设置下重复运行 3 次的公开测试方案。对照仓库事实核验的改动前 Gemini API 基线（30 条回答，2026 年 12 月 14 日 JST）已发布在可见性基线指南中，B 轮尚未运行。",
   "protocol_stat_questions_value": "10",
   "protocol_stat_questions_label": "固定英文问题",
   "protocol_stat_reps_value": "3",
@@ -117,7 +117,7 @@
   "protocol_stat_fabricated_label": "每模型计划运行次数",
   "protocol_cta": "在 GitHub 查看 v0.7 方案",
   "footer_tagline": "用于可核验 AI 回答追踪的开源 CLI 与 Agent 技能。",
-  "footer_version": "v0.10.0 / MIT 许可证",
+  "footer_version": "v0.11.0 / MIT 许可证",
   "footer_docs_heading": "文档",
   "footer_readme_heading": "README 译本",
   "footer_site_heading": "站点语言",
@@ -143,5 +143,7 @@
   "api_title": "区分 API 搜索结果与手动导入网页观察",
   "api_description": "将 API 采集的搜索回答与手动导入的网页观察记录分开管理，经人工核验陈述与引用后，在本地生成离线 HTML 对比报告。",
   "audit_title": "对比初始 HTML 抓取快照与渲染后 DOM",
-  "audit_description": "检查初始 HTML、robots.txt、sitemap.xml 和 llms.txt，对比不同时期的页面抓取快照，并核查与渲染后 DOM 之间的差异。"
+  "audit_description": "检查初始 HTML、robots.txt、sitemap.xml 和 llms.txt，对比不同时期的页面抓取快照，并核查与渲染后 DOM 之间的差异。",
+  "case_title": "改动前 Gemini API 可见性基线",
+  "case_description": "品牌回答 9/9 复述了名称，却有 0/9 识别出本开源项目。改动前 Gemini API 基线含 30 条回答（2026 年 12 月 14 日 JST），对照仓库事实核验后，官网与代码仓库的官方引用为 0/30，非品牌发现题合适推荐为 0/15，B 轮尚未运行。"
 }

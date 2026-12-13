@@ -4,7 +4,7 @@
 
 **Does AI search recommend your product to the right people?** GEO Evidence ([AlureLove/geo-evidence](https://github.com/AlureLove/geo-evidence)) is an open-source Node.js CLI and Agent Skill for generative engine optimization (GEO). It compares page snapshots and manually reviewed model answers against verified product facts without automatic grading. Human review of claims and citations is required before computing metrics. Released under the [MIT](LICENSE) license, it permits modification and redistribution while retaining copyright and permission notices. It requires Node.js 22.14+ and runs its offline demo locally after setup with no API key.
 
-[Website](https://geo-evidence-y1u.pages.dev/) · [API vs manual guide](https://geo-evidence-y1u.pages.dev/guides/api-vs-manual/) · [Page audit guide](https://geo-evidence-y1u.pages.dev/guides/page-audit/) · [Example report](examples/field-notes/report.md) · [CLI guide](docs/cli.md) · [Agent skill](skills/geo-evidence/SKILL.md)
+[Website](https://geo-evidence-y1u.pages.dev/) · [API vs manual guide](https://geo-evidence-y1u.pages.dev/guides/api-vs-manual/) · [Page audit guide](https://geo-evidence-y1u.pages.dev/guides/page-audit/) · [Visibility baseline guide](https://geo-evidence-y1u.pages.dev/guides/visibility-baseline/) · [Gemini baseline article](docs/gemini-baseline.md) · [Example report](examples/field-notes/report.md) · [CLI guide](docs/cli.md) · [Agent skill](skills/geo-evidence/SKILL.md)
 
 ## Try it offline
 
