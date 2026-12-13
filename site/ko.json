@@ -11,7 +11,7 @@
   "nav_quickstart": "빠른 시작",
   "nav_language_label": "언어",
   "nav_github": "GitHub",
-  "hero_kicker": "오픈소스 / MIT / v0.10.0",
+  "hero_kicker": "오픈소스 / MIT / v0.11.0",
   "hero_title_lead": "AI 추천을",
   "hero_title_accent": "추적하세요.",
   "hero_pitch": "GEO Evidence는 페이지 노출 정보를 감사하고 AI 추천을 검증된 제품 사실과 비교하는 오픈소스 CLI 및 에이전트 스킬입니다.",
@@ -108,7 +108,7 @@
   "guardrail_privacy_body": "API 키는 버전 관리 외부에 보관하고, 수집한 원본 답변은 검토가 끝날 때까지 비공개로 유지하세요.",
   "protocol_kicker": "04 / 자체 테스트 프로토콜",
   "protocol_title": "GEO Evidence 테스트 방법",
-  "protocol_body": "GEO Evidence v0.7.0은 동일한 설정으로 고정 영어 질문 10개를 모델당 3회 반복하는 테스트 프로토콜을 정의합니다. 이는 예정된 계획이며 공개된 모델 결과는 아직 없습니다.",
+  "protocol_body": "GEO Evidence v0.7.0은 동일한 설정으로 고정 영어 질문 10개를 모델당 3회 반복하는 테스트 프로토콜을 정의합니다. 저장소 사실과 대조한 변경 전 Gemini API 기준선 30건(2026년 12월 14일 JST)이 가시성 기준선 가이드에 공개되었으며, Round B는 아직 실행하지 않았습니다.",
   "protocol_stat_questions_value": "10",
   "protocol_stat_questions_label": "고정 영어 질문",
   "protocol_stat_reps_value": "3",
@@ -117,7 +117,7 @@
   "protocol_stat_fabricated_label": "모델당 예정 실행 횟수",
   "protocol_cta": "GitHub에서 v0.7 프로토콜 보기",
   "footer_tagline": "검증 가능한 AI 답변 추적을 위한 오픈소스 CLI 및 에이전트 스킬.",
-  "footer_version": "v0.10.0 / MIT 라이선스",
+  "footer_version": "v0.11.0 / MIT 라이선스",
   "footer_docs_heading": "문서",
   "footer_readme_heading": "README 번역",
   "footer_site_heading": "사이트 언어",
@@ -143,5 +143,7 @@
   "api_title": "API 검색 결과와 수동 웹 관찰 기록 분리하기",
   "api_description": "API로 수집한 검색 답변과 수동으로 가져온 웹 관찰 기록을 분리해 관리하고, 주장과 인용을 직접 검토한 뒤 오프라인 HTML 비교 리포트를 생성합니다.",
   "audit_title": "초기 HTML 크롤 스냅샷과 렌더링된 DOM 비교하기",
-  "audit_description": "초기 HTML, robots.txt, sitemap.xml, llms.txt를 점검하고, 저장된 크롤 스냅샷의 변화와 렌더링된 DOM 간 차이를 비교합니다."
+  "audit_description": "초기 HTML, robots.txt, sitemap.xml, llms.txt를 점검하고, 저장된 크롤 스냅샷의 변화와 렌더링된 DOM 간 차이를 비교합니다.",
+  "case_title": "변경 전 Gemini API 가시성 기준선",
+  "case_description": "브랜드 답변 9/9건이 이름을 반복했지만 프로젝트를 식별한 답변은 0/9건이었습니다. 저장소 사실과 대조한 변경 전 Gemini API 기준선 30건(2026년 12월 14일 JST)에서 공식 사이트와 저장소 인용은 0/30건, 비브랜드 탐색의 적절한 추천은 0/15건이었습니다."
 }

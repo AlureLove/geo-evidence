@@ -4,7 +4,7 @@
 
 **AI 搜索会把你的产品推荐给合适的人吗？** GEO Evidence（[AlureLove/geo-evidence](https://github.com/AlureLove/geo-evidence)）是一套开源的生成式引擎优化（GEO）Node.js 命令行工具和 Agent Skill，用来对比网页快照与人工复核后的模型回答，逐条核对推荐是否符合产品事实。工具不提供自动打分，计算指标前必须由人工核对陈述与引用。项目采用 [MIT](LICENSE) 许可证，允许修改与再分发，但需保留版权与许可声明。运行需要 Node.js 22.14 及以上版本，完成安装后即可在本地运行离线示例，无需 API 密钥。
 
-[官方网站](https://geo-evidence-y1u.pages.dev/zh-cn/) · [API 与手动观察指南](https://geo-evidence-y1u.pages.dev/zh-cn/guides/api-vs-manual/) · [网页审计指南](https://geo-evidence-y1u.pages.dev/zh-cn/guides/page-audit/) · [示例报告](examples/zh-CN/field-notes/report.md) · [命令行指南](docs/zh-CN/cli.md) · [技能说明](skills/geo-evidence/references/zh-CN/guide.md)
+[官方网站](https://geo-evidence-y1u.pages.dev/zh-cn/) · [API 与手动观察指南](https://geo-evidence-y1u.pages.dev/zh-cn/guides/api-vs-manual/) · [网页审计指南](https://geo-evidence-y1u.pages.dev/zh-cn/guides/page-audit/) · [可见性基线指南](https://geo-evidence-y1u.pages.dev/zh-cn/guides/visibility-baseline/) · [Gemini 基线技术文章（英文）](docs/gemini-baseline.md) · [示例报告](examples/zh-CN/field-notes/report.md) · [命令行指南](docs/zh-CN/cli.md) · [技能说明](skills/geo-evidence/references/zh-CN/guide.md)
 
 ## 离线体验
 

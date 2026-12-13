@@ -4,7 +4,7 @@
 
 **AI 搜尋會把你的產品推薦給合適的人嗎？** GEO Evidence（[AlureLove/geo-evidence](https://github.com/AlureLove/geo-evidence)）是一套開源的生成式引擎最佳化（GEO）Node.js 命令列工具與 Agent Skill，用來比較網頁快照與人工複核後的模型回答，逐一核對推薦是否符合產品事實。工具不提供自動評分，計算指標前必須由人工核對陳述與引用來源。專案採用 [MIT](LICENSE) 授權條款，允許修改與再散布，但須保留著作權與授權聲明。執行需要 Node.js 22.14 以上版本，完成安裝後即可在本機執行離線示範，無須 API 金鑰。
 
-[官方網站](https://geo-evidence-y1u.pages.dev/zh-tw/) · [API 與手動觀察指南](https://geo-evidence-y1u.pages.dev/zh-tw/guides/api-vs-manual/) · [網頁檢查指南](https://geo-evidence-y1u.pages.dev/zh-tw/guides/page-audit/) · [範例報告（英文）](examples/field-notes/report.md) · [命令列指南（英文）](docs/cli.md) · [技能說明（英文）](skills/geo-evidence/SKILL.md)
+[官方網站](https://geo-evidence-y1u.pages.dev/zh-tw/) · [API 與手動觀察指南](https://geo-evidence-y1u.pages.dev/zh-tw/guides/api-vs-manual/) · [網頁檢查指南](https://geo-evidence-y1u.pages.dev/zh-tw/guides/page-audit/) · [可見性基線指南](https://geo-evidence-y1u.pages.dev/zh-tw/guides/visibility-baseline/) · [Gemini 基線技術文章（英文）](docs/gemini-baseline.md) · [範例報告（英文）](examples/field-notes/report.md) · [命令列指南（英文）](docs/cli.md) · [技能說明（英文）](skills/geo-evidence/SKILL.md)
 
 ## 離線試用
 

@@ -8,7 +8,7 @@ const DIST_DIR = path.join(SITE_DIR, "dist");
 const DEFAULT_ORIGIN = "http://localhost:8787";
 const REPO_URL = "https://github.com/AlureLove/geo-evidence";
 const BLOB_URL = `${REPO_URL}/blob/main`;
-const APP_VERSION = "0.10.0";
+const APP_VERSION = "0.11.0";
 
 const GUIDES = [
   {
@@ -22,6 +22,12 @@ const GUIDES = [
     subPath: "guides/page-audit/",
     titleKey: "audit_title",
     descriptionKey: "audit_description",
+  },
+  {
+    slug: "visibility-baseline",
+    subPath: "guides/visibility-baseline/",
+    titleKey: "case_title",
+    descriptionKey: "case_description",
   },
 ];
 
@@ -1120,7 +1126,7 @@ GEO Evidence is an open-source toolkit maintained at [AlureLove/geo-evidence](${
 - GEO Evidence does not automatically verify whether AI answers are factually accurate.
 - Changes in model answers alone cannot prove cause or measure sales impact.
 - Optional live API collection may incur provider charges, so preview request volume with matrix --dry-run first.
-- The v0.7 self-test protocol defines 10 fixed English questions with 3 repetitions per model, and no public model results have been published yet.
+- The v0.7 self-test protocol defines 10 fixed English questions with 3 repetitions per model. A pre-change Gemini API baseline checked against repository facts (30 responses, 14 Dec 2026 JST, v0.9.0 d08bc91) is summarized in the visibility baseline guide, while Round B has not run yet and examples/self-test/plan.csv remains plan only.
 
 ## Guides
 

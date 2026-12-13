@@ -1,5 +1,6 @@
 import { renderApiBody } from "./api-guide.mjs";
 import { renderAuditBody } from "./audit-guide.mjs";
+import { renderCaseBody } from "./case-guide.mjs";
 
 const REPO_URL = "https://github.com/AlureLove/geo-evidence";
 const BLOB_URL = `${REPO_URL}/blob/main`;
@@ -35,6 +36,8 @@ function normalizeRoute(route) {
   return value.endsWith("/") ? value : `${value}/`;
 }
 
+const GUIDE_ORDER = ["api-vs-manual", "page-audit", "visibility-baseline"];
+
 function getGuideDescriptors({ locale, t }) {
   const baseRoute = normalizeRoute(locale.route);
   return {
@@ -54,13 +57,21 @@ function getGuideDescriptors({ locale, t }) {
       description: t.audit_description,
       renderBody: renderAuditBody,
     },
+    "visibility-baseline": {
+      slug: "visibility-baseline",
+      index: "03",
+      href: `${baseRoute}guides/visibility-baseline/`,
+      title: t.case_title,
+      description: t.case_description,
+      renderBody: renderCaseBody,
+    },
   };
 }
 
 export function renderFacts({ locale, t }) {
   const enAttr = locale.id === "en" ? "" : ' lang="en"';
   const guides = getGuideDescriptors({ locale, t });
-  const guideList = [guides["api-vs-manual"], guides["page-audit"]];
+  const guideList = GUIDE_ORDER.map((slug) => guides[slug]);
 
   const factPairs = [
     {
@@ -152,11 +163,12 @@ ${guideCardsHtml}
 export function renderGuide({ slug, locale, t }) {
   const guides = getGuideDescriptors({ locale, t });
   const current = guides[slug];
-  if (!current) {
+  const currentIndex = GUIDE_ORDER.indexOf(slug);
+  if (!current || currentIndex === -1) {
     throw new Error(`Unknown guide slug "${slug}"`);
   }
 
-  const sibling = slug === "api-vs-manual" ? guides["page-audit"] : guides["api-vs-manual"];
+  const sibling = guides[GUIDE_ORDER[(currentIndex + 1) % GUIDE_ORDER.length]];
   const baseRoute = normalizeRoute(locale.route);
   const enAttr = locale.id === "en" ? "" : ' lang="en"';
   const bodyHtml = String(current.renderBody({ locale, t, escapeHtml }) ?? "").trim();

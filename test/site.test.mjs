@@ -23,14 +23,41 @@ const GUIDES = [
   {
     slug: "api-vs-manual",
     titleKey: "api_title",
+    descriptionKey: "api_description",
     requiredTokens: ["product_surface", "citation_urls"],
+    requireCode: true,
     commandPattern: /\b(?:measure|import)\b/i,
   },
   {
     slug: "page-audit",
     titleKey: "audit_title",
+    descriptionKey: "audit_description",
     requiredTokens: ["robots.txt", "sitemap.xml", "llms.txt"],
+    requireCode: true,
     commandPattern: /\b(?:diff|render)\b/i,
+  },
+  {
+    slug: "visibility-baseline",
+    titleKey: "case_title",
+    descriptionKey: "case_description",
+    requiredTokens: ["0/9", "0/15", "0/30", "0/6", "gemini-3.1-flash-lite", "212", "178"],
+    requireCode: false,
+    commandPattern: null,
+    requiredLinkPatterns: [
+      {
+        label: "v0.9.0",
+        pattern: /^https:\/\/github\.com\/AlureLove\/geo-evidence\/(?:releases\/tag|tree|blob)\/v0\.9\.0(?:$|[/?#])/i,
+      },
+      {
+        label: "docs/v0.7.md",
+        pattern: /^https:\/\/github\.com\/AlureLove\/geo-evidence\/(?:blob|raw)\/[^/]+\/docs\/v0\.7\.md(?:$|[?#])/i,
+      },
+      {
+        label: "examples/self-test/plan.csv",
+        pattern: /^https:\/\/github\.com\/AlureLove\/geo-evidence\/(?:blob|raw)\/[^/]+\/examples\/self-test\/plan\.csv(?:$|[?#])/i,
+      },
+    ],
+    requireReadableTable: true,
   },
 ];
 
@@ -193,7 +220,7 @@ describe("static site build", () => {
     assertReciprocalHreflang(altsByUrl, selfByUrl, "homepages");
   });
 
-  it("pre-renders both localized guides per locale with unique canonicals, reciprocal hreflang, and real content", async () => {
+  it("pre-renders all localized guides per locale with unique canonicals, reciprocal hreflang, and real content", async () => {
     const localeDicts = new Map(
       await Promise.all(LOCALES.map(async (l) => [l.id, JSON.parse(await read(path.join(tmpSite, `${l.id}.json`)))])),
     );
@@ -218,18 +245,61 @@ describe("static site build", () => {
         const expectedTitle = findLocaleString(localeDicts.get(loc.id), guide.titleKey);
         assert.ok(expectedTitle, `Missing locale key ${guide.titleKey} in ${loc.id}.json`);
         assert.ok(h1Text.includes(normalizeSpace(expectedTitle)), `H1 in ${rel} must use locale key ${guide.titleKey}`);
+        const expectedDescription = findLocaleString(localeDicts.get(loc.id), guide.descriptionKey);
+        assert.ok(expectedDescription, `Missing locale key ${guide.descriptionKey} in ${loc.id}.json`);
+        const metaDescription = normalizeSpace($('meta[name="description"]').attr("content") ?? "");
+        assert.equal(metaDescription, normalizeSpace(expectedDescription), `Meta description in ${rel} must use locale key ${guide.descriptionKey}`);
 
         const scope = $("main").length ? $("main") : $("body");
         const contentText = visibleText($, scope);
-        assert.ok($("title").text().trim() && ($('meta[name="description"]').attr("content") ?? "").trim() && contentText.length >= 200, `Incomplete static guide HTML in ${rel}`);
-        const codeSnippets = scope.find("code, pre").toArray().map((el) => $(el).text().trim()).filter(Boolean);
-        assert.ok(codeSnippets.length > 0, `Missing code content in ${rel}`);
+        assert.ok($("title").text().trim() && metaDescription && contentText.length >= 200, `Incomplete static guide HTML in ${rel}`);
+        if (guide.requireCode) {
+          const codeSnippets = scope.find("code, pre").toArray().map((el) => $(el).text().trim()).filter(Boolean);
+          assert.ok(codeSnippets.length > 0, `Missing code content in ${rel}`);
+        }
         assert.match(contentText, loc.script, `Expected localized text in ${rel}`);
 
         for (const token of guide.requiredTokens) {
           assert.ok(contentText.includes(token), `Missing ${token} in ${rel}`);
         }
-        assert.match(contentText, guide.commandPattern, `Missing command reference in ${rel}`);
+        if (guide.commandPattern) {
+          assert.match(contentText, guide.commandPattern, `Missing command reference in ${rel}`);
+        }
+        if (guide.requiredLinkPatterns?.length) {
+          const scopeHrefs = scope
+            .find("a[href]")
+            .toArray()
+            .map((el) => ($(el).attr("href") ?? "").trim())
+            .filter(Boolean);
+          for (const { label, pattern } of guide.requiredLinkPatterns) {
+            assert.ok(
+              scopeHrefs.some((href) => pattern.test(href)),
+              `Missing ${label} link in ${rel}`,
+            );
+          }
+        }
+        if (guide.requireReadableTable) {
+          const hasReadableTable = scope
+            .find("table")
+            .toArray()
+            .some((table) => {
+              const $table = $(table);
+              const caption = normalizeSpace($table.find("caption").first().text());
+              const rowHeaders = $table.find('th[scope="row"]').toArray();
+              const dataRows = $table
+                .find("tr")
+                .toArray()
+                .filter((tr) => $(tr).find("td").length > 0);
+              return (
+                caption.length > 0 &&
+                rowHeaders.length > 0 &&
+                rowHeaders.every((th) => normalizeSpace($(th).text()).length > 0) &&
+                dataRows.length > 0 &&
+                dataRows.every((tr) => $(tr).find('th[scope="row"]').length > 0)
+              );
+            });
+          assert.ok(hasReadableTable, `Missing readable table with caption and row headers in ${rel}`);
+        }
 
         h1ByLocale.set(loc.id, h1Text);
         textByLocale.set(loc.id, contentText);
@@ -242,12 +312,13 @@ describe("static site build", () => {
       assert.notEqual(textByLocale.get("zh-tw"), textByLocale.get("zh-cn"), `zh-tw guide matches zh-cn in ${guide.slug}`);
       assertReciprocalHreflang(altsByUrl, selfByUrl, guide.slug);
     }
-    assert.equal(seenCanonicals.size, EXPECTED_PAGES.length, "Expected 15 unique canonical URLs");
+    assert.equal(EXPECTED_PAGES.length, 20, "Expected 20 site pages across five locales");
+    assert.equal(seenCanonicals.size, EXPECTED_PAGES.length, "Expected 20 unique canonical URLs");
   });
 
   it("verifies local links and fragments across built HTML files", async () => {
     const htmlRels = (await walk(tmpDist)).filter((f) => f.endsWith(".html"));
-    assert.ok(htmlRels.length >= EXPECTED_PAGES.length + 1, "Expected 15 content pages plus 404.html");
+    assert.ok(htmlRels.length >= EXPECTED_PAGES.length + 1, "Expected 20 content pages plus 404.html");
     for (const page of EXPECTED_PAGES) assert.ok(htmlRels.includes(page.rel), `Missing built page ${page.rel}`);
     assert.ok(htmlRels.includes("404.html"), "Missing 404.html");
     const pages = new Map(), targets = new Map();
@@ -279,7 +350,7 @@ describe("static site build", () => {
     const locs = $map("url > loc").toArray().map((el) => new URL($map(el).text().trim()).href);
     const expectedSitemapUrls = EXPECTED_PAGES.map((p) => `${ORIGIN}${p.url}`);
     assert.equal(new Set(locs).size, locs.length, "Duplicate URLs in sitemap.xml");
-    assert.equal(locs.length, expectedSitemapUrls.length, "Expected 15 URLs in sitemap.xml");
+    assert.equal(locs.length, expectedSitemapUrls.length, "Expected 20 URLs in sitemap.xml");
     assert.ok(expectedSitemapUrls.every((u) => locs.includes(u)) && !locs.some((u) => /\/404(?:\.html)?\/?$/i.test(new URL(u).pathname)), "Invalid sitemap.xml");
     const llms = await read(path.join(tmpDist, "llms.txt"));
     assert.ok(llms.trim().length >= 80 && /^#\s+\S/m.test(llms) && llms.includes(ORIGIN));
@@ -295,7 +366,10 @@ describe("static site build", () => {
     assert.ok(base[1].length > 0);
     for (const [id, keys] of rest) assert.deepEqual(keys, base[1], `Key mismatch in ${id}.json`);
     for (const [id, dict] of dicts) {
-      for (const g of GUIDES) assert.ok(findLocaleString(dict, g.titleKey), `Missing ${g.titleKey} in ${id}.json`);
+      for (const g of GUIDES) {
+        assert.ok(findLocaleString(dict, g.titleKey), `Missing ${g.titleKey} in ${id}.json`);
+        assert.ok(findLocaleString(dict, g.descriptionKey), `Missing ${g.descriptionKey} in ${id}.json`);
+      }
     }
   });
 
