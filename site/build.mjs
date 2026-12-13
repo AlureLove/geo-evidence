@@ -7,7 +7,7 @@ const DIST_DIR = path.join(SITE_DIR, "dist");
 const DEFAULT_ORIGIN = "http://localhost:8787";
 const REPO_URL = "https://github.com/AlureLove/geo-evidence";
 const BLOB_URL = `${REPO_URL}/blob/main`;
-const APP_VERSION = "0.8.0";
+const APP_VERSION = "0.9.0";
 
 const LOCALES = [
   {
@@ -427,6 +427,8 @@ ${siteLinks}
 
 function buildLandingPage({ origin, locale, t }) {
   const enAttr = locale.id === "en" ? "" : ' lang="en"';
+  const budgetGuideUrl =
+    locale.id === "zh-cn" ? `${BLOB_URL}/docs/zh-CN/v0.9.md` : `${BLOB_URL}/docs/v0.9.md`;
 
   return `<!doctype html>
 <html lang="${escapeHtml(locale.htmlLang)}">
@@ -702,6 +704,7 @@ ${buildHead({ origin, locale, t, isNotFound: false })}
             <ul class="inline-links step-links" role="list">
               <li><a class="doc-link" href="${BLOB_URL}/docs/v0.5.md">${escapeHtml(t.workflow_step2_link_a)}</a></li>
               <li><a class="doc-link" href="${BLOB_URL}/docs/v0.6.md">${escapeHtml(t.workflow_step2_link_b)}</a></li>
+              <li><a class="doc-link" href="${escapeHtml(budgetGuideUrl)}">${escapeHtml(t.workflow_step2_link_c)}</a></li>
             </ul>
           </li>
 
@@ -896,6 +899,7 @@ ${siteList}
 - [Search evidence guide](${BLOB_URL}/docs/v0.6.md)
 - [Public self-test protocol](${BLOB_URL}/docs/v0.7.md)
 - [Page monitoring guide](${BLOB_URL}/docs/v0.8.md)
+- [Matrix budget preflight guide](${BLOB_URL}/docs/v0.9.md)
 - [Public self-test plan](${BLOB_URL}/examples/self-test/plan.csv)
 - [Pineleaf Notes report](${BLOB_URL}/examples/field-notes/report.md)
 - [Pineleaf Notes brief](${BLOB_URL}/examples/field-notes/brief.md)

@@ -55,6 +55,7 @@ export type ParsedCliCommand =
       kind: "matrix";
       planPath: string;
       targetsPath: string;
+      budgetPath?: string;
       outputDir: string;
       dryRun: false;
     }
@@ -62,6 +63,7 @@ export type ParsedCliCommand =
       kind: "matrix";
       planPath: string;
       targetsPath: string;
+      budgetPath?: string;
       outputDir: null;
       dryRun: true;
     }
@@ -163,7 +165,7 @@ Usage:
   ${TOOL_NAME} diff <before.json> <after.json> [--format text|json|html] [--output <file>]
   ${TOOL_NAME} render <url> [--wait-ms N] [--browser-path <path>] [--format text|json|html] [--output <file>]
   ${TOOL_NAME} collect <plan.csv> --endpoint <url> --output <new-dir>
-  ${TOOL_NAME} matrix <plan.csv> --targets <targets.json> [--output <new-dir>] [--dry-run]
+  ${TOOL_NAME} matrix <plan.csv> --targets <targets.json> [--budget <budget.json>] [--output <new-dir>] [--dry-run]
   ${TOOL_NAME} probe --targets <targets.json> [--live] [--format text|json]
   ${TOOL_NAME} measure <reviewed.csv> [--baseline <old.csv>] [--format text|json|html] [--output <file>]
   ${TOOL_NAME} trend <oldest.csv> <next.csv> [more.csv ...] [--format text|json|html] [--output <file>]
@@ -182,6 +184,7 @@ Options:
   --browser-path <path>     (render) Explicit Chromium/Chrome executable path
   --endpoint <url>          (collect) Required HTTP(S) endpoint URL (reads GEO_API_KEY from env)
   --targets <targets.json>  (matrix/probe) Required JSON file listing target models and endpoints
+  --budget <budget.json>    (matrix) Optional local budget file to estimate USD cost and enforce pre-run limits (estimates do not cap billing)
   --dry-run                 (matrix) Preview target request counts without sending requests or creating output
   --live                    (probe) Send one minimal, potentially billable API call per ready target (default: offline)
   --baseline <old.csv>      (measure) Optional baseline reviewed CSV for before/after comparison
@@ -190,7 +193,7 @@ Options:
 
 Exit codes:
   0  Completed (even if audits, diffs, measure, trend, or history reports have findings, regressions, noncomparable rounds, or past fetch errors)
-  1  Request, I/O, validation, malformed input file, runtime error, any failed/missing/skipped item in batch/collect/matrix/probe/monitor, or latest comparable regression with monitor --fail-on-regression
+  1  Request, I/O, validation, malformed input file, budget limit exceeded, runtime error, any failed/missing/skipped item in batch/collect/matrix/probe/monitor, or latest comparable regression with monitor --fail-on-regression
   2  CLI usage, argument, or unsafe output overwrite error
 `;
 }
@@ -228,6 +231,7 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
   let browserPath: string | null = null;
   let endpoint: string | null = null;
   let targetsPath: string | null = null;
+  let budgetPath: string | null = null;
   let dryRun = false;
   let live = false;
   let baselinePath: string | null = null;
@@ -536,6 +540,45 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
       continue;
     }
 
+    if (arg === "--budget") {
+      if (command !== "matrix") {
+        throw new UsageError(
+          `Option --budget is only supported for the "matrix" command.`
+        );
+      }
+      if (budgetPath !== null) {
+        throw new UsageError(
+          `Option --budget may only be specified once for the "matrix" command.`
+        );
+      }
+      const next = argv[i + 1];
+      if (!next || next.startsWith("-") || next.trim().length === 0) {
+        throw new UsageError("Option --budget requires a non-empty file path.");
+      }
+      i++;
+      budgetPath = next;
+      continue;
+    }
+
+    if (arg.startsWith("--budget=")) {
+      if (command !== "matrix") {
+        throw new UsageError(
+          `Option --budget is only supported for the "matrix" command.`
+        );
+      }
+      if (budgetPath !== null) {
+        throw new UsageError(
+          `Option --budget may only be specified once for the "matrix" command.`
+        );
+      }
+      const value = arg.slice("--budget=".length);
+      if (value.trim().length === 0) {
+        throw new UsageError("Option --budget requires a non-empty file path.");
+      }
+      budgetPath = value;
+      continue;
+    }
+
     if (arg === "--dry-run") {
       if (command !== "matrix") {
         throw new UsageError(
@@ -741,7 +784,7 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
     case "matrix": {
       if (positionals.length === 0) {
         throw new UsageError(
-          `Missing <plan.csv> argument. Usage: ${TOOL_NAME} matrix <plan.csv> --targets <targets.json> [--output <new-dir>] [--dry-run]`
+          `Missing <plan.csv> argument. Usage: ${TOOL_NAME} matrix <plan.csv> --targets <targets.json> [--budget <budget.json>] [--output <new-dir>] [--dry-run]`
         );
       }
       if (positionals.length > 1) {
@@ -752,7 +795,7 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
       const planPath = positionals[0] ?? "";
       if (planPath.trim().length === 0) {
         throw new UsageError(
-          `Missing <plan.csv> argument. Usage: ${TOOL_NAME} matrix <plan.csv> --targets <targets.json> [--output <new-dir>] [--dry-run]`
+          `Missing <plan.csv> argument. Usage: ${TOOL_NAME} matrix <plan.csv> --targets <targets.json> [--budget <budget.json>] [--output <new-dir>] [--dry-run]`
         );
       }
       if (targetsPath === null) {
@@ -767,26 +810,44 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
         );
       }
       if (dryRun) {
-        return {
-          kind: "matrix",
-          planPath,
-          targetsPath,
-          outputDir: null,
-          dryRun: true,
-        };
+        return budgetPath !== null
+          ? {
+              kind: "matrix",
+              planPath,
+              targetsPath,
+              budgetPath,
+              outputDir: null,
+              dryRun: true,
+            }
+          : {
+              kind: "matrix",
+              planPath,
+              targetsPath,
+              outputDir: null,
+              dryRun: true,
+            };
       }
       if (outputPath === null || outputPath.trim().length === 0) {
         throw new UsageError(
           `Missing required option --output <new-dir> for the "matrix" command (or pass --dry-run to preview).`
         );
       }
-      return {
-        kind: "matrix",
-        planPath,
-        targetsPath,
-        outputDir: outputPath,
-        dryRun: false,
-      };
+      return budgetPath !== null
+        ? {
+            kind: "matrix",
+            planPath,
+            targetsPath,
+            budgetPath,
+            outputDir: outputPath,
+            dryRun: false,
+          }
+        : {
+            kind: "matrix",
+            planPath,
+            targetsPath,
+            outputDir: outputPath,
+            dryRun: false,
+          };
     }
 
     case "probe": {

@@ -13,6 +13,8 @@ import path from "node:path";
 import { importAnswers, prepareReview } from "./review.js";
 import { auditUrl } from "./audit.js";
 import { auditBatch } from "./batch.js";
+import { estimateMatrixBudget } from "./budget.js";
+import type { MatrixBudgetReport } from "./budget.js";
 import { getHelpText, parseCliArgs } from "./cli-args.js";
 import {
   collectMatrix,
@@ -376,6 +378,46 @@ function formatMatrixPreviewTarget(target: MatrixTargetPreview): string {
   return `  - ${target.platform} / ${target.model}${suffix}: ${target.requests} request(s)`;
 }
 
+function formatBudgetUsd(amount: number): string {
+  if (!Number.isFinite(amount)) {
+    return "unavailable";
+  }
+  const normalized = Object.is(amount, -0) ? 0 : amount;
+  return `$${normalized.toFixed(6)} USD`;
+}
+
+function formatMatrixBudgetLines(report: MatrixBudgetReport): string[] {
+  const decision = report.withinBudget ? "within budget" : "exceeds budget";
+  return [
+    "Budget estimate (pre-run):",
+    ...report.targets.map(
+      (target) =>
+        `  - ${target.platform} / ${target.model}: ${target.requests} request(s), input=${formatBudgetUsd(target.inputUsd)}, output=${formatBudgetUsd(target.outputUsd)}, search=${formatBudgetUsd(target.searchUsd)}, estimated=${formatBudgetUsd(target.estimatedUsd)}`
+    ),
+    `Budget total: ${report.totalRequests} / ${report.maxRequests} request(s), estimated ${formatBudgetUsd(report.estimatedUsd)} / limit ${formatBudgetUsd(report.maxEstimatedUsd)}.`,
+    `Budget decision: ${decision}.`,
+    "Warning: Pre-run estimates are for planning only and do not cap provider billing or enforce hard spend limits.",
+  ];
+}
+
+function formatBudgetExceededError(report: MatrixBudgetReport): string {
+  const reasons: string[] = [];
+  if (report.totalRequests > report.maxRequests) {
+    reasons.push(
+      `total requests ${report.totalRequests} exceeds maxRequests ${report.maxRequests}`
+    );
+  }
+  if (
+    report.estimatedUsd > report.maxEstimatedUsd ||
+    (!report.withinBudget && reasons.length === 0)
+  ) {
+    reasons.push(
+      `estimated cost ${formatBudgetUsd(report.estimatedUsd)} exceeds maxEstimatedUsd ${formatBudgetUsd(report.maxEstimatedUsd)}`
+    );
+  }
+  return `Matrix budget exceeded: ${reasons.join("; ")}.`;
+}
+
 function formatUsd(amount: number): string {
   if (!Number.isFinite(amount)) {
     return "unavailable";
@@ -589,6 +631,10 @@ async function main(): Promise<void> {
       if (parsed.dryRun) {
         const csvText = await readTextFile(parsed.planPath, "plan CSV");
         const targetsJson = await readTextFile(parsed.targetsPath, "targets JSON");
+        const budgetJson =
+          parsed.budgetPath !== undefined
+            ? await readTextFile(parsed.budgetPath, "budget JSON")
+            : undefined;
 
         let preview: ReturnType<typeof previewMatrix>;
         try {
@@ -599,18 +645,40 @@ async function main(): Promise<void> {
           throw new AuditRequestError(`Failed to preview matrix: ${msg}`);
         }
 
+        let budgetReport: MatrixBudgetReport | undefined;
+        if (budgetJson !== undefined) {
+          try {
+            budgetReport = estimateMatrixBudget(csvText, targetsJson, budgetJson);
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            throw new AuditRequestError(
+              `Failed to estimate matrix budget: ${sanitizeInlineText(msg)}`
+            );
+          }
+        }
+
         // Preview outputs only counts and platform/model info (plus provider and search when provider is explicit), never endpoints or key-related fields.
         const previewLines = [
           `Matrix dry run: ${preview.total} total request(s) across ${preview.targets.length} target(s).`,
           ...preview.targets.map(formatMatrixPreviewTarget),
+          ...(budgetReport !== undefined
+            ? formatMatrixBudgetLines(budgetReport)
+            : []),
           "No requests were made and no output directory was created.",
         ];
         process.stdout.write(`${previewLines.join("\n")}\n`);
+
+        if (budgetReport !== undefined && !budgetReport.withinBudget) {
+          throw new AuditRequestError(formatBudgetExceededError(budgetReport));
+        }
         return;
       }
 
-      const inputPaths = [parsed.planPath, parsed.targetsPath];
-      // Prevent the output directory or its artifact paths from overwriting the plan or target config file.
+      const inputPaths =
+        parsed.budgetPath !== undefined
+          ? [parsed.planPath, parsed.targetsPath, parsed.budgetPath]
+          : [parsed.planPath, parsed.targetsPath];
+      // Prevent the output directory or its artifact paths from overwriting the plan, target config, or budget file.
       await assertOutputDoesNotOverwriteInputs(parsed.outputDir, inputPaths);
       await assertOutputDoesNotOverwriteInputs(
         path.join(parsed.outputDir, "runs.csv"),
@@ -623,6 +691,26 @@ async function main(): Promise<void> {
 
       const csvText = await readTextFile(parsed.planPath, "plan CSV");
       const targetsJson = await readTextFile(parsed.targetsPath, "targets JSON");
+
+      if (parsed.budgetPath !== undefined) {
+        const budgetJson = await readTextFile(parsed.budgetPath, "budget JSON");
+        let budgetReport: MatrixBudgetReport;
+        try {
+          budgetReport = estimateMatrixBudget(csvText, targetsJson, budgetJson);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          throw new AuditRequestError(
+            `Failed to estimate matrix budget: ${sanitizeInlineText(msg)}`
+          );
+        }
+
+        process.stdout.write(
+          `${formatMatrixBudgetLines(budgetReport).join("\n")}\n`
+        );
+        if (!budgetReport.withinBudget) {
+          throw new AuditRequestError(formatBudgetExceededError(budgetReport));
+        }
+      }
 
       let result: Awaited<ReturnType<typeof collectMatrix>>;
       try {

@@ -1,4 +1,6 @@
 export { auditUrl, AUDIT_SCOPE_NOTE } from "./audit.js";
+export { estimateMatrixBudget } from "./budget.js";
+export type { MatrixBudgetReport } from "./budget.js";
 export { collectRuns, collectMatrix, previewMatrix, probeTargets } from "./collect.js";
 export type { ProbeItem, UsageTotals } from "./collect.js";
 export type { Provider, ProviderEvidence } from "./providers.js";

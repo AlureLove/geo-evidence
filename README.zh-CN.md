@@ -39,6 +39,7 @@ node dist/cli.js measure examples/zh-CN/field-notes/after.csv --baseline example
 | 向多个模型重复提问，跟踪变化 | `matrix`、`trend` | [多模型趋势](docs/zh-CN/v0.5.md) |
 | 校验配置（可按需在线检测）、导入手动保存的观察记录并准备复核提示词 | `probe`、`import`、`review-plan` | [搜索证据](docs/zh-CN/v0.6.md) |
 | 为 URL 清单保存带时间戳的抓取快照，并离线回放技术变化 | `monitor`、`history` | [抓取监测](docs/zh-CN/v0.8.md) |
+| 运行多模型矩阵前离线估算请求数与美元预算，并按上限拦截 | `matrix --budget` | [矩阵预算](docs/zh-CN/v0.9.md) |
 
 各轮固定问题、语言、模型和搜索设置。评分前人工核对事实与引用。仅凭回答变化无法确定原因或对销量的影响。
 
