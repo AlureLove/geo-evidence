@@ -39,6 +39,7 @@ node dist/cli.js measure examples/field-notes/after.csv --baseline examples/fiel
 | 向多個模型重複提問並追蹤變化 | `matrix`、`trend` | [多模型趨勢](docs/v0.5.md) |
 | 驗證設定（可選線上檢測）、匯入手動儲存的觀察紀錄並準備複核提示詞 | `probe`、`import`、`review-plan` | [搜尋證據](docs/v0.6.md) |
 | 為 URL 清單儲存含時間戳記的抓取快照，並離線重播技術變化 | `monitor`、`history` | [抓取監測](docs/v0.8.md) |
+| 執行多模型矩陣前離線估算請求次數與美元預算，並依上限攔截 | `matrix --budget` | [矩陣預算](docs/v0.9.md) |
 
 每輪都使用相同的問題、語言、模型與搜尋設定。評分前請人工核對事實與引用來源。單憑回答的變化，無法確定原因或對銷量的影響。
 

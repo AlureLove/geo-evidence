@@ -1,0 +1,22 @@
+{
+  "maxRequests": 6,
+  "maxEstimatedUsd": 0.2,
+  "targets": [
+    {
+      "platform": "openai",
+      "model": "gpt-5.4-mini",
+      "inputTokensPerRequest": 8000,
+      "outputTokensPerRequest": 1000,
+      "searchUnitsPerRequest": 1,
+      "searchUsdPerThousand": 10
+    },
+    {
+      "platform": "gemini",
+      "model": "gemini-3.1-flash-lite",
+      "inputTokensPerRequest": 8000,
+      "outputTokensPerRequest": 1000,
+      "searchUnitsPerRequest": 1,
+      "searchUsdPerThousand": 14
+    }
+  ]
+}
