@@ -696,7 +696,7 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
           `Missing required option --targets <targets.json> for the "matrix" command.`
         );
       }
-      // 预览模式不允许同时指定输出目录，避免误解为会写入磁盘
+      // Disallow specifying an output directory in preview mode to avoid implying that files will be written to disk.
       if (dryRun && outputPath !== null) {
         throw new UsageError(
           `Option --output cannot be used with --dry-run for the "matrix" command.`

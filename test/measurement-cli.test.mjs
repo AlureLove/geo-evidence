@@ -464,7 +464,7 @@ describe("geo-evidence measure & collect CLI execution", () => {
       await writeFile(currentPath, buildRunsCsv(currentRows), "utf8");
       await writeFile(noncompPath, buildRunsCsv(noncompRows), "utf8");
 
-      // 单快照 JSON
+      // Single-snapshot JSON
       const singleJsonRes = await runCli(["measure", currentPath, "-f", "json"]);
       assert.equal(singleJsonRes.code, 0, singleJsonRes.stderr);
       const singleParsed = JSON.parse(singleJsonRes.stdout);
@@ -473,7 +473,7 @@ describe("geo-evidence measure & collect CLI execution", () => {
       assert.equal(singleParsed.comparable, null);
       assert.equal(singleParsed.deltaPp, null);
 
-      // 前后可比对比（文本与 HTML 文件输出）
+      // Comparable before/after comparison (text and HTML file output)
       const compTextRes = await runCli([
         "measure",
         currentPath,
@@ -506,7 +506,7 @@ describe("geo-evidence measure & collect CLI execution", () => {
       assert.match(htmlContent, /base-1/);
       assert.match(htmlContent, /curr-1/);
 
-      // 不可比对比仍应退出码 0，并抑制百分点差
+      // Non-comparable comparison must still exit with code 0 and suppress percentage-point deltas
       const noncompJsonRes = await runCli([
         "measure",
         noncompPath,
@@ -531,7 +531,7 @@ describe("geo-evidence measure & collect CLI execution", () => {
       assert.equal(noncompHtmlRes.code, 0, noncompHtmlRes.stderr);
       assert.match(noncompHtmlRes.stdout, /NOT COMPARABLE/);
 
-      // measure 必须纯本地离线执行，绝不请求 citation_urls 中的任何 URL
+      // measure must run purely locally offline and never request any URL in citation_urls
       assert.equal(server.requests.length, 0);
     } finally {
       await server.close();
@@ -589,7 +589,7 @@ describe("geo-evidence measure & collect CLI execution", () => {
       await link(baselinePath, baselineHardlink);
       await symlink(planPath, planSymlink);
 
-      // measure 禁止覆盖 reviewed 或 baseline（直接路径、相对路径、..、软链接、硬链接）
+      // measure must refuse to overwrite reviewed or baseline (direct path, relative path, .., symlink, hardlink)
       const overwriteTargets = [
         reviewedPath,
         baselinePath,
@@ -622,7 +622,7 @@ describe("geo-evidence measure & collect CLI execution", () => {
         assert.equal(await readFile(baselinePath, "utf8"), baselineContent);
       }
 
-      // collect 禁止 --output 指向 plan.csv 或其别名
+      // collect must forbid --output from pointing to plan.csv or any alias of it
       for (const target of [planPath, planSymlink]) {
         const res = await runCli([
           "collect",
@@ -637,7 +637,7 @@ describe("geo-evidence measure & collect CLI execution", () => {
         assert.equal(await readFile(planPath, "utf8"), planContent);
       }
 
-      // 缺失文件、非法 CSV、未完成人工复核的 valid 行、不可写输出路径均返回退出码 1
+      // Missing file, invalid CSV, unreviewed valid rows, and unwritable output paths all return exit code 1
       const exit1Cases = [
         ["measure", path.join(tmpDir, "missing.csv")],
         ["measure", reviewedPath, "--baseline", path.join(tmpDir, "missing-base.csv")],
@@ -929,7 +929,7 @@ describe("formatMeasurement unit tests", () => {
     assert.ok(codeTexts.includes("base-unk-1"));
     assert.ok(codeTexts.includes("curr-unk-cite"));
 
-    // 不可比报告应抑制 pp 变化并展示 N/A
+    // Non-comparable reports must suppress pp deltas and display N/A
     const nonComparableReport = {
       ...report,
       comparable: false,
@@ -943,7 +943,7 @@ describe("formatMeasurement unit tests", () => {
     assert.match(ncHtml, /NOT COMPARABLE/);
     assert.doesNotMatch(ncHtml, /\+50\.0 pp/);
 
-    // 非法格式应抛 UsageError
+    // Invalid format must throw UsageError
     assert.throws(() => formatMeasurement(report, "xml"), UsageError);
   });
 });

@@ -88,7 +88,7 @@ export function trendRuns(csvs: string[]): TrendReport {
 
   const rounds: ParsedRound[] = [];
   const seenCampaignIds = new Set<string>();
-  // 使用 JSON 序列化二元组作为键，避免 platform/model 拼接展示名发生碰撞
+  // Use a JSON-serialized tuple as the key to avoid collisions from concatenated platform/model display names.
   const allModels = new Map<string, ModelIdentity>();
 
   for (let i = 0; i < csvs.length; i++) {
@@ -179,7 +179,7 @@ export function trendRuns(csvs: string[]): TrendReport {
 
       const currRows = round.rowsByModel.get(modelKey);
       if (!currRows || currRows.length === 0) {
-        // 缺失轮次不得跨轮次拼接对比，重置上一轮快照并记录告警
+        // Do not bridge comparisons across missing rounds, resetting the previous round snapshot and logging a warning instead.
         prevModelCsv = null;
         points.push({
           campaignId: round.campaignId,

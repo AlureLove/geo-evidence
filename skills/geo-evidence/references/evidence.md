@@ -1,32 +1,32 @@
-# 评审 GEO 主张
+# Evaluating GEO claims
 
-用下表区分证据能说明什么，以及还要验证什么。
+Use this reference to separate what available evidence actually supports from what still requires verification.
 
-## 可复用的判断
+## Reusable claim checks
 
-| 常见说法 | 如何处理 |
+| Common claim | How to handle it |
 |---|---|
-| curl 设置 GPTBot 就是 ChatGPT 搜索实测 | 只记录为模拟 UA 的响应测试。GPTBot 与 OAI-SearchBot 职责不同。真实结果另测 |
-| AI 只读取首个字节，所有 AI 都不执行 JS | 改为检查初始 HTML 与渲染后内容，按目标平台能力判断 |
-| robots.txt 404 就不能被抓取 | 检查平台状态码语义。Google 通常视为没有抓取限制 |
-| 开放更多训练爬虫就更容易被推荐 | 没有这种保证。训练与检索控制分开，不改变客户偏好 |
-| 图片里的内容绝对不可能被 AI 识别 | 结论过度。提供核实后的文本能改善可访问性和可维护性 |
-| llms.txt 是所有 AI 都优先使用的标准 | 属提案及部分工具实践，采用与排名效果分别查证 |
-| Schema 越多越好／FAQ 必然提分 | 只加适用且真实的标记。平台支持、用户价值、排名效果分开 |
-| 没有中文 URL 就不可能被中文 AI 引用 | 独立译文有访问价值，但跨语言引用也可能发生 |
-| 字符数或页面数增加就是 GEO 生效 | 只能辅助说明内容可读取／覆盖变化。需要独立推荐与业务证据 |
-| 加权威来源能让所有网站可见性提升 115% | 原研究数字属于特定实验分组，不能外推为客户承诺 |
+| Setting GPTBot in curl counts as a live ChatGPT Search test | Log it only as a simulated user-agent response test. GPTBot and OAI-SearchBot serve different roles. Measure live product answers separately. |
+| AI only reads the first byte and never executes JavaScript | Inspect both initial HTML and rendered output, then assess based on each target platform's documented capabilities. |
+| A 404 on robots.txt blocks crawling | Check each platform's status-code semantics. Google generally treats a 404 as no crawl restrictions. |
+| Allowing more training crawlers increases recommendations | No such guarantee exists. Keep training and retrieval controls separate and preserve client preferences. |
+| AI can never read content inside images | That claim overreaches. Providing verified text still improves accessibility and maintainability. |
+| llms.txt is a universal standard prioritized by all AI systems | It is a proposal adopted by some tools. Verify platform adoption and ranking impact separately. |
+| More Schema is always better and FAQ markup guarantees higher visibility | Add only accurate, applicable markup. Evaluate platform support, user value, and ranking impact separately. |
+| Without Chinese URLs, Chinese AI search cannot cite a site | Dedicated localized URLs help users access content, though cross-language citations still occur. |
+| Higher character counts or more pages prove GEO worked | Those metrics only indicate readability or coverage changes. Gather independent recommendation and business evidence. |
+| Adding authoritative sources boosts visibility by 115% for any site | That figure came from a specific experimental cohort and cannot be generalized into a client promise. |
 
-优先核实产品自己的文档。研究结论要看时间、样本、指标和对照。平台行为会变，不把文章或供应商宣传当作永久规范。
+Check each platform's own documentation first. Evaluate research studies by date, sample, metrics, and controls. Platform behavior changes over time, so avoid treating blog posts or vendor claims as permanent rules.
 
-## 来源与核实入口
+## Primary sources and verification links
 
-- [Google AI 搜索优化指导](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide)｜传统搜索基础仍适用。不能把 llms.txt 当 Google 排名工具。
-- [llms.txt 提案](https://llmstxt.org/)｜用于理解文档导航与文本版本用途，不证明平台必读。
-- [OpenAI 爬虫](https://developers.openai.com/api/docs/bots)｜核对搜索、训练和用户触发访问职责。
-- [Google JS 渲染](https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics) 与 [robots 状态码](https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec)｜核对真实访问机制。
-- [Google 更新记录](https://developers.google.com/search/updates)｜2026-06-15 记录移除 FAQ 富结果文档，原因是相关展示已停止。FAQPage 词汇存在、内容有用和 Google 展示能力应分别判断。未来使用前重查。
-- [GEO 原始论文](https://arxiv.org/html/2311.09735v3)｜表中 115.1% 对应原排序第五的来源，非全站通用平均收益。
-- [Ahrefs 引用研究](https://ahrefs.com/blog/why-chatgpt-cites-pages/)｜检索候选、打开正文和最终引用应区分。统计随采样渠道变化。
-- [SE Ranking llms.txt 研究](https://seranking.com/blog/llms-txt/) 与 [Mintlify 文档访问日志研究](https://www.mintlify.com/blog/how-often-do-llms-visit-llms-txt)｜部署／访问与引用收益不是同一指标。
-- [Tw93 GEO 文章](https://tw93.fun/2026-05-01/ai-visibility.html)｜启发是整理有价值的事实和入口，个别效果推断须独立核查。
+- [Google AI search optimization guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide) — Core search fundamentals still apply. Avoid treating `llms.txt` as a Google ranking tool.
+- [llms.txt proposal](https://llmstxt.org/) — Useful for understanding doc navigation and plain-text conventions without assuming platforms fetch it.
+- [OpenAI crawlers](https://developers.openai.com/api/docs/bots) — Verify separate roles for search, training, and user-triggered fetches.
+- [Google JavaScript SEO basics](https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics) and [robots.txt specification](https://developers.google.com/crawling/docs/robots-txt/robots-txt-spec) — Confirm actual crawling and rendering behavior.
+- [Google Search documentation updates](https://developers.google.com/search/updates) — The 2026-06-15 entry notes the removal of FAQ rich result documentation because that display feature was retired. Evaluate FAQPage vocabulary, content usefulness, and Google display support separately, and recheck before future use.
+- [Original GEO paper](https://arxiv.org/html/2311.09735v3) — The 115.1% figure in the table applies to sources previously ranked fifth rather than a sitewide average gain.
+- [Ahrefs ChatGPT citation study](https://ahrefs.com/blog/why-chatgpt-cites-pages/) — Distinguish retrieved candidates, opened pages, and final citations. Statistics vary by sampling channel.
+- [SE Ranking llms.txt study](https://seranking.com/blog/llms-txt/) and [Mintlify docs access log study](https://www.mintlify.com/blog/how-often-do-llms-visit-llms-txt) — Deployment and crawler hits are distinct metrics from citation gains.
+- [Tw93 GEO article](https://tw93.fun/2026-05-01/ai-visibility.html) — Helpful for organizing high-value facts and entry points, while specific impact claims need independent verification.

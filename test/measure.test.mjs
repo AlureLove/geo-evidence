@@ -308,7 +308,7 @@ describe("measureRuns", () => {
     assert.equal(metrics.recommendation.rate, 0);
     assert.deepEqual(metrics.recommendation.unknownIds, ["u1", "u2"]);
 
-    // u4 明确未推荐 (explicitly_recommended=no)，即使 constraints_match=unknown 也不属于未知错误推荐
+    // u4 is explicitly not recommended (explicitly_recommended=no), so it is not an unknown wrong recommendation even when constraints_match=unknown
     assert.equal(metrics.wrongRecommendation.numerator, 0);
     assert.equal(metrics.wrongRecommendation.denominator, 2);
     assert.deepEqual(metrics.wrongRecommendation.unknownIds, ["u3"]);
@@ -491,7 +491,7 @@ describe("measureRuns", () => {
       }),
     ];
 
-    // 刻意打乱行顺序并使用全新 run_id；同时验证 0.7 - 0.6 = 10pp 无浮点误差，以及空分母 wrongRecommendation 为 null
+    // Deliberately shuffle row order with new run_ids while verifying 0.7 - 0.6 = 10pp without floating-point error and null wrongRecommendation on empty denominator
     const currentRows = [
       makeRow({
         run_id: "curr-4",
@@ -569,7 +569,7 @@ describe("measureRuns", () => {
     // recommendation: 2/2 (100%) - 1/2 (50%) = +50 pp
     // wrongRecommendation: 0/0 vs 0/0 -> null
     // officialCitation: 2/4 (50%) - 2/4 (50%) = 0 pp
-    // accuracy: 7/10 (70%) - 6/10 (60%) = +10 pp (精确无浮点尾差)
+    // accuracy: 7/10 (70%) - 6/10 (60%) = +10 pp (exact without floating-point drift)
     // coverage: 6/10 (60%) - 5/10 (50%) = +10 pp
     assert.deepEqual(report.deltaPp, {
       mention: 25,
@@ -687,7 +687,7 @@ describe("measureRuns", () => {
       [
         "reversed chronology across timezones",
         makeCurr(
-          { run_at: "2026-06-01T18:00:00+09:00" }, // = 09:00Z, 早于 baseline 10:00Z
+          { run_at: "2026-06-01T18:00:00+09:00" }, // = 09:00Z, earlier than baseline 10:00Z
           { run_at: "2026-06-01T18:05:00+09:00" }
         ),
         /chronologically reversed/,
@@ -704,7 +704,7 @@ describe("measureRuns", () => {
       );
     }
 
-    // 每条件重复次数不等：总行数相同、题目集合相同，但 P1/P2 重复次数互换 (2+1 vs 1+2)
+    // Unequal repetitions per condition: same total rows and prompt set, but swapped P1/P2 repeat counts (2+1 vs 1+2)
     const baseReps = toCsv([
       makeRow({ run_id: "b1", run_at: "2026-06-01T10:00:00Z", prompt_id: "p1", prompt_text: "P1" }),
       makeRow({ run_id: "b2", run_at: "2026-06-01T10:01:00Z", prompt_id: "p1", prompt_text: "P1" }),
@@ -720,7 +720,7 @@ describe("measureRuns", () => {
     assert.equal(repReport.deltaPp, null);
     assert.ok(repReport.warnings.some((w) => /repetition/i.test(w)));
 
-    // 单轮对比允许基线与当前使用不同轮次 campaign_id，并统一分组标签便于对照
+    // Single-round comparison allows different campaign_ids between baseline and current, normalizing group labels for comparison
     const roundPairBase = toCsv([
       makeRow({ run_id: "b1", campaign_id: "round-1", run_at: "2026-06-01T10:00:00Z", brand_mentioned: "no" }),
     ]);
@@ -733,7 +733,7 @@ describe("measureRuns", () => {
     assert.equal(roundPairReport.groups[0]?.label, roundPairReport.baselineGroups[0]?.label);
     assert.ok(roundPairReport.groups[0]?.label.includes("round-1 → round-2"));
 
-    // 未填写 run_at 时不应误判为时间逆序
+    // Missing run_at must not be misclassified as reverse chronological order
     const noDateBase = toCsv([
       makeRow({ run_id: "b1", run_at: "", brand_mentioned: "no" }),
     ]);

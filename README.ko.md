@@ -1,0 +1,48 @@
+# GEO Evidence
+
+[English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · **한국어**
+
+**AI 검색은 제품이 필요한 사람에게 그 제품을 추천할까요?** GEO Evidence는 생성형 엔진 최적화(GEO)를 위한 오픈 소스 명령줄 도구와 에이전트 스킬입니다. 웹페이지에서 어떤 정보를 읽을 수 있는지 확인하고, 사이트 변경 전후에 같은 질문을 던져 각 답변이 실제 제품 사양과 일치하는지 검토합니다.
+
+[보고서 예시(영어)](examples/field-notes/report.md) · [CLI 가이드(영어)](docs/cli.md) · [스킬 사용법(영어)](skills/geo-evidence/SKILL.md)
+
+## 오프라인에서 체험하기
+
+Node.js 22.14 이상과 npm이 필요합니다. 설치를 마치면 API 키 없이 로컬에서 가상의 제품을 다룬 예제를 실행할 수 있습니다.
+
+```sh
+git clone https://github.com/AlureLove/geo-evidence.git
+cd geo-evidence
+npm ci
+npm run build
+mkdir -p reports
+node dist/cli.js measure examples/field-notes/after.csv --baseline examples/field-notes/before.csv -f html -o reports/comparison.html
+```
+
+`reports/comparison.html`을 열어 보세요. 질문 다섯 개 중 하나는 브랜드를 직접 언급합니다. 세 개는 제품이 요구 조건을 충족하는 경우이고 나머지 하나는 충족하지 못하는 경우입니다.
+
+| 지표 | 변경 전 | 변경 후 |
+|---|---:|---:|
+| 제품 언급 | 2/5 | 5/5 |
+| 적절한 추천 | 1/3 | 2/3 |
+| 잘못된 추천 | 0/1 | 1/1 |
+
+**B5를 살펴보세요.** Windows 사용자에게 Mac 전용 앱을 추천하면서 이 제약이 명시된 공식 페이지를 인용했습니다. 이 답변은 공식 사이트 인용과 잘못된 추천 양쪽에 모두 집계됩니다.
+
+## 내 사이트에서 검증하기
+
+| 목적 | 명령어 | 가이드(영어) |
+|---|---|---|
+| 초기 HTML, robots.txt, 사이트맵, llms.txt 확인 | `audit` | [페이지 진단](docs/v0.2.md) |
+| 스냅샷 비교, 여러 페이지 일괄 진단, 브라우저 렌더링 확인 | `diff`, `batch`, `render` | [재검증](docs/v0.3.md) |
+| 답변 수집 및 사람이 검토한 기록 집계 | `collect`, `measure` | [효과 측정](docs/v0.4.md) |
+| 여러 모델에 같은 질문을 반복하고 변화 추적 | `matrix`, `trend` | [모델별 추이](docs/v0.5.md) |
+| 연결 확인, 저장된 답변 가져오기, 검토 자료 준비 | `probe`, `import`, `review-plan` | [검색 근거](docs/v0.6.md) |
+
+회차마다 질문, 언어, 모델, 검색 설정을 동일하게 유지하세요. 점수를 매기기 전에 사실과 인용 출처를 직접 확인하세요. 답변의 변화만으로는 원인이나 매출에 미친 영향을 판단할 수 없습니다.
+
+키와 답변 원문은 비공개 디렉터리에 보관하세요. `matrix --dry-run`으로 요청 수를 미리 확인할 수 있습니다. 실제 API 호출에는 비용이 발생할 수 있습니다.
+
+[기여 가이드(영어)](CONTRIBUTING.md)
+
+[MIT](LICENSE)

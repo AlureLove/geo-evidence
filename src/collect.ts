@@ -162,7 +162,7 @@ function validateEndpointUrl(raw: string): URL {
 
   const trimmed = raw.trim();
 
-  // 先检查原始串中的 authority、query 和 fragment，避免在错误信息中回显凭据或 token
+  // Check authority, query, and fragment on the raw string first to avoid echoing credentials or tokens in error messages.
   const schemeIdx = trimmed.indexOf("://");
   if (schemeIdx > 0) {
     const authority = trimmed.slice(schemeIdx + 3).split(/[/?#]/, 1)[0] ?? "";
@@ -347,7 +347,7 @@ function parseMatrixTargets(targetsJson: string): ValidatedMatrixTarget[] {
   try {
     parsed = JSON.parse(targetsJson);
   } catch {
-    // 不透传 JSON.parse 原始错误信息，避免回显包含凭据或 URL 的文本片段
+    // Do not forward raw JSON.parse error messages to avoid echoing text snippets that contain credentials or URLs.
     throw new UsageError("Targets JSON is not valid JSON.");
   }
 
@@ -423,7 +423,7 @@ function parseMatrixTargets(targetsJson: string): ValidatedMatrixTarget[] {
     let outputUsdPerMillion: number | undefined;
 
     if (!hasProvider) {
-      // 未声明 provider 时保持 v0.5 遗留兼容行为，禁止单独配置 search 或单价字段
+      // Keep v0.5 legacy compatibility when provider is omitted, disallowing standalone search or unit price fields.
       if (hasSearch) {
         throw new UsageError(`${targetLabel}: "search" requires an explicit "provider".`);
       }
@@ -542,7 +542,7 @@ function inspectTargetApiKey(
   env: NodeJS.ProcessEnv
 ): { keyStatus: "ready" | "missing" | "none"; apiKey: string | undefined } {
   if (target.keyEnv === undefined) {
-    // 未配置 keyEnv 明确表示无鉴权请求，绝不回退读取 GEO_API_KEY
+    // Omitting keyEnv explicitly requests unauthenticated calls and never falls back to GEO_API_KEY.
     return { keyStatus: "none", apiKey: undefined };
   }
   const rawKey = hasOwn(env, target.keyEnv) ? env[target.keyEnv] : undefined;
@@ -562,7 +562,7 @@ function resolveTargetApiKeys(
 ): (string | undefined)[] {
   return targets.map((target, index) => {
     if (target.keyEnv === undefined) {
-      // 未配置 keyEnv 明确表示无鉴权请求，绝不回退读取 GEO_API_KEY
+      // Omitting keyEnv explicitly requests unauthenticated calls and never falls back to GEO_API_KEY.
       return undefined;
     }
     const targetLabel = `Target ${index + 1}`;
@@ -622,7 +622,7 @@ function expandMatrixExecutions(
         run_id: `${runPrefix}${planRow.run_id ?? ""}`,
       };
       if (target.provider !== undefined) {
-        // 显式 provider 目标统一以目标的 search 配置覆写 search_mode，避免与实际请求参数脱节
+        // Override search_mode with the target search setting for explicit provider targets so it stays aligned with actual request parameters.
         row.search_mode = target.search ? "on" : "off";
       }
 
@@ -645,7 +645,7 @@ async function createExclusiveOutputDir(
   resolvedOutputDir: string,
   displayOutputDir: string
 ): Promise<string> {
-  // 先用 lstat 捕获已有目录、文件或悬空软链接，避免任何覆盖行为
+  // Use lstat first to detect existing directories, files, or dangling symlinks and prevent any overwrite.
   let exists = true;
   try {
     await lstat(resolvedOutputDir);
@@ -666,7 +666,7 @@ async function createExclusiveOutputDir(
 
   await mkdir(path.dirname(resolvedOutputDir), { recursive: true });
 
-  // 非递归创建目标目录作为原子占位，防止并发竞态覆盖
+  // Create the target directory non-recursively as an atomic reservation to prevent concurrent overwrite races.
   try {
     await mkdir(resolvedOutputDir);
   } catch (err) {
@@ -967,7 +967,7 @@ async function postJsonRequest(
     }
 
     if (response.status < 200 || response.status >= 300) {
-      // 丢弃错误响应体，避免将服务端返回内容或回显的凭据写入产物
+      // Discard error response bodies to avoid writing server output or echoed credentials into artifacts.
       await response.body?.cancel().catch(() => {});
       return { ok: false, reason: `HTTP ${response.status} error` };
     }
@@ -1005,7 +1005,7 @@ async function executeLegacyRun(
     headers.authorization = `Bearer ${apiKey}`;
   }
 
-  // 严格只发送 model 与单条 user message，不附加任何其他参数，也不自动重试
+  // Send strictly model and a single user message with no extra parameters and no automatic retries.
   const transport = await postJsonRequest(
     endpointUrl,
     headers,
@@ -1096,7 +1096,7 @@ async function executeCollection(
     review_notes: "",
   }));
 
-  // 首次请求前先落盘初始 not_run 计划表，确保中途中断也可追溯
+  // Write the initial not_run plan sheet to disk before the first request so interrupted runs remain traceable.
   await writeRunsCsv(runsCsvPath, rows);
 
   let succeeded = 0;
@@ -1167,7 +1167,7 @@ async function executeCollection(
           "utf8"
         );
 
-        // 保持人工复核列为空，强制经过人工复核后才能通过 measure
+        // Keep manual review columns blank so measure requires human review first.
         row.run_at = timestamp;
         row.run_status = "valid";
         row.answer_evidence_path = relativeEvidencePath;
@@ -1213,7 +1213,7 @@ async function executeCollection(
           "utf8"
         );
 
-        // 仅自动写入客观接口证据（搜索触发状态与引用链接），人工复核列仍保持空白
+        // Auto-populate only objective API evidence (search trigger state and citation links) while leaving manual review columns blank.
         row.run_at = timestamp;
         row.run_status = "valid";
         row.search_or_ai_triggered = evidence.searchTriggered;
@@ -1267,7 +1267,7 @@ export async function collectRuns(
 ): Promise<CollectSummary> {
   const { endpointUrl, resolvedOutputDir, apiKey, timeoutMs } = validateOptions(options);
 
-  // 发起任何网络请求或创建目录前，先完整校验整份计划表
+  // Validate the entire plan sheet before making any network request or creating directories.
   const parsedRows = parseRuns(csv, "plan");
   validateNewSessionYes(parsedRows, "collect");
 
@@ -1319,7 +1319,7 @@ export async function collectMatrix(
 ): Promise<CollectSummary> {
   const { resolvedOutputDir, env, timeoutMs } = validateMatrixOptions(options);
 
-  // 发起任何网络请求或创建目录前，完整校验计划表、目标配置以及全部鉴权密钥
+  // Validate the plan sheet, target config, and all auth keys before making any network request or creating directories.
   const planRows = parseMatrixPlan(csv);
   const targets = parseMatrixTargets(targetsJson);
   const apiKeys = resolveTargetApiKeys(targets, env);
@@ -1366,7 +1366,7 @@ export async function probeTargets(
 
   const timeoutMs = validateTimeoutMs(rawTimeoutMs);
 
-  // 发起任何探测请求前，先完整校验全部目标配置
+  // Validate all target configs before sending any probe request.
   const targets = parseMatrixTargets(targetsJson);
   const items: ProbeItem[] = [];
 
@@ -1402,7 +1402,7 @@ export async function probeTargets(
       continue;
     }
 
-    // 探测阶段仅发送固定最小提示词，不依赖客户计划表，也不落盘任何文件
+    // Send only a fixed minimal prompt during probing without relying on a customer plan sheet or writing any files to disk.
     const promptText = target.search ? PROBE_SEARCH_PROMPT : PROBE_BASIC_PROMPT;
     const result = await executeProviderRun(
       effectiveProvider,

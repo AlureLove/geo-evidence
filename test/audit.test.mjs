@@ -176,7 +176,7 @@ describe("geo-evidence auditUrl", () => {
       const llms = findCheck(report, "llms-txt");
       assert.equal(llms.status, "pass");
 
-      // 确认只抓取目标 URL 和 3 个 origin 探测路径，未抓取 /pricing 或其他链接
+      // Verify only the target URL and 3 origin probe paths are fetched, without fetching /pricing or other links
       const requestedPaths = server.requests.map((r) => r.url).sort();
       assert.deepEqual(requestedPaths, [
         "/llms.txt",
@@ -240,7 +240,7 @@ describe("geo-evidence auditUrl", () => {
       assert.equal(report.target.redirectChain[0].status, 301);
       assert.equal(report.target.redirectChain[1].status, 302);
 
-      // 起始 origin 不应收到 robots/sitemap/llms 探测请求
+      // Initial origin must not receive robots/sitemap/llms probe requests
       assert.deepEqual(
         originServer.requests.map((r) => r.url),
         ["/old", "/mid"]
@@ -337,7 +337,7 @@ describe("geo-evidence auditUrl", () => {
 
     const fallbackServer = await startFixtureServer((req, res) => {
       if (req.url === "/robots.txt" || req.url === "/llms.txt") {
-        // 即使错误标为 text/plain，但正文是完整 HTML 文档也应识别为 HTML fallback
+        // Detect full HTML documents as HTML fallback even when mislabeled as text/plain
         res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
         res.end("<!DOCTYPE html><html><head><title>SPA</title></head><body><div id='root'></div></body></html>");
         return;

@@ -134,7 +134,7 @@ function getGroupDelta(
   baselineMetric: Metric | null,
   currentMetric: Metric | null
 ): number | null {
-  // 仅在整体可比且前后分母均有效时计算分组百分点差，避免误导性方向判断
+  // Compute grouped percentage-point deltas only when runs are comparable overall and both denominators are valid to avoid misleading direction signals.
   if (
     comparable !== true ||
     baselineMetric === null ||

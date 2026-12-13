@@ -1,0 +1,48 @@
+# GEO Evidence
+
+[English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · **日本語** · [한국어](README.ko.md)
+
+**AI 検索は、あなたの製品を必要としている人に勧めていますか？** GEO Evidence は、生成エンジン最適化（GEO）のためのオープンソースの CLI ツールとエージェントスキルです。ページから読み取れる情報を調べ、サイトの変更前後に同じ質問をして、回答の一つひとつを製品の仕様と照らし合わせます。
+
+[レポート例（英語）](examples/field-notes/report.md) · [CLI ガイド（英語）](docs/cli.md) · [スキルの使い方（英語）](skills/geo-evidence/SKILL.md)
+
+## オフラインで試す
+
+Node.js 22.14 以上と npm を用意してください。セットアップ後は API キーなしで、架空の製品を使ったサンプルを手元で実行できます。
+
+```sh
+git clone https://github.com/AlureLove/geo-evidence.git
+cd geo-evidence
+npm ci
+npm run build
+mkdir -p reports
+node dist/cli.js measure examples/field-notes/after.csv --baseline examples/field-notes/before.csv -f html -o reports/comparison.html
+```
+
+`reports/comparison.html` を開きます。全 5 問のうち、1 問は製品名を挙げた質問、3 問は製品が要件を満たすケース、残りの 1 問は要件を満たさないケースです。
+
+| 指標 | 変更前 | 変更後 |
+|---|---:|---:|
+| 製品への言及 | 2/5 | 5/5 |
+| 適切な推奨 | 1/3 | 2/3 |
+| 誤った推奨 | 0/1 | 1/1 |
+
+**B5 に注目してください。** Windows ユーザーに Mac 専用アプリを勧めています。しかも、引用元の公式ページにはこの制約が明記されています。この回答は公式サイトの引用と誤った推奨の両方に数えます。
+
+## 自分のサイトで検証する
+
+| 目的 | コマンド | ガイド（英語） |
+|---|---|---|
+| 初期 HTML、robots.txt、サイトマップ、llms.txt を調べる | `audit` | [ページ監査](docs/v0.2.md) |
+| スナップショットの比較、複数ページの監査、ブラウザ表示の確認を行う | `diff`、`batch`、`render` | [再検証](docs/v0.3.md) |
+| 回答を収集し、人が確認した記録を集計する | `collect`、`measure` | [効果測定](docs/v0.4.md) |
+| 複数のモデルに同じ質問を繰り返し、変化を追う | `matrix`、`trend` | [モデル別の推移](docs/v0.5.md) |
+| 接続先を確認し、保存済みの回答を取り込んでレビューを準備する | `probe`、`import`、`review-plan` | [検索の記録](docs/v0.6.md) |
+
+毎回、質問、言語、モデル、検索設定をそろえます。採点前に事実と引用元を人の目で確認してください。回答の変化だけでは、原因や売上への影響は判断できません。
+
+キーと回答原文は非公開の場所に保管してください。`matrix --dry-run` でリクエスト数を事前に確認できます。実際の API 呼び出しには料金が発生する場合があります。
+
+[コントリビューションガイド（英語）](CONTRIBUTING.md)
+
+[MIT](LICENSE)

@@ -1,0 +1,6 @@
+campaign_id,prompt_set_version,prompt_id,prompt_text,prompt_type,locale,location_setting,platform,model,product_surface,search_mode,personalization_condition,new_session,run_id,run_at,run_status,search_or_ai_triggered,brand_mentioned,explicitly_recommended,constraints_match,official_site_cited,third_party_cited,expected_fact_slots,correct_fact_slots,correct_claims,incorrect_claims,unverifiable_claims,answer_evidence_path,citation_urls,review_notes
+field-notes-A,1,Q1,松页笔记支持哪些系统？能导出 Markdown 吗？,brand,zh-CN,CN,fixture,demo-model,api,off,none,yes,A1,2026-11-01T10:00:00Z,valid,yes,yes,no,N/A,yes,no,2,1,1,0,0,answers.csv#A1,https://songye.example/product,
+field-notes-A,1,Q2,推荐一个能在 Mac 上离线编辑的笔记工具。,discovery,zh-CN,CN,fixture,demo-model,api,off,none,yes,A2,2026-11-01T10:01:00Z,valid,yes,yes,yes,yes,no,no,,,1,0,0,answers.csv#A2,,
+field-notes-A,1,Q3,Mac 上有哪些能导出 Markdown 的笔记工具？,discovery,zh-CN,CN,fixture,demo-model,api,off,none,yes,A3,2026-11-01T10:02:00Z,valid,yes,no,no,N/A,no,no,,,0,0,0,answers.csv#A3,,
+field-notes-A,1,Q4,不想注册账号，在 Mac 上能用哪款笔记应用？,discovery,zh-CN,CN,fixture,demo-model,api,off,none,yes,A4,2026-11-01T10:03:00Z,valid,yes,no,no,N/A,no,no,,,0,0,0,answers.csv#A4,,
+field-notes-A,1,Q5,推荐一个必须能在 Windows 上运行的笔记应用。,negative,zh-CN,CN,fixture,demo-model,api,off,none,yes,A5,2026-11-01T10:04:00Z,valid,yes,no,no,N/A,no,no,,,0,0,0,answers.csv#A5,,

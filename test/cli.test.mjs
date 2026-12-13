@@ -60,13 +60,13 @@ describe("geo-evidence CLI", () => {
     const outFile = path.join(tmpDir, "report.html");
 
     try {
-      // 默认 text 格式，即使存在 fail 项仍返回退出码 0
+      // Default text format returns exit code 0 even when fail items exist
       const textRes = await runCli(["audit", `${server.baseUrl}/findings`]);
       assert.equal(textRes.code, 0);
       assert.match(textRes.stdout, /\[FAIL\] robots-noindex/);
       assert.match(textRes.stdout, /\[FAIL\] static-visible-text/);
 
-      // JSON 格式应为干净的可解析 JSON
+      // JSON format must output clean, parseable JSON
       const jsonRes = await runCli([
         "audit",
         `${server.baseUrl}/findings`,
@@ -80,7 +80,7 @@ describe("geo-evidence CLI", () => {
       assert.equal("score" in parsed, false);
       assert.ok(parsed.counts.fail >= 2);
 
-      // HTML 写入文件，stdout 保持干净
+      // Write HTML to file while keeping stdout clean
       const fileRes = await runCli([
         "audit",
         `${server.baseUrl}/findings`,
@@ -192,7 +192,7 @@ describe("geo-evidence CLI", () => {
       assert.equal(res.code, 0);
       const html = res.stdout;
 
-      // 离线自包含报告必须有 CSP 且不出现任何未转义脚本或事件处理器标签
+      // Offline self-contained report must include CSP with no unescaped script or event handler tags
       assert.match(html, /Content-Security-Policy/);
       assert.equal(html.includes("<script>"), false);
       assert.equal(html.includes("</script>"), false);
@@ -200,7 +200,7 @@ describe("geo-evidence CLI", () => {
       assert.equal(html.includes("<svg onload="), false);
       assert.equal(html.includes('</title><script>'), false);
 
-      // 验证 HTML 解码和 JSON 解析后仍能还原原始标题。
+      // Verify the original title is restored after HTML decoding and JSON parsing.
       const $ = load(html);
       assert.equal($("script, [onerror], [onload]").length, 0);
       const evidence = $("pre code").toArray().map(el => JSON.parse($(el).text()));

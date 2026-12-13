@@ -2,15 +2,15 @@
   {
     "run_id": "A1",
     "run_at": "2026-11-01T10:00:00Z",
-    "answer": "松页笔记仅支持 macOS。导出格式我不确定。",
+    "answer": "Pineleaf Notes only runs on macOS. I am unsure about export formats.",
     "citation_urls": [
-      "https://songye.example/product"
+      "https://pineleaf.example/product"
     ],
     "search_or_ai_triggered": "yes"
   },
   {
     "run_id": "A2",
     "run_at": "2026-11-01T10:01:00Z",
-    "answer": "推荐松页笔记，可以在 Mac 上断网编辑。"
+    "answer": "I recommend Pineleaf Notes. You can edit offline on a Mac."
   }
 ]

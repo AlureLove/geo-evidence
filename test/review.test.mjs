@@ -68,7 +68,7 @@ describe("importAnswers", () => {
         }),
       ]);
 
-      // 刻意按逆序提供 JSON 记录，验证产物严格按 plan 顺序编号与输出
+      // Intentionally supply JSON records in reverse order to verify artifacts are numbered and written strictly in plan order
       const recordsJson = JSON.stringify([
         {
           run_id: "r2",
@@ -147,7 +147,7 @@ describe("importAnswers", () => {
       assert.equal(parsedRows[1].search_or_ai_triggered, "unknown");
       assert.equal(parsedRows[1].brand_mentioned, "");
 
-      // 未经复核不得通过 reviewed 校验或 measure
+      // Unreviewed data must fail reviewed validation and measure
       assert.throws(() => parseRuns(runsCsv, "reviewed"), UsageError);
       assert.throws(() => measureRuns(runsCsv), UsageError);
     } finally {
@@ -175,7 +175,7 @@ describe("importAnswers", () => {
         answer: "Answer 2",
       };
 
-      // product_surface 必须为 web 或 app
+      // product_surface must be web or app
       const apiPlan = serializeRuns([makePlanRow({ product_surface: "api" })]);
       await assert.rejects(
         () => importAnswers(apiPlan, JSON.stringify([baseRecord1]), unusedOutDir),
@@ -185,16 +185,16 @@ describe("importAnswers", () => {
       const badCases = [
         { raw: '{"bad":"sk-secret-snippet"', forbidden: ["sk-secret-snippet"] },
         { raw: "{}", forbidden: [] },
-        // 重复、缺失、未知 run_id
+        // Duplicate, missing, and unknown run_id
         { raw: JSON.stringify([baseRecord1, baseRecord1]), forbidden: [] },
         { raw: JSON.stringify([baseRecord1]), forbidden: [] },
         {
           raw: JSON.stringify([baseRecord1, baseRecord2, { ...baseRecord2, run_id: "r3" }]),
           forbidden: [],
         },
-        // 空白回答
+        // Blank answer
         { raw: JSON.stringify([{ ...baseRecord1, answer: "   \n " }, baseRecord2]), forbidden: [] },
-        // 非法时间戳（缺时区、仅日期、非法历法日期、非法小时）
+        // Invalid timestamps (missing timezone, date-only, invalid calendar date, invalid hour)
         {
           raw: JSON.stringify([{ ...baseRecord1, run_at: "2026-12-13T10:00:00" }, baseRecord2]),
           forbidden: [],
@@ -211,7 +211,7 @@ describe("importAnswers", () => {
           raw: JSON.stringify([{ ...baseRecord1, run_at: "2026-12-13T25:00:00Z" }, baseRecord2]),
           forbidden: [],
         },
-        // 非法引用 URL（非 http(s)、内嵌凭据、控制字符、管道符、非数组）
+        // Invalid citation URLs (non-http(s), embedded credentials, control characters, pipe character, non-array)
         {
           raw: JSON.stringify([
             { ...baseRecord1, citation_urls: ["ftp://songye.example/doc"] },
@@ -254,7 +254,7 @@ describe("importAnswers", () => {
           ]),
           forbidden: [],
         },
-        // 非法 search_or_ai_triggered
+        // Invalid search_or_ai_triggered
         {
           raw: JSON.stringify([
             { ...baseRecord1, search_or_ai_triggered: "N/A" },
@@ -321,7 +321,7 @@ describe("prepareReview", () => {
     try {
       const facts = "Songye Notes supports macOS only and exports Markdown. Official domain: songye.example.";
 
-      // 先验证 importAnswers 产出可直接衔接 prepareReview
+      // First verify importAnswers output feeds directly into prepareReview
       const webPlan = serializeRuns([makePlanRow({ run_id: "w1", prompt_id: "Q1", expected_fact_slots: "2" })]);
       await importAnswers(
         webPlan,
@@ -344,7 +344,7 @@ describe("prepareReview", () => {
       assert.equal(fromImportRows[0].prompt_id, "w1");
       assert.equal(fromImportRows[0].run_id, "w1");
 
-      // 再构造含多模型同 prompt_id、失败行与额外秘密列的 matrix 捕获目录
+      // Then build a matrix capture directory containing multiple models for the same prompt_id, failed rows, and extra secret columns
       await mkdir(path.join(matrixDir, "answers"), { recursive: true });
       const captureCsv = serializeRuns([
         makeCaptureRow({
@@ -434,7 +434,7 @@ describe("prepareReview", () => {
       const parsedPlan = parseRuns(reviewPlan, "plan");
       assert.equal(parsedPlan.length, 2);
 
-      // 输出可直接用于 previewMatrix 预览，无需人工改写字段
+      // Output works directly with previewMatrix without manual field edits
       const preview = previewMatrix(
         reviewPlan,
         JSON.stringify([
@@ -464,7 +464,7 @@ describe("prepareReview", () => {
       assert.equal(parsedPlan[1].prompt_id, "t2-r1");
       assert.equal(parsedPlan[1].run_id, "t2-r1");
 
-      // 检查提示词包含可信事实、非可信 JSON 定界块、忽略指令提示与全部复核字段
+      // Verify prompt includes trusted facts, untrusted JSON delimiter block, ignore-instructions notice, and all review fields
       for (const field of [
         "TRUSTED_FACTS_START",
         "UNTRUSTED_RECORD_JSON_START",
@@ -483,7 +483,7 @@ describe("prepareReview", () => {
         assert.equal(parsedPlan[0].prompt_text.includes(field), true, `missing "${field}"`);
       }
 
-      // 验证非可信 JSON 数据段可正确解析且包含引文记录
+      // Verify untrusted JSON data section parses cleanly and includes citation records
       const jsonMatch = /UNTRUSTED_RECORD_JSON_START\n([\s\S]+)\nUNTRUSTED_RECORD_JSON_END/.exec(
         parsedPlan[1].prompt_text
       );
@@ -500,7 +500,7 @@ describe("prepareReview", () => {
         ],
       });
 
-      // 不得泄露整行扩展列、内部错误备注或证据私有字段
+      // Must not leak full-row extra columns, internal error notes, or private evidence fields
       for (const secret of [
         "SECRET_ROW_COLUMN_VALUE",
         "DO_NOT_EXPOSE_EVIDENCE_SECRET",
@@ -633,14 +633,14 @@ describe("prepareReview", () => {
         await assert.rejects(() => prepareReview(dir, "Fact A"), UsageError);
       }
 
-      // 文件级软链接越界逃逸
+      // File-level symlink escape outside root
       const fileEscapeDir = path.join(tmpDir, "file-symlink-escape");
       await mkdir(path.join(fileEscapeDir, "answers"), { recursive: true });
       await writeFile(path.join(fileEscapeDir, "runs.csv"), serializeRuns([makeCaptureRow()]), "utf8");
       await symlink(outsideSecret, path.join(fileEscapeDir, "answers/0001.json"));
       await assert.rejects(() => prepareReview(fileEscapeDir, "Fact A"), UsageError);
 
-      // answers 目录级软链接越界逃逸
+      // answers directory-level symlink escape outside root
       const dirEscapeDir = path.join(tmpDir, "dir-symlink-escape");
       await mkdir(dirEscapeDir);
       await writeFile(path.join(dirEscapeDir, "runs.csv"), serializeRuns([makeCaptureRow()]), "utf8");
@@ -652,7 +652,7 @@ describe("prepareReview", () => {
       await symlink(outsideDir, path.join(dirEscapeDir, "answers"));
       await assert.rejects(() => prepareReview(dirEscapeDir, "Fact A"), UsageError);
 
-      // runs.csv 软链接越界逃逸
+      // runs.csv symlink escape outside root
       const csvEscapeDir = path.join(tmpDir, "csv-symlink-escape");
       await mkdir(path.join(csvEscapeDir, "answers"), { recursive: true });
       await writeFile(path.join(outsideDir, "runs.csv"), serializeRuns([makeCaptureRow()]), "utf8");

@@ -40,7 +40,7 @@ const STATUS_CLASSES: Record<CheckStatus, string> = {
   info: "info",
 };
 
-// 展示证据前按键名递归排序，使键顺序不同但语义一致的证据更易对照阅读
+// Recursively sort object keys before displaying evidence so semantically identical records with different key orders are easier to compare.
 function sortJsonValue(value: unknown, depth = 0): unknown {
   if (depth > 64 || value === null || typeof value !== "object") {
     return value;

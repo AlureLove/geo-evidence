@@ -84,13 +84,13 @@ describe("geo-evidence batch & v0.3 CLI", () => {
         assert.equal(item.report.target.status, 200);
       }
 
-      // 确认仅抓取清单内 URL 与 origin 探测路径，未自动发现页面内链接
+      // Verify only manifest URLs and origin probe paths are fetched, without auto-discovering in-page links
       assert.equal(
         server.requests.some((r) => r.url === "/unlisted-link"),
         false
       );
 
-      // 空清单与非法并发参数应抛出 UsageError
+      // Empty manifest and invalid concurrency parameters must throw UsageError
       await assert.rejects(() => auditBatch(""), UsageError);
       await assert.rejects(
         () => auditBatch("\uFEFF# only comments\r\n   \n"),
@@ -167,7 +167,7 @@ describe("geo-evidence batch & v0.3 CLI", () => {
         urls
       );
 
-      // 通过 CLI 再次验证 --concurrency 上限
+      // Re-verify the --concurrency upper limit via CLI
       maxInFlight = 0;
       await writeFile(urlsFile, listContent, "utf8");
       const cliRes = await runCli([
@@ -230,14 +230,14 @@ describe("geo-evidence batch & v0.3 CLI", () => {
     const partialOutHtml = path.join(tmpDir, "partial.html");
 
     try {
-      // 仅有检查 findings 时仍应返回退出码 0
+      // Still return exit code 0 when only check findings are present
       await writeFile(findingsFile, `${server.baseUrl}/findings\n`, "utf8");
       const findingsRes = await runCli(["batch", findingsFile]);
       assert.equal(findingsRes.code, 0);
       assert.match(findingsRes.stdout, /\[OK\] Line 1:/);
       assert.match(findingsRes.stdout, /\[FAIL\] robots-noindex/);
 
-      // 混合有效 URL、语法错误 URL、非 HTTP 协议、HTTP 500 与非 HTML 响应
+      // Mix valid URLs, malformed URLs, non-HTTP schemes, HTTP 500, and non-HTML responses
       await writeFile(
         mixedFile,
         [
@@ -288,7 +288,7 @@ describe("geo-evidence batch & v0.3 CLI", () => {
       assert.match(textRes.stdout, /\[OK\] Line 7:/);
       assert.match(textRes.stdout, /\[FAIL\] robots-noindex/);
 
-      // 部分失败时 --output 仍应完整落盘且 stdout 保持干净，退出码为 1
+      // On partial failure, --output must still flush completely with clean stdout and exit code 1
       const htmlFileRes = await runCli([
         "batch",
         mixedFile,
@@ -360,7 +360,7 @@ describe("geo-evidence batch & v0.3 CLI", () => {
     assert.match(helpRes.stdout, /geo-evidence diff <before\.json> <after\.json>/);
     assert.match(helpRes.stdout, /geo-evidence render <url>/);
 
-    // 验证各子命令默认参数与显式参数解析
+    // Verify default and explicit argument parsing for each subcommand
     assert.deepEqual(parseCliArgs(["batch", "urls.txt"]), {
       kind: "batch",
       inputPath: "urls.txt",
@@ -511,12 +511,12 @@ describe("geo-evidence batch & v0.3 CLI", () => {
       await link(beforeFile, beforeHardlink);
       await writeFile(malformedFile, "{ not valid json", "utf8");
 
-      // 空 URL 列表 -> exit 2
+      // Empty URL list -> exit 2
       const emptyRes = await runCli(["batch", emptyFile]);
       assert.equal(emptyRes.code, 2);
       assert.match(emptyRes.stderr, /Usage error:/);
 
-      // 不存在的 URL 文件 -> exit 1
+      // Missing URL file -> exit 1
       const missingRes = await runCli([
         "batch",
         path.join(tmpDir, "does-not-exist.txt"),
@@ -524,7 +524,7 @@ describe("geo-evidence batch & v0.3 CLI", () => {
       assert.equal(missingRes.code, 1);
       assert.match(missingRes.stderr, /Failed to read URL list/);
 
-      // batch 禁止覆盖输入文件（直接路径、相对路径、.. 路径、软链接、硬链接）
+      // batch must refuse to overwrite input files (direct path, relative path, .. path, symlink, hardlink)
       const batchOverwriteTargets = [
         urlsFile,
         path.relative(process.cwd(), urlsFile),
@@ -543,7 +543,7 @@ describe("geo-evidence batch & v0.3 CLI", () => {
         assert.equal(await readFile(urlsFile, "utf8"), originalUrls);
       }
 
-      // diff 禁止覆盖任一输入文件（直接路径、相对路径、.. 路径、软链接、硬链接）
+      // diff must refuse to overwrite any input file (direct path, relative path, .. path, symlink, hardlink)
       const diffOverwriteTargets = [
         beforeFile,
         path.relative(process.cwd(), afterFile),
@@ -569,7 +569,7 @@ describe("geo-evidence batch & v0.3 CLI", () => {
         assert.equal(await readFile(afterFile, "utf8"), originalAfter);
       }
 
-      // diff 畸形 JSON 或缺失文件 -> exit 1
+      // diff with malformed JSON or missing file -> exit 1
       const malformedRes = await runCli(["diff", malformedFile, afterFile]);
       assert.equal(malformedRes.code, 1);
       assert.match(malformedRes.stderr, /Malformed JSON file/);
@@ -582,7 +582,7 @@ describe("geo-evidence batch & v0.3 CLI", () => {
       assert.equal(missingDiffRes.code, 1);
       assert.match(missingDiffRes.stderr, /Failed to read JSON file/);
 
-      // batch 输出路径不可写 -> exit 1
+      // Unwritable batch output path -> exit 1
       const badOutPath = path.join(tmpDir, "no-such-dir", "out.json");
       const badOutRes = await runCli([
         "batch",

@@ -65,7 +65,7 @@ function makeThreeRoundFixture() {
     prompt_type: "negative",
   };
 
-  // 故意使用非字典序的 campaign_id，验证输出严格保留输入顺序
+  // Intentionally use non-lexicographical campaign_ids to verify output strictly preserves input order
   const round1 = toCsv([
     makeRow({
       ...disc,
@@ -293,7 +293,7 @@ describe("trendRuns", () => {
       ["round-c", "round-a", "round-b"]
     );
 
-    // 首轮没有上一轮，comparable 与 deltaPp 均为 null
+    // First round has no previous round, so comparable and deltaPp are both null
     assert.equal(report.overall[0].comparable, null);
     assert.equal(report.overall[0].deltaPp, null);
     assert.deepEqual(report.overall[0].warnings, []);
@@ -302,7 +302,7 @@ describe("trendRuns", () => {
     assert.equal(report.overall[0].summary.metrics.mention.rate, 0.5);
     assert.equal(report.overall[0].summary.metrics.accuracy.rate, 0.7);
 
-    // 第 2 轮相对第 1 轮的精确百分点差
+    // Exact percentage-point delta of round 2 relative to round 1
     assert.equal(report.overall[1].comparable, true);
     assert.deepEqual(report.overall[1].warnings, []);
     assert.deepEqual(report.overall[1].deltaPp, {
@@ -314,7 +314,7 @@ describe("trendRuns", () => {
       coverage: 10,
     });
 
-    // 第 3 轮相对第 2 轮的精确百分点差（含负值与 0）
+    // Exact percentage-point delta of round 3 relative to round 2 (including negative and 0 values)
     assert.equal(report.overall[2].comparable, true);
     assert.deepEqual(report.overall[2].warnings, []);
     assert.deepEqual(report.overall[2].deltaPp, {
@@ -326,7 +326,7 @@ describe("trendRuns", () => {
       coverage: 0,
     });
 
-    // 按 (platform, model) 独立拆分的系列
+    // Independent series grouped by (platform, model)
     assert.equal(report.models.length, 2);
     assert.equal(report.models[0].platform, "anthropic");
     assert.equal(report.models[0].model, "claude-3-7");
@@ -400,7 +400,7 @@ describe("trendRuns", () => {
       }),
     ]);
 
-    // r2 缺失 anthropic/claude-3-7，但新增 google/gemini-2
+    // r2 drops anthropic/claude-3-7 and adds google/gemini-2
     const r2 = toCsv([
       makeRow({
         campaign_id: "r2",
@@ -422,7 +422,7 @@ describe("trendRuns", () => {
       }),
     ]);
 
-    // r3 中 anthropic/claude-3-7 回归，google/gemini-2 消失
+    // r3 restores anthropic/claude-3-7 and drops google/gemini-2
     const r3 = toCsv([
       makeRow({
         campaign_id: "r3",
@@ -446,7 +446,7 @@ describe("trendRuns", () => {
 
     const report = trendRuns([r1, r2, r3]);
 
-    // overall 在 r2 和 r3 均因模型组合变化而不可比
+    // overall is non-comparable in both r2 and r3 due to model mix changes
     assert.equal(report.overall[0].comparable, null);
     assert.equal(report.overall[1].comparable, false);
     assert.equal(report.overall[1].deltaPp, null);
@@ -456,7 +456,7 @@ describe("trendRuns", () => {
     assert.equal(report.overall[2].comparable, false);
     assert.equal(report.overall[2].deltaPp, null);
 
-    // 保留所有出现过的模型为完整 3 轮序列
+    // Retain all models ever seen across the full 3-round series
     assert.equal(report.models.length, 3);
     const claude = report.models.find(
       (m) => m.platform === "anthropic" && m.model === "claude-3-7"
@@ -469,7 +469,7 @@ describe("trendRuns", () => {
     );
     assert.ok(claude && gemini && gpt);
 
-    // openai/gpt-4o 三轮连续存在，仍可独立对比并给出精确增量
+    // openai/gpt-4o appears in all 3 rounds, so it remains independently comparable with exact deltas
     assert.equal(gpt.points[1].comparable, true);
     assert.equal(gpt.points[1].deltaPp?.mention, 100);
     assert.equal(gpt.points[1].deltaPp?.officialCitation, 0);
@@ -477,7 +477,7 @@ describe("trendRuns", () => {
     assert.equal(gpt.points[2].deltaPp?.mention, 0);
     assert.equal(gpt.points[2].deltaPp?.officialCitation, 100);
 
-    // anthropic/claude-3-7 在 r2 缺失，r3 绝不跨过 r2 与 r1 对比
+    // anthropic/claude-3-7 is missing in r2, so r3 must never skip r2 to compare against r1
     assert.ok(claude.points[0].summary !== null);
     assert.equal(claude.points[1].summary, null);
     assert.equal(claude.points[1].comparable, null);
@@ -490,7 +490,7 @@ describe("trendRuns", () => {
       claude.points[2].warnings.some((w) => /previous adjacent round/.test(w))
     );
 
-    // google/gemini-2 仅出现在 r2
+    // google/gemini-2 appears only in r2
     assert.equal(gemini.points[0].summary, null);
     assert.ok(gemini.points[0].warnings.some((w) => /No runs/.test(w)));
     assert.ok(gemini.points[1].summary !== null);
@@ -566,7 +566,7 @@ describe("trendRuns", () => {
         brand_mentioned: "yes",
       }),
     ]);
-    // r3 时间早于 r2（含时区换算）
+    // r3 timestamp precedes r2 (accounting for timezone conversion)
     const r3 = toCsv([
       makeRow({
         campaign_id: "r3",
@@ -594,7 +594,7 @@ describe("trendRuns", () => {
   });
 
   it("suppresses deltas on incompatible conditions, mismatched repetitions, and incomplete run statuses", () => {
-    // 1. 执行条件变化（search_mode）
+    // 1. Execution condition changed (search_mode)
     const condR1 = toCsv([
       makeRow({
         campaign_id: "c1",
@@ -618,7 +618,7 @@ describe("trendRuns", () => {
     assert.equal(condReport.overall[1].deltaPp, null);
     assert.ok(condReport.overall[1].warnings.some((w) => /search_mode/.test(w)));
 
-    // 2. 每条件重复次数不等
+    // 2. Unequal repetitions per condition
     const repR1 = toCsv([
       makeRow({ campaign_id: "rep1", run_at: "2026-06-01T10:00:00Z", prompt_id: "p1", prompt_text: "P1", run_id: "a1" }),
       makeRow({ campaign_id: "rep1", run_at: "2026-06-01T10:01:00Z", prompt_id: "p1", prompt_text: "P1", run_id: "a2" }),
@@ -634,7 +634,7 @@ describe("trendRuns", () => {
     assert.equal(repReport.overall[1].deltaPp, null);
     assert.ok(repReport.overall[1].warnings.some((w) => /repetition/i.test(w)));
 
-    // 3. 中间轮次含非 valid 状态，导致相邻两次对比均不可比
+    // 3. Middle round contains non-valid status, making both adjacent comparisons non-comparable
     const incR1 = toCsv([
       makeRow({ campaign_id: "i1", run_at: "2026-06-01T10:00:00Z", run_id: "i1-1" }),
     ]);
@@ -653,7 +653,7 @@ describe("trendRuns", () => {
   });
 
   it("handles null denominators and per-metric unknown judgments accurately", () => {
-    // 仅有 discovery 题目，没有 negative / claims / fact slots，且 r2 的 recommendation 存在 unknown
+    // Only discovery prompts with no negative, claims, or fact slots, and r2 recommendation has unknown
     const r1 = toCsv([
       makeRow({
         campaign_id: "u1",
@@ -743,7 +743,7 @@ describe("trendRuns", () => {
     assert.throws(() => trendRuns([valid1, valid2, valid1]), UsageError);
     assert.throws(() => trendRuns([valid1, dupWithSpaces]), UsageError);
 
-    // 验证包含未复核完数据的计划表若 run_status=not_run 是合法 reviewed 行，但非法 reviewed 单元格会抛 UsageError
+    // Verify a plan with unreviewed rows is valid in reviewed mode when run_status=not_run, while invalid reviewed cells throw UsageError
     const invalidReviewed = toCsv([
       makeRow({
         campaign_id: "bad-rev",
@@ -847,12 +847,12 @@ describe("formatTrend", () => {
       assert.equal($("details.evidence-details").length, 3);
       assert.ok($(".warnings-panel li").length >= 1);
 
-      // 缺失模型单元格仅展示 MISSING 状态，不渲染条形图
+      // Missing model cells display only MISSING status without rendering a bar chart
       const anthropicCard = $(".model-card").first();
       assert.equal(anthropicCard.find("td.cell-missing").length, 6);
       assert.equal(anthropicCard.find("td.cell-missing .bar-track").length, 0);
 
-      // 无分母指标（wrongRecommendation/accuracy/coverage）显示 No denominator 且不绘制条形图
+      // Zero-denominator metrics (wrongRecommendation/accuracy/coverage) show No denominator without rendering a bar chart
       const openaiCard = $(".model-card").eq(1);
       assert.ok(openaiCard.find(".bar-track").length > 0);
       assert.ok(openaiCard.find(".bar-na").length > 0);
@@ -903,7 +903,7 @@ describe("formatTrend", () => {
     assert.ok($("body").text().includes(xssPayload));
     assert.ok($("body").text().includes(svgPayload));
 
-    // 非法格式或结构损坏的报告均抛出 UsageError
+    // Malformed or structurally corrupted reports throw UsageError
     assert.throws(() => formatTrend(report, "xml"), UsageError);
     assert.throws(() => formatTrend(null, "text"), UsageError);
     assert.throws(() => formatTrend({}, "json"), UsageError);

@@ -1,6 +1,6 @@
 {
   "name": "geo-evidence",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Audit webpages, collect model answers and measure mentions, recommendations and citations against verified facts.",
   "license": "MIT",
   "type": "module",
@@ -13,7 +13,8 @@
     "geo-evidence": "./dist/cli.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.*.md"
   ],
   "scripts": {
     "build": "tsc",

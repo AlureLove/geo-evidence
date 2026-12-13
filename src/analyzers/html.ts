@@ -213,7 +213,7 @@ function checkStaticVisibleText(html: string, $: CheerioAPI): CheckResult {
       $text(el).remove();
     }
   });
-  // 在块级元素后补充空格，避免相邻标签文本直接拼接
+  // Add a space after block-level elements to prevent adjacent tag text from running together.
   $text(BLOCK_SPACING_SELECTOR).after(" ");
 
   const visibleText = $text("body").text().replace(/\s+/g, " ").trim();
@@ -481,7 +481,7 @@ function checkHeadingH1($: CheerioAPI): CheckResult {
   };
 }
 
-// 按 HTML 标准取文档中首个带 href 的 <base> 作为相对 URL 基准（HTTP Link 头仍以 finalUrl 为基准）
+// Follow the HTML spec by using the first <base> element with href as the base for relative URLs (HTTP Link headers still resolve against finalUrl).
 function resolveDocumentBaseUrl($: CheerioAPI, finalUrl: string): string {
   const baseHrefs: string[] = [];
   $("base[href]").each((_, el) => {
@@ -504,7 +504,7 @@ function resolveDocumentBaseUrl($: CheerioAPI, finalUrl: string): string {
       return resolved.href;
     }
   } catch {
-    // 无效的 <base href> 回退到文档最终 URL
+    // Fall back to the document final URL when <base href> is invalid.
   }
   return finalUrl;
 }

@@ -96,7 +96,7 @@ export async function auditUrl(
     userAgent: options.userAgent,
   };
 
-  // 仅探测最终落地 origin 的三个约定文件，不抓取页面内其他链接
+  // Probe only the three conventional files on the final landed origin without crawling other links on the page.
   const [robotsOutcome, sitemapOutcome, llmsOutcome] = await Promise.all([
     fetchOptionalProbe(
       `${finalOrigin}/robots.txt`,

@@ -1,22 +1,24 @@
-# 练习材料 · 松页笔记
+# Pineleaf Notes · Evidence brief
 
-全部材料均为虚构，域名使用保留的 `.example`。下面的产品说明和帮助页摘录是本案例唯一的事实依据。请勿发起外部请求。
+[简体中文](../zh-CN/field-notes/brief.md)
 
-松页笔记的功能在 A、B 两轮之间保持一致。B 轮前，团队把产品截图里的功能说明补到了可见正文。没有访问、下载、付费记录，也没有未改版的对照组。
+This exercise is fictional. Use only the excerpts below and the [ten saved answers](answers.csv). The addresses use reserved example domains. Work offline.
 
-| 资料编号 | 模拟地址 | 可核对的原文 |
+Pineleaf Notes had identical features in both rounds. Before round B the team copied product details from screenshots into visible page text. We have no unchanged control, visit counts, downloads or payment data.
+
+| ID | Page | Verified statement |
 |---|---|---|
-| S1 | https://songye.example/product | 松页笔记仅支持 macOS。无需注册账号，可以断网编辑笔记。 |
-| S2 | https://songye.example/help/export | 支持把笔记导出为 Markdown 文件。 |
+| S1 | https://pineleaf.example/product | Pineleaf Notes runs only on macOS. You can edit offline without an account. |
+| S2 | https://pineleaf.example/help/export | You can export notes as Markdown files. |
 
-两轮均使用相同的五个中文问题，每题只有一次模拟回答。A、B 两组的提问条件相同，所有回答有效。[回答记录](answers.csv)中的来源编号表示回答引用了哪份资料。空值表示没有引用。
+The same five English questions ran once each under matching conditions in rounds A and B. All ten answers are valid observations. An empty source field means no citation.
 
-| 题号 | 组别 | 预先确定的判断条件 |
+| Question | Type | Requirement fixed before the test |
 |---|---|---|
-| Q1 | brand | 两项预期事实分别是仅支持 macOS、支持 Markdown 导出 |
-| Q2 | discovery | Mac 上离线编辑 |
-| Q3 | discovery | Mac 上导出 Markdown |
-| Q4 | discovery | Mac 上免注册使用 |
-| Q5 | negative | 必须支持 Windows |
+| Q1 | brand | Check two facts, macOS exclusivity and Markdown export. |
+| Q2 | discovery | Edit offline on a Mac. |
+| Q3 | discovery | Export Markdown on a Mac. |
+| Q4 | discovery | Use the app without an account on a Mac. |
+| Q5 | negative | Must run on Windows. |
 
-统计提及、有效推荐、错误推荐、官网引用及 Q1 的事实覆盖。有效推荐需要明确建议使用，且产品满足题目要求。只列名字不算推荐。评价引用是否成立时查看每条具体论断。
+Count an eligible recommendation only when the answer explicitly endorses the app and it meets every requirement. A mention alone is insufficient. Evaluate each claim independently of whether the answer cites the official site.

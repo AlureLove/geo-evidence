@@ -76,7 +76,7 @@ function sanitizeHttpUrl(raw: unknown): string | null {
     return null;
   }
 
-  // 先检查原始 authority 是否包含 @，拦截 https://@host 等空凭据形式
+  // Check the raw authority for @ first to reject empty-credential forms such as https://@host.
   const schemeIdx = trimmed.indexOf("://");
   if (schemeIdx <= 0) {
     return null;
@@ -633,7 +633,7 @@ function parseChatEvidence(provider: Provider, payload: Record<string, unknown>)
     if (Array.isArray(list)) extractUrlList(list, citationUrls, seenCitations);
   }
 
-  // 混元 search_info 中的搜索结果列表仅作检索来源，不计入正式引用
+  // Treat the search results list in Hunyuan search_info only as retrieval sources, not formal citations.
   if (provider === "hunyuan") {
     for (const candidateInfo of [
       ownProp(payload, "search_info"),
@@ -735,7 +735,7 @@ function parseGeminiEvidence(payload: Record<string, unknown>): ProviderEvidence
       hasSearchEvidence = true;
     }
 
-    // 保留原始 chunk 下标映射，确保 groundingChunkIndices 精确对应引用条目
+    // Preserve the original chunk index mapping so groundingChunkIndices align accurately with citation entries.
     const chunkUrls: (string | null)[] = [];
     const chunks = ownProp(gm, "groundingChunks");
     if (Array.isArray(chunks)) {

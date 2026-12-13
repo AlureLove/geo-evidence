@@ -419,7 +419,7 @@ function renderMetricCellHtml(
         ? `<span class="delta-muted">N/A</span>`
         : `<span class="pill pill-neutral">${escapeHtml(formatDeltaPp(delta))}</span>`;
 
-  // 独立水平条仅针对当轮有效率绘制，缺失点或无分母绝不连线或伪造柱体
+  // Draw standalone horizontal bars only for valid rates in the current round, never interpolating missing points or fabricating bars without a denominator.
   const barHtml =
     metric.rate !== null && Number.isFinite(metric.rate)
       ? `<div class="bar-track" role="img" aria-label="${escapeHtml(`${METRIC_LABELS[key]} ${rateText}`)}"><div class="bar-fill" style="width:${clampRatePercent(metric.rate)}%"></div></div>`
