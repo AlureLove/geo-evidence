@@ -4,6 +4,28 @@
 
 [English](README.md) · [查看示例报告](examples/field-notes/report.md) · [技能入口](skills/geo-evidence/SKILL.md)
 
+## 先用两轮回答复盘
+
+在仓库根目录使用 Node.js 22.14 或更高版本和 npm。这个虚构案例在安装依赖后可离线运行。
+
+```sh
+npm ci
+npm run build
+node dist/cli.js measure examples/field-notes/after.csv --baseline examples/field-notes/before.csv
+```
+
+松页笔记的提及率从 2/5 升到 5/5，有效推荐从 1/3 升到 2/3，但 B5 把仅支持 Mac 的产品推荐给了 Windows 用户。加上 `-f html -o results.html` 查看各项分子、分母和回答编号，或用 `-f json` 导出数据。
+
+自己的项目可以手工填写[记录表](skills/geo-evidence/assets/prompt-runs.csv)，也可用 `collect` 请求指定的兼容接口。先准备问题、模型名和完整接口地址。每行发起一次请求，可能产生费用。若需要鉴权，通过环境变量 `GEO_API_KEY` 提供令牌。
+
+```sh
+node dist/cli.js collect private/plan.csv --endpoint "$CHAT_ENDPOINT" -o private/round-b
+# 核对原始回答，在 runs.csv 中填写人工判定后再比较
+node dist/cli.js measure private/round-b/runs.csv --baseline private/round-a/runs.csv
+```
+
+详见 [v0.4 使用说明与验收标准](docs/v0.4.md)。只有 `collect` 发送问题。CSV 的地域和搜索条件仅供记录，API 的观测结果不能代表其他产品界面。
+
 ## 从源码运行单页审计
 
 准备 Node.js 22.14 或更高版本和 npm，在仓库根目录运行以下命令。把示例网址换成你有权检查的公开页面。
@@ -65,7 +87,7 @@ node dist/cli.js render https://example.com/ --wait-ms 1500 -f html -o reports/r
 | 改版前留基线 | 使用 $geo-evidence 根据真实产品限制设计品牌题、非品牌题和不适用场景。先定判定标准，再记录回答。 |
 | 效果复盘 | 使用 $geo-evidence 对比两轮记录，按平台和语言拆分。列出错误推荐、缺失证据和下一项值得尝试的改动。 |
 
-技能提供审计方法与记录模板。线上实测取决于助手能访问的网站、平台及数据。没有实测结果时，报告会标记未验证。项目不含托管爬虫、定时监测或付费模型接口。
+技能提供审计方法与记录模板。线上实测取决于可访问的网站、平台及数据。没有实测结果时，报告会标记未验证。项目不提供托管爬虫、定时监测或内置服务凭据。
 
 ## 数据放在哪里
 

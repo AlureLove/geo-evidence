@@ -6,6 +6,29 @@
 
 GEO stands for Generative Engine Optimization. This toolkit helps site owners and developers audit a site, prioritize changes, and review the evidence after launch. The skill and field guides are written in Chinese. You can ask for a report in your language.
 
+## Measure actual answers
+
+Start with the [sample answers](examples/field-notes/answers.csv) from a fictional notes app. From the repository root with Node.js 22.14+ and npm, run the offline example.
+
+```sh
+npm ci
+npm run build
+node dist/cli.js measure examples/field-notes/after.csv --baseline examples/field-notes/before.csv
+```
+
+The app went from 2/5 mentions to 5/5. Suitable recommendations rose from 1/3 to 2/3, but B5 recommended the app for an unsupported operating system. Add `-f html -o results.html` for a local report or `-f json` for structured results. Each rate includes the underlying counts and run IDs.
+
+For your own assessment, copy the [run sheet](skills/geo-evidence/assets/prompt-runs.csv) into a private directory. Record answers manually or collect them from a trusted endpoint that accepts a model and a single chat message. Replace the sample prompts and model first. Each row sends a request and may incur a charge. Supply a bearer token via `GEO_API_KEY` only if that endpoint requires one.
+
+```sh
+# Use a new output directory and set CHAT_ENDPOINT to the full endpoint URL.
+node dist/cli.js collect private/plan.csv --endpoint "$CHAT_ENDPOINT" -o private/round-b
+# Review the saved answers, then fill in the labels in runs.csv.
+node dist/cli.js measure private/round-b/runs.csv --baseline private/round-a/runs.csv
+```
+
+Only `collect` sends prompts. The endpoint receives the model name and prompt text. Local labels record the test conditions and do not configure search or location. Keep records of API calls separate from consumer product observations. See the [v0.4 workflow](docs/v0.4.md) for the CSV fields, interpretation and limits.
+
 ## Audit a page from source
 
 With Node.js 22.14+ and npm, run these commands from the repository root. Replace the example URL with a public page you can audit.

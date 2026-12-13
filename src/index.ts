@@ -1,4 +1,11 @@
 export { auditUrl, AUDIT_SCOPE_NOTE } from "./audit.js";
+export { collectRuns } from "./collect.js";
+export type { CollectOptions, CollectSummary } from "./collect.js";
+export { parseRuns, serializeRuns, RUN_COLUMNS } from "./runs.js";
+export type { RunRow } from "./runs.js";
+export { measureRuns } from "./measure.js";
+export type { MeasurementReport, Metric, MetricKey, Summary, Group } from "./measure.js";
+export { formatMeasurement } from "./formatters/measure.js";
 export { auditBatch, BATCH_SCHEMA_VERSION } from "./batch.js";
 export type { BatchItemResult, BatchReport } from "./batch.js";
 export { diffReports, DIFF_SCHEMA_VERSION } from "./diff.js";
