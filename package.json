@@ -1,6 +1,6 @@
 {
   "name": "geo-evidence",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Audit webpages, collect model answers and measure mentions, recommendations and citations against verified facts.",
   "license": "MIT",
   "type": "module",

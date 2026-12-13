@@ -83,6 +83,21 @@ export type ParsedCliCommand =
       inputPaths: string[];
       format: OutputFormat;
       outputPath: string | null;
+    }
+  | {
+      kind: "monitor";
+      inputPath: string;
+      historyDir: string;
+      concurrency: number;
+      failOnRegression: boolean;
+      format: OutputFormat;
+      outputPath: string | null;
+    }
+  | {
+      kind: "history";
+      historyDir: string;
+      format: OutputFormat;
+      outputPath: string | null;
     };
 
 type Subcommand =
@@ -96,7 +111,9 @@ type Subcommand =
   | "matrix"
   | "probe"
   | "measure"
-  | "trend";
+  | "trend"
+  | "monitor"
+  | "history";
 
 const VALID_COMMANDS = new Set<Subcommand>([
   "import",
@@ -110,6 +127,8 @@ const VALID_COMMANDS = new Set<Subcommand>([
   "probe",
   "measure",
   "trend",
+  "monitor",
+  "history",
 ]);
 const VALID_FORMATS = new Set<OutputFormat>(["text", "json", "html"]);
 
@@ -148,13 +167,17 @@ Usage:
   ${TOOL_NAME} probe --targets <targets.json> [--live] [--format text|json]
   ${TOOL_NAME} measure <reviewed.csv> [--baseline <old.csv>] [--format text|json|html] [--output <file>]
   ${TOOL_NAME} trend <oldest.csv> <next.csv> [more.csv ...] [--format text|json|html] [--output <file>]
+  ${TOOL_NAME} monitor <urls.txt> --history <dir> [--concurrency N] [--fail-on-regression] [--format text|json|html] [--output <file>]
+  ${TOOL_NAME} history <dir> [--format text|json|html] [--output <file>]
   ${TOOL_NAME} --help
   ${TOOL_NAME} --version
 
 Options:
   --format, -f <format>     Output format: text (default), json, html (probe: text|json; not supported for collect/matrix/import/review-plan)
   --output, -o <path>       Write a report or new review plan, or use a new directory for collect/matrix/import (not supported for probe)
-  --concurrency <N>         (batch) Max concurrent audits: integer 1..8 (default: 3)
+  --concurrency <N>         (batch/monitor) Max concurrent audits: integer 1..8 (default: 3)
+  --history <dir>           (monitor) Required history directory for timestamped run snapshots
+  --fail-on-regression      (monitor) Exit with code 1 when the latest round has comparable check regressions
   --wait-ms <N>             (render) Extra wait time in ms: integer 0..10000 (default: 1000)
   --browser-path <path>     (render) Explicit Chromium/Chrome executable path
   --endpoint <url>          (collect) Required HTTP(S) endpoint URL (reads GEO_API_KEY from env)
@@ -166,8 +189,8 @@ Options:
   --version, -v             Show tool version
 
 Exit codes:
-  0  Completed (even if audits, diffs, measure, or trend reports have findings, regressions, or noncomparable rounds)
-  1  Request, I/O, validation, malformed input file, runtime error, or any failed/missing/skipped item in batch/collect/matrix/probe
+  0  Completed (even if audits, diffs, measure, trend, or history reports have findings, regressions, noncomparable rounds, or past fetch errors)
+  1  Request, I/O, validation, malformed input file, runtime error, any failed/missing/skipped item in batch/collect/matrix/probe/monitor, or latest comparable regression with monitor --fail-on-regression
   2  CLI usage, argument, or unsafe output overwrite error
 `;
 }
@@ -191,7 +214,7 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
   const rawCommand = argv[0] ?? "";
   if (!VALID_COMMANDS.has(rawCommand as Subcommand)) {
     throw new UsageError(
-      `Unknown command "${rawCommand}". Expected one of: import, review-plan, audit, batch, diff, render, collect, matrix, probe, measure, trend. Run "${TOOL_NAME} --help" for usage.`
+      `Unknown command "${rawCommand}". Expected one of: import, review-plan, audit, batch, diff, render, collect, matrix, probe, measure, trend, monitor, history. Run "${TOOL_NAME} --help" for usage.`
     );
   }
   const command = rawCommand as Subcommand;
@@ -199,6 +222,8 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
   let format: OutputFormat = "text";
   let outputPath: string | null = null;
   let concurrency = DEFAULT_BATCH_CONCURRENCY;
+  let historyDir: string | null = null;
+  let failOnRegression = false;
   let waitMs = DEFAULT_RENDER_WAIT_MS;
   let browserPath: string | null = null;
   let endpoint: string | null = null;
@@ -306,9 +331,9 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
     }
 
     if (arg === "--concurrency") {
-      if (command !== "batch") {
+      if (command !== "batch" && command !== "monitor") {
         throw new UsageError(
-          `Option --concurrency is only supported for the "batch" command.`
+          `Option --concurrency is only supported for the "batch" and "monitor" commands.`
         );
       }
       const next = argv[i + 1];
@@ -328,9 +353,9 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
     }
 
     if (arg.startsWith("--concurrency=")) {
-      if (command !== "batch") {
+      if (command !== "batch" && command !== "monitor") {
         throw new UsageError(
-          `Option --concurrency is only supported for the "batch" command.`
+          `Option --concurrency is only supported for the "batch" and "monitor" commands.`
         );
       }
       const value = arg.slice("--concurrency=".length);
@@ -340,6 +365,45 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
         MIN_BATCH_CONCURRENCY,
         MAX_BATCH_CONCURRENCY
       );
+      continue;
+    }
+
+    if (arg === "--history") {
+      if (command !== "monitor") {
+        throw new UsageError(
+          `Option --history is only supported for the "monitor" command.`
+        );
+      }
+      const next = argv[i + 1];
+      if (!next || next.startsWith("-") || next.trim().length === 0) {
+        throw new UsageError("Option --history requires a non-empty directory path.");
+      }
+      i++;
+      historyDir = next;
+      continue;
+    }
+
+    if (arg.startsWith("--history=")) {
+      if (command !== "monitor") {
+        throw new UsageError(
+          `Option --history is only supported for the "monitor" command.`
+        );
+      }
+      const value = arg.slice("--history=".length);
+      if (value.trim().length === 0) {
+        throw new UsageError("Option --history requires a non-empty directory path.");
+      }
+      historyDir = value;
+      continue;
+    }
+
+    if (arg === "--fail-on-regression") {
+      if (command !== "monitor") {
+        throw new UsageError(
+          `Option --fail-on-regression is only supported for the "monitor" command.`
+        );
+      }
+      failOnRegression = true;
       continue;
     }
 
@@ -785,6 +849,64 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
       return {
         kind: "trend",
         inputPaths: [...positionals],
+        format,
+        outputPath,
+      };
+    }
+
+    case "monitor": {
+      if (positionals.length === 0) {
+        throw new UsageError(
+          `Missing <urls.txt> argument. Run "${TOOL_NAME} --help" for usage.`
+        );
+      }
+      if (positionals.length > 1) {
+        throw new UsageError(
+          `Unexpected extra argument "${positionals[1]}". Provide exactly one <urls.txt> file.`
+        );
+      }
+      const inputPath = positionals[0] ?? "";
+      if (inputPath.trim().length === 0) {
+        throw new UsageError(
+          `Missing <urls.txt> argument. Run "${TOOL_NAME} --help" for usage.`
+        );
+      }
+      if (historyDir === null || historyDir.trim().length === 0) {
+        throw new UsageError(
+          `Missing required option --history <dir> for the "monitor" command.`
+        );
+      }
+      return {
+        kind: "monitor",
+        inputPath,
+        historyDir,
+        concurrency,
+        failOnRegression,
+        format,
+        outputPath,
+      };
+    }
+
+    case "history": {
+      if (positionals.length === 0) {
+        throw new UsageError(
+          `Missing <dir> argument. Run "${TOOL_NAME} --help" for usage.`
+        );
+      }
+      if (positionals.length > 1) {
+        throw new UsageError(
+          `Unexpected extra argument "${positionals[1]}". Provide exactly one history directory.`
+        );
+      }
+      const targetHistoryDir = positionals[0] ?? "";
+      if (targetHistoryDir.trim().length === 0) {
+        throw new UsageError(
+          `Missing <dir> argument. Run "${TOOL_NAME} --help" for usage.`
+        );
+      }
+      return {
+        kind: "history",
+        historyDir: targetHistoryDir,
         format,
         outputPath,
       };

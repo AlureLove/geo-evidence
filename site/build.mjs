@@ -7,7 +7,7 @@ const DIST_DIR = path.join(SITE_DIR, "dist");
 const DEFAULT_ORIGIN = "http://localhost:8787";
 const REPO_URL = "https://github.com/AlureLove/geo-evidence";
 const BLOB_URL = `${REPO_URL}/blob/main`;
-const APP_VERSION = "0.7.0";
+const APP_VERSION = "0.8.0";
 
 const LOCALES = [
   {
@@ -677,10 +677,13 @@ ${buildHead({ origin, locale, t, isNotFound: false })}
               <li><code class="cmd-chip">diff</code></li>
               <li><code class="cmd-chip">batch</code></li>
               <li><code class="cmd-chip">render</code></li>
+              <li><code class="cmd-chip">monitor</code></li>
+              <li><code class="cmd-chip">history</code></li>
             </ul>
             <ul class="inline-links step-links" role="list">
               <li><a class="doc-link" href="${BLOB_URL}/docs/v0.2.md">${escapeHtml(t.workflow_step1_link_a)}</a></li>
               <li><a class="doc-link" href="${BLOB_URL}/docs/v0.3.md">${escapeHtml(t.workflow_step1_link_b)}</a></li>
+              <li><a class="doc-link" href="${BLOB_URL}/docs/v0.8.md">${escapeHtml(t.workflow_step1_link_c)}</a></li>
             </ul>
           </li>
 
@@ -892,6 +895,7 @@ ${siteList}
 - [Multiple models guide](${BLOB_URL}/docs/v0.5.md)
 - [Search evidence guide](${BLOB_URL}/docs/v0.6.md)
 - [Public self-test protocol](${BLOB_URL}/docs/v0.7.md)
+- [Page monitoring guide](${BLOB_URL}/docs/v0.8.md)
 - [Public self-test plan](${BLOB_URL}/examples/self-test/plan.csv)
 - [Pineleaf Notes report](${BLOB_URL}/examples/field-notes/report.md)
 - [Pineleaf Notes brief](${BLOB_URL}/examples/field-notes/brief.md)
