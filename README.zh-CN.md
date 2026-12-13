@@ -4,6 +4,25 @@
 
 [English](README.md) · [查看示例报告](examples/field-notes/report.md) · [技能入口](skills/geo-evidence/SKILL.md)
 
+## 从源码运行单页审计
+
+准备 Node.js 22.14 或更高版本和 npm，在仓库根目录运行以下命令。把示例网址换成你有权检查的公开页面。
+
+```sh
+npm ci
+npm run build
+node dist/cli.js audit https://example.com/
+mkdir -p reports
+node dist/cli.js audit https://example.com/ --format json --output reports/before.json
+node dist/cli.js audit https://example.com/ --format html --output reports/review.html
+```
+
+每次命令都会重新请求网页，跟随跳转，并在最终站点检查 `/robots.txt`、`/sitemap.xml` 和 `/llms.txt`。工具读取初始 HTML，不执行页面脚本，也不沿正文链接爬站。站点地图可能位于其他路径。即使可选的 `llms.txt` 存在，也无法据此确认平台会使用它。
+
+省略 `--output` 可将报告送入管道。退出码 `0` 表示审计完成，报告仍可能包含问题。退出码 `1` 表示主页面请求、内容类型或写入失败，`2` 表示参数有误。报告可能包含网址和网页片段，请保存在私有目录。
+
+改版后将 JSON 输出路径换成 `reports/after.json`，按检查编号对照前后证据。要判断实际推荐有没有变化，再按[测量方法](skills/geo-evidence/references/measurement.md)对照两轮回答。运行 `npm test` 可用本地样例验证命令。详见 [v0.2 开发计划与验收标准](docs/v0.2.md)。
+
 ## 先试一个案例
 
 一家虚构的笔记应用，改版前出现在 5 条回答中的 2 条，改版后出现在全部 5 条里。新出现的推荐中有一条会误导用户。
