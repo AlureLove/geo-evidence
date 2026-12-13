@@ -27,17 +27,17 @@ Open `reports/comparison.html`. The five questions include one brand question, t
 | Suitable recommendation | 1/3 | 2/3 |
 | Incorrect recommendation | 0/1 | 1/1 |
 
-**Look at B5.** The answer recommends a Mac-only app to a Windows user and cites the official page that lists the restriction. A citation counts even when the answer gets the fact wrong.
+**Look at B5.** The answer recommends a Mac-only app to a Windows user and cites the official page that lists the restriction. It counts as both an official citation and an incorrect recommendation.
 
 ## Test your own site
 
 | Goal | Commands | Guide |
 |---|---|---|
-| Inspect initial HTML, robots.txt, sitemaps and llms.txt | `audit` | [Page audit](docs/v0.2.md) |
-| Compare snapshots, audit a list or check browser rendering | `diff`, `batch`, `render` | [Retesting](docs/v0.3.md) |
-| Collect answers and score reviewed records | `collect`, `measure` | [Measurement](docs/v0.4.md) |
+| Inspect initial HTML, robots.txt, sitemap.xml and llms.txt | `audit` | [Page audit](docs/v0.2.md) |
+| Compare snapshots, audit a list or compare the document response with the rendered DOM | `diff`, `batch`, `render` | [Retesting](docs/v0.3.md) |
+| Collect answers and score human-reviewed records | `collect`, `measure` | [Measurement](docs/v0.4.md) |
 | Repeat questions across models and track changes | `matrix`, `trend` | [Multiple models](docs/v0.5.md) |
-| Check endpoints, import saved answers and prepare a review | `probe`, `import`, `review-plan` | [Search evidence](docs/v0.6.md) |
+| Validate config with optional live checks, import manually saved observations and prepare review prompts | `probe`, `import`, `review-plan` | [Search evidence](docs/v0.6.md) |
 
 Keep questions, language, model and search settings fixed between rounds. Verify claims and citations by hand before scoring. A change in answers alone cannot establish what caused it or how sales changed.
 
