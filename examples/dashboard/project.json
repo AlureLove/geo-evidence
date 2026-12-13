@@ -1,0 +1,37 @@
+{
+  "title": "GEO Evidence Sample Dashboard (Fictional)",
+  "projects": [
+    {
+      "id": "pineleaf-notes",
+      "name": "Pineleaf Notes (Fictional)",
+      "site": "https://pineleaf.example",
+      "rounds": [
+        {
+          "csv": "../field-notes/before.csv",
+          "label": "Round A",
+          "date": "2026-11-01"
+        },
+        {
+          "csv": "../field-notes/after.csv",
+          "label": "Round B",
+          "date": "2026-11-08"
+        }
+      ],
+      "events": [
+        {
+          "date": "2026-11-04",
+          "title": "Published product facts as visible HTML text",
+          "detail": "Fictional fixture edit: moved macOS-only requirement, offline editing without an account, and Markdown export details from screenshots into visible page copy before Round B."
+        },
+        {
+          "date": "2026-11-08",
+          "title": "Completed Round B manual review",
+          "detail": "Fictional fixture review: logged 5/5 product mentions and flagged B5 as an incorrect Windows recommendation even though it cited the official product page."
+        }
+      ],
+      "analytics": "analytics.csv",
+      "activity": "activity.csv",
+      "competitors": "competitors.csv"
+    }
+  ]
+}

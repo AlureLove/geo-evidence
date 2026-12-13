@@ -4,7 +4,7 @@
 
 **Does AI search recommend your product to the right people?** GEO Evidence ([AlureLove/geo-evidence](https://github.com/AlureLove/geo-evidence)) is an open-source Node.js CLI and Agent Skill for generative engine optimization (GEO). It compares page snapshots and manually reviewed model answers against verified product facts without automatic grading. Human review of claims and citations is required before computing metrics. Released under the [MIT](LICENSE) license, it permits modification and redistribution while retaining copyright and permission notices. It requires Node.js 22.14+ and runs its offline demo locally after setup with no API key.
 
-[Website](https://geo-evidence-y1u.pages.dev/) · [API vs manual guide](https://geo-evidence-y1u.pages.dev/guides/api-vs-manual/) · [Page audit guide](https://geo-evidence-y1u.pages.dev/guides/page-audit/) · [Visibility baseline guide](https://geo-evidence-y1u.pages.dev/guides/visibility-baseline/) · [Gemini baseline article](docs/gemini-baseline.md) · [Example report](examples/field-notes/report.md) · [CLI guide](docs/cli.md) · [Agent skill](skills/geo-evidence/SKILL.md)
+[Website](https://geo-evidence-y1u.pages.dev/) · [API vs manual guide](https://geo-evidence-y1u.pages.dev/guides/api-vs-manual/) · [Page audit guide](https://geo-evidence-y1u.pages.dev/guides/page-audit/) · [Visibility baseline guide](https://geo-evidence-y1u.pages.dev/guides/visibility-baseline/) · [Local dashboard](docs/dashboard.md) · [Gemini baseline article](docs/gemini-baseline.md) · [Example report](examples/field-notes/report.md) · [CLI guide](docs/cli.md) · [Agent skill](skills/geo-evidence/SKILL.md)
 
 ## Try it offline
 
@@ -29,6 +29,15 @@ Open `reports/comparison.html`. The five questions include one brand question, t
 
 **Look at B5.** The answer recommends a Mac-only app to a Windows user and cites the official page that lists the restriction. It counts as both an official citation and an incorrect recommendation.
 
+To preview the offline single-file local dashboard with the same fictional Pineleaf Notes rounds plus sample analytics, pseudonymized activity, and events (no network required after setup):
+
+```sh
+mkdir -p reports
+node dashboard/cli.mjs build --config examples/dashboard/project.json --out reports/dashboard.html --as-of 2026-11-14
+```
+
+Open `reports/dashboard.html` locally; do not publish generated dashboards. See the [local dashboard guide](docs/dashboard.md).
+
 ## Test your own site
 
 | Goal | Commands | Guide |
@@ -41,6 +50,7 @@ Open `reports/comparison.html`. The five questions include one brand question, t
 | Save timestamped crawl snapshots for a URL list and replay technical changes offline | `monitor`, `history` | [Crawl monitoring](docs/v0.8.md) |
 | Estimate planned requests and USD costs offline before running a model matrix | `matrix --budget` | [Matrix budget](docs/v0.9.md) |
 | Measure manually imported web observations separately from API rounds and review both site workflows | `import`, `measure` | [API vs manual](docs/v0.10.md) |
+| Build a private offline multi-project dashboard from reviewed rounds, audits, optional CSVs and opt-in GitHub snapshots | `geo-dashboard sync`, `geo-dashboard build` | [Local dashboard](docs/dashboard.md) |
 
 Keep questions, language, model and search settings fixed between rounds. Verify claims and citations by hand before scoring. A change in answers alone cannot establish what caused it or how sales changed.
 
