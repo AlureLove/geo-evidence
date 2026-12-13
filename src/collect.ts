@@ -6,6 +6,21 @@ import { UsageError } from "./types.js";
 
 const DEFAULT_TIMEOUT_MS = 60_000;
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024; // 2 MiB
+const MATRIX_KEY_ENV_PATTERN = /^GEO_[A-Z0-9_]+_API_KEY$/;
+const CONTROL_CHAR_PATTERN = /[\u0000-\u001F\u007F-\u009F]/;
+const ALLOWED_MATRIX_TARGET_KEYS = new Set(["platform", "model", "endpoint", "keyEnv"]);
+const LITERAL_KEY_FIELD_NAMES = new Set([
+  "apikey",
+  "api_key",
+  "api-key",
+  "x-api-key",
+  "key",
+  "secret",
+  "token",
+  "access_token",
+  "authorization",
+  "bearer",
+]);
 
 export interface CollectOptions {
   endpoint: string;
@@ -18,6 +33,36 @@ export interface CollectSummary {
   total: number;
   succeeded: number;
   failed: number;
+}
+
+export interface MatrixTargetPreview {
+  platform: string;
+  model: string;
+  requests: number;
+}
+
+export interface MatrixPreview {
+  total: number;
+  targets: MatrixTargetPreview[];
+}
+
+export interface CollectMatrixOptions {
+  outputDir: string;
+  env?: NodeJS.ProcessEnv;
+  timeoutMs?: number;
+}
+
+interface ValidatedMatrixTarget {
+  platform: string;
+  model: string;
+  endpointUrl: URL;
+  keyEnv: string | undefined;
+}
+
+interface PlannedExecution {
+  row: RunRow;
+  endpointUrl: URL;
+  apiKey: string | undefined;
 }
 
 interface CallSuccess {
@@ -56,6 +101,9 @@ function isLoopbackHost(hostname: string): boolean {
 function validateEndpointUrl(raw: string): URL {
   if (typeof raw !== "string" || raw.trim().length === 0) {
     throw new UsageError("Endpoint URL is required.");
+  }
+  if (CONTROL_CHAR_PATTERN.test(raw)) {
+    throw new UsageError("Endpoint URL must not contain control characters.");
   }
 
   const trimmed = raw.trim();
@@ -101,6 +149,34 @@ function validateEndpointUrl(raw: string): URL {
   );
 }
 
+function validateOutputDir(outputDir: unknown): string {
+  if (typeof outputDir !== "string" || outputDir.trim().length === 0) {
+    throw new UsageError("Output directory is required.");
+  }
+  return path.resolve(outputDir);
+}
+
+function validateTimeoutMs(rawTimeoutMs: unknown): number {
+  const timeoutMs = rawTimeoutMs === undefined ? DEFAULT_TIMEOUT_MS : rawTimeoutMs;
+  if (typeof timeoutMs !== "number" || !Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+    throw new UsageError("timeoutMs must be a positive finite number.");
+  }
+  return timeoutMs;
+}
+
+function validateApiKeyValue(raw: unknown, label: string): string {
+  if (typeof raw !== "string" || raw.trim().length === 0) {
+    throw new UsageError(`${label} must be a non-empty string.`);
+  }
+  if (raw.includes("\r") || raw.includes("\n")) {
+    throw new UsageError(`${label} must not contain newline characters.`);
+  }
+  if (CONTROL_CHAR_PATTERN.test(raw)) {
+    throw new UsageError(`${label} must not contain control characters.`);
+  }
+  return raw;
+}
+
 function validateOptions(options: CollectOptions): {
   endpointUrl: URL;
   resolvedOutputDir: string;
@@ -112,33 +188,259 @@ function validateOptions(options: CollectOptions): {
   }
 
   const endpointUrl = validateEndpointUrl(options.endpoint);
-
-  if (typeof options.outputDir !== "string" || options.outputDir.trim().length === 0) {
-    throw new UsageError("Output directory is required.");
-  }
-
-  let apiKey: string | undefined;
-  if (options.apiKey !== undefined) {
-    if (typeof options.apiKey !== "string" || options.apiKey.trim().length === 0) {
-      throw new UsageError("API key must be a non-empty string when provided.");
-    }
-    if (options.apiKey.includes("\r") || options.apiKey.includes("\n")) {
-      throw new UsageError("API key must not contain newline characters.");
-    }
-    apiKey = options.apiKey;
-  }
-
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  if (typeof timeoutMs !== "number" || !Number.isFinite(timeoutMs) || timeoutMs <= 0) {
-    throw new UsageError("timeoutMs must be a positive finite number.");
-  }
+  const resolvedOutputDir = validateOutputDir(options.outputDir);
+  const apiKey =
+    options.apiKey !== undefined ? validateApiKeyValue(options.apiKey, "API key") : undefined;
+  const timeoutMs = validateTimeoutMs(options.timeoutMs);
 
   return {
     endpointUrl,
-    resolvedOutputDir: path.resolve(options.outputDir),
+    resolvedOutputDir,
     apiKey,
     timeoutMs,
   };
+}
+
+function validateMatrixOptions(options: CollectMatrixOptions): {
+  resolvedOutputDir: string;
+  env: NodeJS.ProcessEnv;
+  timeoutMs: number;
+} {
+  if (!isPlainObject(options)) {
+    throw new UsageError("Matrix collect options are required.");
+  }
+
+  const resolvedOutputDir = validateOutputDir(options.outputDir);
+  const timeoutMs = validateTimeoutMs(options.timeoutMs);
+
+  let env: NodeJS.ProcessEnv;
+  if (options.env === undefined) {
+    env = process.env;
+  } else {
+    if (!isPlainObject(options.env)) {
+      throw new UsageError("Environment map must be an object when provided.");
+    }
+    env = options.env;
+  }
+
+  return {
+    resolvedOutputDir,
+    env,
+    timeoutMs,
+  };
+}
+
+function validateNewSessionYes(rows: RunRow[], commandName: "collect" | "matrix"): void {
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (row === undefined) {
+      continue;
+    }
+    const newSession = row.new_session ?? "";
+    if (newSession !== "yes") {
+      throw new UsageError(
+        `Row ${i + 2} (run_id="${row.run_id ?? ""}"): ${commandName} requires new_session="yes", got "${newSession}".`
+      );
+    }
+  }
+}
+
+function validateMatrixLabel(
+  entry: Record<string, unknown>,
+  field: "platform" | "model",
+  targetLabel: string
+): string {
+  const raw = hasOwn(entry, field) ? entry[field] : undefined;
+  if (typeof raw !== "string") {
+    throw new UsageError(`${targetLabel}: "${field}" must be a non-empty string.`);
+  }
+  if (CONTROL_CHAR_PATTERN.test(raw)) {
+    throw new UsageError(`${targetLabel}: "${field}" must not contain control characters.`);
+  }
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    throw new UsageError(`${targetLabel}: "${field}" must be a non-empty string.`);
+  }
+  return trimmed;
+}
+
+function parseMatrixTargets(targetsJson: string): ValidatedMatrixTarget[] {
+  if (typeof targetsJson !== "string") {
+    throw new UsageError("Targets JSON must be a string.");
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(targetsJson);
+  } catch {
+    // 不透传 JSON.parse 原始错误信息，避免回显包含凭据或 URL 的文本片段
+    throw new UsageError("Targets JSON is not valid JSON.");
+  }
+
+  if (!Array.isArray(parsed) || parsed.length === 0) {
+    throw new UsageError("Targets JSON must be a non-empty JSON array.");
+  }
+
+  const targets: ValidatedMatrixTarget[] = [];
+  const seenPairs = new Set<string>();
+
+  for (let i = 0; i < parsed.length; i++) {
+    const entry: unknown = parsed[i];
+    const targetLabel = `Target ${i + 1}`;
+    if (!isPlainObject(entry)) {
+      throw new UsageError(`${targetLabel} must be a JSON object.`);
+    }
+
+    for (const key of Object.keys(entry)) {
+      if (!ALLOWED_MATRIX_TARGET_KEYS.has(key)) {
+        if (LITERAL_KEY_FIELD_NAMES.has(key.toLowerCase())) {
+          throw new UsageError(
+            `${targetLabel}: literal API keys are not allowed; use "keyEnv" instead.`
+          );
+        }
+        throw new UsageError(`${targetLabel}: contains an unsupported property.`);
+      }
+    }
+
+    const platform = validateMatrixLabel(entry, "platform", targetLabel);
+    const model = validateMatrixLabel(entry, "model", targetLabel);
+    const pairKey = JSON.stringify([platform, model]);
+    if (seenPairs.has(pairKey)) {
+      throw new UsageError(`${targetLabel}: duplicate (platform, model) target.`);
+    }
+    seenPairs.add(pairKey);
+
+    const rawEndpoint = hasOwn(entry, "endpoint") ? entry.endpoint : undefined;
+    if (typeof rawEndpoint !== "string") {
+      throw new UsageError(`${targetLabel}: Endpoint URL is required.`);
+    }
+
+    let endpointUrl: URL;
+    try {
+      endpointUrl = validateEndpointUrl(rawEndpoint);
+    } catch (err) {
+      if (err instanceof UsageError) {
+        throw new UsageError(`${targetLabel}: ${err.message}`);
+      }
+      throw err;
+    }
+
+    let keyEnv: string | undefined;
+    if (hasOwn(entry, "keyEnv") && entry.keyEnv !== undefined) {
+      const rawKeyEnv = entry.keyEnv;
+      if (typeof rawKeyEnv !== "string" || !MATRIX_KEY_ENV_PATTERN.test(rawKeyEnv)) {
+        throw new UsageError(
+          `${targetLabel}: "keyEnv" must match /^GEO_[A-Z0-9_]+_API_KEY$/.`
+        );
+      }
+      keyEnv = rawKeyEnv;
+    }
+
+    targets.push({ platform, model, endpointUrl, keyEnv });
+  }
+
+  return targets;
+}
+
+function parseMatrixPlan(csv: string): RunRow[] {
+  const parsedRows = parseRuns(csv, "plan");
+  validateNewSessionYes(parsedRows, "matrix");
+
+  const firstRow = parsedRows[0];
+  if (firstRow === undefined) {
+    throw new UsageError("CSV contains a header row but no data rows.");
+  }
+
+  const expectedCampaign = firstRow.campaign_id ?? "";
+  const expectedPromptSetVersion = firstRow.prompt_set_version ?? "";
+  const expectedPlatform = firstRow.platform ?? "";
+  const expectedModel = firstRow.model ?? "";
+
+  for (let i = 0; i < parsedRows.length; i++) {
+    const row = parsedRows[i];
+    if (row === undefined) {
+      continue;
+    }
+    const rowLabel = `Row ${i + 2} (run_id="${row.run_id ?? ""}")`;
+    const productSurface = row.product_surface ?? "";
+    if (productSurface !== "api") {
+      throw new UsageError(
+        `${rowLabel}: matrix requires product_surface="api", got "${productSurface}".`
+      );
+    }
+    if ((row.campaign_id ?? "") !== expectedCampaign) {
+      throw new UsageError(
+        `${rowLabel}: matrix requires a single campaign_id across all plan rows.`
+      );
+    }
+    if ((row.prompt_set_version ?? "") !== expectedPromptSetVersion) {
+      throw new UsageError(
+        `${rowLabel}: matrix requires a single prompt_set_version across all plan rows.`
+      );
+    }
+    if (
+      (row.platform ?? "") !== expectedPlatform ||
+      (row.model ?? "") !== expectedModel
+    ) {
+      throw new UsageError(
+        `${rowLabel}: matrix requires a single input (platform, model) pair across all plan rows.`
+      );
+    }
+  }
+
+  return parsedRows;
+}
+
+function resolveTargetApiKeys(
+  targets: ValidatedMatrixTarget[],
+  env: NodeJS.ProcessEnv
+): (string | undefined)[] {
+  return targets.map((target, index) => {
+    if (target.keyEnv === undefined) {
+      // 未配置 keyEnv 明确表示无鉴权请求，绝不回退读取 GEO_API_KEY
+      return undefined;
+    }
+    const targetLabel = `Target ${index + 1}`;
+    const rawKey = hasOwn(env, target.keyEnv) ? env[target.keyEnv] : undefined;
+    if (rawKey === undefined) {
+      throw new UsageError(
+        `${targetLabel}: required environment variable "${target.keyEnv}" is not set.`
+      );
+    }
+    return validateApiKeyValue(rawKey, `${targetLabel}: API key in "${target.keyEnv}"`);
+  });
+}
+
+function expandMatrixExecutions(
+  planRows: RunRow[],
+  targets: ValidatedMatrixTarget[],
+  apiKeys: (string | undefined)[]
+): PlannedExecution[] {
+  const executions: PlannedExecution[] = [];
+
+  for (let targetIdx = 0; targetIdx < targets.length; targetIdx++) {
+    const target = targets[targetIdx];
+    if (target === undefined) {
+      continue;
+    }
+    const apiKey = apiKeys[targetIdx];
+    const runPrefix = `t${targetIdx + 1}-`;
+
+    for (const planRow of planRows) {
+      executions.push({
+        row: {
+          ...planRow,
+          platform: target.platform,
+          model: target.model,
+          run_id: `${runPrefix}${planRow.run_id ?? ""}`,
+        },
+        endpointUrl: target.endpointUrl,
+        apiKey,
+      });
+    }
+  }
+
+  return executions;
 }
 
 async function createExclusiveOutputDir(
@@ -441,31 +743,17 @@ async function executeSingleRun(
   }
 }
 
-export async function collectRuns(
-  csv: string,
-  options: CollectOptions
+async function executeCollection(
+  executions: PlannedExecution[],
+  resolvedOutputDir: string,
+  displayOutputDir: string,
+  timeoutMs: number,
+  includePlatformInEvidence: boolean
 ): Promise<CollectSummary> {
-  const { endpointUrl, resolvedOutputDir, apiKey, timeoutMs } = validateOptions(options);
-
-  // 发起任何网络请求或创建目录前，先完整校验整份计划表
-  const parsedRows = parseRuns(csv, "plan");
-  for (let i = 0; i < parsedRows.length; i++) {
-    const row = parsedRows[i];
-    if (row === undefined) {
-      continue;
-    }
-    const newSession = row.new_session ?? "";
-    if (newSession !== "yes") {
-      throw new UsageError(
-        `Row ${i + 2} (run_id="${row.run_id ?? ""}"): collect requires new_session="yes", got "${newSession}".`
-      );
-    }
-  }
-
-  const answersDir = await createExclusiveOutputDir(resolvedOutputDir, options.outputDir);
+  const answersDir = await createExclusiveOutputDir(resolvedOutputDir, displayOutputDir);
   const runsCsvPath = path.join(resolvedOutputDir, "runs.csv");
 
-  const rows: RunRow[] = parsedRows.map((row) => ({
+  const rows: RunRow[] = executions.map(({ row }) => ({
     ...row,
     run_at: "",
     run_status: "not_run",
@@ -481,13 +769,20 @@ export async function collectRuns(
 
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
-    if (row === undefined) {
+    const execution = executions[i];
+    if (row === undefined || execution === undefined) {
       continue;
     }
 
     const model = row.model ?? "";
     const promptText = row.prompt_text ?? "";
-    const result = await executeSingleRun(endpointUrl, model, promptText, apiKey, timeoutMs);
+    const result = await executeSingleRun(
+      execution.endpointUrl,
+      model,
+      promptText,
+      execution.apiKey,
+      timeoutMs
+    );
     const timestamp = new Date().toISOString();
 
     if (result.ok) {
@@ -497,8 +792,11 @@ export async function collectRuns(
       const artifact: Record<string, unknown> = {
         run_id: row.run_id ?? "",
         prompt_id: row.prompt_id ?? "",
-        model,
       };
+      if (includePlatformInEvidence) {
+        artifact.platform = row.platform ?? "";
+      }
+      artifact.model = model;
       if (result.providerModel !== undefined) {
         artifact.provider_model = result.providerModel;
       }
@@ -539,4 +837,53 @@ export async function collectRuns(
     succeeded,
     failed,
   };
+}
+
+export async function collectRuns(
+  csv: string,
+  options: CollectOptions
+): Promise<CollectSummary> {
+  const { endpointUrl, resolvedOutputDir, apiKey, timeoutMs } = validateOptions(options);
+
+  // 发起任何网络请求或创建目录前，先完整校验整份计划表
+  const parsedRows = parseRuns(csv, "plan");
+  validateNewSessionYes(parsedRows, "collect");
+
+  const executions: PlannedExecution[] = parsedRows.map((row) => ({
+    row,
+    endpointUrl,
+    apiKey,
+  }));
+
+  return executeCollection(executions, resolvedOutputDir, options.outputDir, timeoutMs, false);
+}
+
+export function previewMatrix(csv: string, targetsJson: string): MatrixPreview {
+  const planRows = parseMatrixPlan(csv);
+  const targets = parseMatrixTargets(targetsJson);
+
+  return {
+    total: planRows.length * targets.length,
+    targets: targets.map((target) => ({
+      platform: target.platform,
+      model: target.model,
+      requests: planRows.length,
+    })),
+  };
+}
+
+export async function collectMatrix(
+  csv: string,
+  targetsJson: string,
+  options: CollectMatrixOptions
+): Promise<CollectSummary> {
+  const { resolvedOutputDir, env, timeoutMs } = validateMatrixOptions(options);
+
+  // 发起任何网络请求或创建目录前，完整校验计划表、目标配置以及全部鉴权密钥
+  const planRows = parseMatrixPlan(csv);
+  const targets = parseMatrixTargets(targetsJson);
+  const apiKeys = resolveTargetApiKeys(targets, env);
+  const executions = expandMatrixExecutions(planRows, targets, apiKeys);
+
+  return executeCollection(executions, resolvedOutputDir, options.outputDir, timeoutMs, true);
 }

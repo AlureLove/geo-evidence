@@ -5,7 +5,7 @@ import path from "node:path";
 import { auditUrl } from "./audit.js";
 import { auditBatch } from "./batch.js";
 import { getHelpText, parseCliArgs } from "./cli-args.js";
-import { collectRuns } from "./collect.js";
+import { collectMatrix, collectRuns, previewMatrix } from "./collect.js";
 import { diffReports } from "./diff.js";
 import { formatBatch } from "./formatters/batch.js";
 import { formatDiff } from "./formatters/diff.js";
@@ -14,8 +14,10 @@ import { formatJsonReport } from "./formatters/json.js";
 import { formatMeasurement } from "./formatters/measure.js";
 import { formatRender } from "./formatters/render.js";
 import { formatTextReport } from "./formatters/text.js";
+import { formatTrend } from "./formatters/trend.js";
 import { measureRuns } from "./measure.js";
 import { renderUrl } from "./render.js";
+import { trendRuns } from "./trend.js";
 import { AuditRequestError, UsageError } from "./types.js";
 import type { AuditReport, OutputFormat } from "./types.js";
 import { TOOL_NAME, TOOL_VERSION } from "./version.js";
@@ -269,6 +271,77 @@ async function main(): Promise<void> {
       return;
     }
 
+    case "matrix": {
+      if (parsed.dryRun) {
+        const csvText = await readTextFile(parsed.planPath, "plan CSV");
+        const targetsJson = await readTextFile(parsed.targetsPath, "targets JSON");
+
+        let preview: ReturnType<typeof previewMatrix>;
+        try {
+          preview = previewMatrix(csvText, targetsJson);
+        } catch (err) {
+          // 计划或目标配置校验失败属于输入文件异常，统一映射为退出码 1
+          const msg = err instanceof Error ? err.message : String(err);
+          throw new AuditRequestError(`Failed to preview matrix: ${msg}`);
+        }
+
+        // 预览只输出计数与平台/模型信息，绝不输出 endpoint 或密钥相关字段
+        const previewLines = [
+          `Matrix dry run: ${preview.total} total request(s) across ${preview.targets.length} target(s).`,
+          ...preview.targets.map(
+            (target) =>
+              `  - ${target.platform} / ${target.model}: ${target.requests} request(s)`
+          ),
+          "No requests were made and no output directory was created.",
+        ];
+        process.stdout.write(`${previewLines.join("\n")}\n`);
+        return;
+      }
+
+      const inputPaths = [parsed.planPath, parsed.targetsPath];
+      // 防止输出目录或其产物路径覆盖计划文件或目标配置文件
+      await assertOutputDoesNotOverwriteInputs(parsed.outputDir, inputPaths);
+      await assertOutputDoesNotOverwriteInputs(
+        path.join(parsed.outputDir, "runs.csv"),
+        inputPaths
+      );
+      await assertOutputDoesNotOverwriteInputs(
+        path.join(parsed.outputDir, "answers"),
+        inputPaths
+      );
+
+      const csvText = await readTextFile(parsed.planPath, "plan CSV");
+      const targetsJson = await readTextFile(parsed.targetsPath, "targets JSON");
+
+      let result: Awaited<ReturnType<typeof collectMatrix>>;
+      try {
+        result = await collectMatrix(csvText, targetsJson, {
+          outputDir: parsed.outputDir,
+          env: process.env,
+        });
+      } catch (err) {
+        // 计划或目标配置校验、目录冲突或请求失败统一映射为退出码 1
+        const msg = err instanceof Error ? err.message : String(err);
+        throw new AuditRequestError(`Failed to collect matrix runs: ${msg}`);
+      }
+
+      const runsCsvPath = path.join(parsed.outputDir, "runs.csv");
+      const summaryLines = [
+        `Collected ${result.total} run(s): ${result.succeeded} succeeded, ${result.failed} failed.`,
+        `Runs CSV: ${runsCsvPath}`,
+        `Reminder: Manually review the collected answers and fill the review columns in ${runsCsvPath} before running "${TOOL_NAME} measure" or "${TOOL_NAME} trend".`,
+      ];
+      process.stdout.write(`${summaryLines.join("\n")}\n`);
+
+      if (result.failed > 0) {
+        process.stderr.write(
+          `Matrix collection completed with ${result.failed} of ${result.total} run(s) failed.\n`
+        );
+        process.exitCode = 1;
+      }
+      return;
+    }
+
     case "measure": {
       if (parsed.outputPath !== null) {
         const inputPaths =
@@ -294,6 +367,33 @@ async function main(): Promise<void> {
       }
 
       const rendered = formatMeasurement(report, parsed.format);
+      await writeOutput(rendered, parsed.outputPath);
+      return;
+    }
+
+    case "trend": {
+      if (parsed.outputPath !== null) {
+        await assertOutputDoesNotOverwriteInputs(
+          parsed.outputPath,
+          parsed.inputPaths
+        );
+      }
+
+      const csvTexts: string[] = [];
+      for (const inputPath of parsed.inputPaths) {
+        csvTexts.push(await readTextFile(inputPath, "reviewed CSV"));
+      }
+
+      let report: ReturnType<typeof trendRuns>;
+      try {
+        report = trendRuns(csvTexts);
+      } catch (err) {
+        // CSV 校验与趋势分析失败属于输入文件异常，统一映射为退出码 1
+        const msg = err instanceof Error ? err.message : String(err);
+        throw new AuditRequestError(`Failed to analyze trend: ${msg}`);
+      }
+
+      const rendered = formatTrend(report, parsed.format);
       await writeOutput(rendered, parsed.outputPath);
       return;
     }

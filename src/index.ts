@@ -1,6 +1,9 @@
 export { auditUrl, AUDIT_SCOPE_NOTE } from "./audit.js";
-export { collectRuns } from "./collect.js";
-export type { CollectOptions, CollectSummary } from "./collect.js";
+export { collectRuns, collectMatrix, previewMatrix } from "./collect.js";
+export { trendRuns, TREND_SCHEMA_VERSION } from "./trend.js";
+export type { TrendReport, TrendPoint } from "./trend.js";
+export { formatTrend } from "./formatters/trend.js";
+export type { CollectOptions, CollectSummary, CollectMatrixOptions, MatrixTargetPreview, MatrixPreview } from "./collect.js";
 export { parseRuns, serializeRuns, RUN_COLUMNS } from "./runs.js";
 export type { RunRow } from "./runs.js";
 export { measureRuns } from "./measure.js";

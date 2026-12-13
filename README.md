@@ -27,7 +27,21 @@ node dist/cli.js collect private/plan.csv --endpoint "$CHAT_ENDPOINT" -o private
 node dist/cli.js measure private/round-b/runs.csv --baseline private/round-a/runs.csv
 ```
 
-Only `collect` sends prompts. The endpoint receives the model name and prompt text. Local labels record the test conditions and do not configure search or location. Keep records of API calls separate from consumer product observations. See the [v0.4 workflow](docs/v0.4.md) for the CSV fields, interpretation and limits.
+Both `collect` and live `matrix` runs send prompts. The endpoint receives the model name and prompt text. Local labels record the test conditions and do not configure search or location. Keep records of API calls separate from consumer product observations. See the [v0.4 workflow](docs/v0.4.md) for the CSV fields, interpretation and limits.
+
+## Track several models over time
+
+Preview five prompts across two targets, then open a report from three fictional rounds. Both commands below run offline after the build.
+
+```sh
+node dist/cli.js matrix examples/field-notes/plan.csv --targets examples/field-notes/history/targets.json --dry-run
+mkdir -p reports
+node dist/cli.js trend examples/field-notes/history/2026-11-01.csv examples/field-notes/history/2026-11-08.csv examples/field-notes/history/2026-11-15.csv -f html -o reports/trend.html
+```
+
+The first two rounds both have 3 suitable recommendations in 6 eligible answers. Cedar improves from 1/3 to 2/3 while Birch falls from 2/3 to 1/3. Open `reports/trend.html` to inspect each model. A missing round breaks the comparison for that model.
+
+To collect live answers, use your own trusted [target list](examples/field-notes/history/targets.json). Set each target’s `keyEnv` to a dedicated environment variable name such as `GEO_CEDAR_API_KEY` or omit it for an unauthenticated endpoint. Replace `--dry-run` with `-o private/round-a` only after checking destinations and cost. Review each round before passing its CSV to `trend` in chronological order. Use a distinct `campaign_id` per round. [Detailed workflow in Chinese](docs/v0.5.md).
 
 ## Audit a page from source
 

@@ -24,7 +24,21 @@ node dist/cli.js collect private/plan.csv --endpoint "$CHAT_ENDPOINT" -o private
 node dist/cli.js measure private/round-b/runs.csv --baseline private/round-a/runs.csv
 ```
 
-详见 [v0.4 使用说明与验收标准](docs/v0.4.md)。只有 `collect` 发送问题。CSV 的地域和搜索条件仅供记录，API 的观测结果不能代表其他产品界面。
+详见 [v0.4 使用说明与验收标准](docs/v0.4.md)。`collect` 和实际执行的 `matrix` 会发送问题。CSV 的地域和搜索条件仅供记录，API 的观测结果不能代表其他产品界面。
+
+## 跟踪多个模型的变化
+
+完成上面的构建后，可离线预览五道题在两个模型上的请求量，再用三轮虚构数据生成报告。
+
+```sh
+node dist/cli.js matrix examples/field-notes/plan.csv --targets examples/field-notes/history/targets.json --dry-run
+mkdir -p reports
+node dist/cli.js trend examples/field-notes/history/2026-11-01.csv examples/field-notes/history/2026-11-08.csv examples/field-notes/history/2026-11-15.csv -f html -o reports/trend.html
+```
+
+打开 `reports/trend.html`。前两轮总体有效推荐均为 3/6，但 cedar 从 1/3 升到 2/3，birch 从 2/3 降到 1/3。逐个模型查看，才能发现这两种变化。某个模型缺测时，报告保留空位，不跨轮计算变化。
+
+实际采集前，请替换示例中的地址和模型，核对每个目标的密钥变量及请求费用。完整步骤见 [v0.5 多模型采集与趋势报告](docs/v0.5.md)。
 
 ## 从源码运行单页审计
 
