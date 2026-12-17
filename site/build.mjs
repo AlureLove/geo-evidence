@@ -94,7 +94,14 @@ const LOCALES = [
   },
 ];
 
-const REQUIRED_ASSETS = ["style.css", "ui.js", "sculpture.js", "icon.svg", "social.svg"];
+const REQUIRED_ASSETS = [
+  "style.css",
+  "ui.js",
+  "sculpture.js",
+  "icon.svg",
+  "favicon.ico",
+  "social.svg",
+];
 
 const QUICKSTART_COMMANDS = [
   "git clone https://github.com/AlureLove/geo-evidence.git",
