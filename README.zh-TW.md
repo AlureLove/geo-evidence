@@ -42,6 +42,7 @@ node dashboard/cli.mjs build --config examples/dashboard/project.json --out repo
 
 | 目標 | 指令 | 指南（英文） |
 |---|---|---|
+| 離線記錄網頁或應用程式的回答，從備份恢復，並使用 `--partial` 匯入未完成的輪次。 | `record`, `import` | [手動記錄（英文）](docs/manual-recording.md) |
 | 檢查初始 HTML、robots.txt、sitemap.xml 與 llms.txt | `audit` | [單頁檢查](docs/v0.2.md) |
 | 比較快照、批次檢查網頁或比對文件回應與渲染後的 DOM | `diff`、`batch`、`render` | [複測](docs/v0.3.md) |
 | 蒐集回答並統計人工複核後的資料 | `collect`、`measure` | [成效評估](docs/v0.4.md) |

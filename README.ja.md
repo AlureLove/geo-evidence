@@ -42,6 +42,7 @@ node dashboard/cli.mjs build --config examples/dashboard/project.json --out repo
 
 | 目的 | コマンド | ガイド（英語） |
 |---|---|---|
+| Web やアプリの回答をオフラインで記録し、バックアップからの再開や `--partial` による未完了ラウンドのインポートができます。 | `record`, `import` | [手動記録（英語）](docs/manual-recording.md) |
 | 初期 HTML、robots.txt、sitemap.xml、llms.txt を調べる | `audit` | [ページ監査](docs/v0.2.md) |
 | スナップショットの比較、複数ページの監査、ドキュメント応答とレンダリング済み DOM の比較を行う | `diff`、`batch`、`render` | [再検証](docs/v0.3.md) |
 | 回答を収集し、人が確認した記録を集計する | `collect`、`measure` | [効果測定](docs/v0.4.md) |

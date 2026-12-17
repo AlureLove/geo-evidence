@@ -16,6 +16,8 @@ const ISO_TIMESTAMP_WITH_TZ_RE =
 
 interface ValidatedImportRecord {
   runId: string;
+  status: "valid" | "error" | "incomparable";
+  reason?: string;
   runAt: string;
   answer: string;
   citationUrls: string[];
@@ -162,7 +164,8 @@ function validateCitationUrl(raw: unknown, recordLabel: string): string {
 
 function parseImportRecords(
   recordsJson: string,
-  planRunIds: ReadonlySet<string>
+  planRunIds: ReadonlySet<string>,
+  partial: boolean
 ): Map<string, ValidatedImportRecord> {
   if (typeof recordsJson !== "string") {
     throw new UsageError("Answer records JSON must be a string.");
@@ -210,8 +213,19 @@ function parseImportRecords(
       recordLabel
     );
 
-    const rawAnswer = hasOwn(entry, "answer") ? entry.answer : undefined;
-    if (typeof rawAnswer !== "string" || rawAnswer.trim().length === 0) {
+    const status = hasOwn(entry, "run_status") ? entry.run_status : "valid";
+    if (status !== "valid" && status !== "error" && status !== "incomparable") {
+      throw new UsageError(`${recordLabel}: run_status must be valid, error, or incomparable. Omit pending records and use --partial.`);
+    }
+    const reason = getStringField(entry, "reason");
+    if (status !== "valid" && !reason.trim()) {
+      throw new UsageError(`${recordLabel}: ${status} requires a reason.`);
+    }
+    if (status === "valid" && reason.trim()) {
+      throw new UsageError(`${recordLabel}: reason requires run_status error or incomparable.`);
+    }
+    const rawAnswer = hasOwn(entry, "answer") ? entry.answer : "";
+    if (typeof rawAnswer !== "string" || (status === "valid" && !rawAnswer.trim())) {
       throw new UsageError(`${recordLabel}: "answer" must be a non-empty string.`);
     }
 
@@ -239,6 +253,8 @@ function parseImportRecords(
     recordsByRunId.set(runId, {
       runId,
       runAt,
+      status,
+      reason,
       answer: rawAnswer,
       citationUrls,
       searchOrAiTriggered,
@@ -251,9 +267,9 @@ function parseImportRecords(
       missingRunIds.push(planRunId);
     }
   }
-  if (missingRunIds.length > 0) {
+  if (!partial && missingRunIds.length > 0) {
     throw new UsageError(
-      `Missing answer record(s) for plan run_id(s): ${missingRunIds.join(", ")}.`
+      `Missing answer record(s) for plan run_id(s): ${missingRunIds.join(", ")}. Use --partial to keep missing rows as not_run.`
     );
   }
 
@@ -414,18 +430,8 @@ function buildReviewPrompt(input: ReviewPromptInput): string {
   ].join("\n");
 }
 
-export async function importAnswers(
-  planCsv: string,
-  recordsJson: string,
-  outputDir: string
-): Promise<number> {
-  if (typeof outputDir !== "string" || outputDir.trim().length === 0) {
-    throw new UsageError("Output directory is required.");
-  }
-
-  // Complete all input validation before creating directories or writing to disk so failures leave no partial directories behind.
+export function parseConsumerPlan(planCsv: string): RunRow[] {
   const planRows = parseRuns(planCsv, "plan");
-  const planRunIds = new Set<string>();
 
   for (let i = 0; i < planRows.length; i++) {
     const row = planRows[i];
@@ -436,13 +442,31 @@ export async function importAnswers(
     const productSurface = row.product_surface ?? "";
     if (!CONSUMER_SURFACES.has(productSurface)) {
       throw new UsageError(
-        `Row ${i + 2} (run_id="${runId}"): importAnswers requires product_surface "web" or "app", got "${productSurface}".`
+        `Row ${i + 2} (run_id="${runId}"): Manual capture requires product_surface "web" or "app", got "${productSurface}".`
       );
     }
-    planRunIds.add(runId);
+    if (CONTROL_CHAR_PATTERN.test(runId)) {
+      throw new UsageError(`Row ${i + 2}: run_id must not contain control characters.`);
+    }
   }
 
-  const recordsByRunId = parseImportRecords(recordsJson, planRunIds);
+  return planRows;
+}
+
+export async function importAnswers(
+  planCsv: string,
+  recordsJson: string,
+  outputDir: string,
+  options: { partial?: boolean } = {}
+): Promise<number> {
+  if (typeof outputDir !== "string" || outputDir.trim().length === 0) {
+    throw new UsageError("Output directory is required.");
+  }
+
+  // Complete all input validation before creating directories or writing to disk so failures leave no partial directories behind.
+  const planRows = parseConsumerPlan(planCsv);
+  const planRunIds = new Set(planRows.map(row => row.run_id!));
+  const recordsByRunId = parseImportRecords(recordsJson, planRunIds, options.partial === true);
   const resolvedOutputDir = path.resolve(outputDir);
   const answersDir = await createExclusiveOutputDir(resolvedOutputDir, outputDir);
 
@@ -456,7 +480,8 @@ export async function importAnswers(
     const runId = row.run_id ?? "";
     const record = recordsByRunId.get(runId);
     if (record === undefined) {
-      throw new UsageError(`Missing answer record for plan run_id "${runId}".`);
+      outputRows.push({ ...row, run_status: "not_run" });
+      continue;
     }
 
     const fileName = `${String(i + 1).padStart(4, "0")}.json`;
@@ -467,6 +492,7 @@ export async function importAnswers(
       platform: row.platform ?? "",
       model: row.model ?? "",
       timestamp: record.runAt,
+      ...(record.status === "valid" ? {} : { run_status: record.status, reason: record.reason }),
       answer: record.answer,
       citation_urls: record.citationUrls,
       search_triggered: record.searchOrAiTriggered,
@@ -482,7 +508,7 @@ export async function importAnswers(
     outputRows.push({
       ...row,
       run_at: record.runAt,
-      run_status: "valid",
+      run_status: record.status,
       search_or_ai_triggered: record.searchOrAiTriggered,
       brand_mentioned: "",
       explicitly_recommended: "",
@@ -500,7 +526,7 @@ export async function importAnswers(
   }
 
   await writeRunsCsv(path.join(resolvedOutputDir, "runs.csv"), outputRows);
-  return outputRows.length;
+  return recordsByRunId.size;
 }
 
 export async function prepareReview(captureDir: string, facts: string): Promise<string> {
