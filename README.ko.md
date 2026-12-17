@@ -42,6 +42,7 @@ node dashboard/cli.mjs build --config examples/dashboard/project.json --out repo
 
 | 목적 | 명령어 | 가이드(영어) |
 |---|---|---|
+| 웹이나 앱의 답변을 오프라인으로 기록하고 백업에서 이어서 진행하며 `--partial`로 미완료 라운드를 가져올 수 있습니다. | `record`, `import` | [수동 기록(영어)](docs/manual-recording.md) |
 | 초기 HTML, robots.txt, sitemap.xml, llms.txt 확인 | `audit` | [페이지 진단](docs/v0.2.md) |
 | 스냅샷 비교, 여러 페이지 일괄 진단, 문서 응답과 렌더링된 DOM 비교 | `diff`, `batch`, `render` | [재검증](docs/v0.3.md) |
 | 답변 수집 및 사람이 검토한 기록 집계 | `collect`, `measure` | [효과 측정](docs/v0.4.md) |

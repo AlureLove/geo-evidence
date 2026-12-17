@@ -326,7 +326,7 @@ describe("measureRuns", () => {
     assert.throws(() => measureRuns(toCsv([makeRow({ expected_fact_slots: "3", correct_fact_slots: "" })])), /correct_fact_slots/);
   });
 
-  it("splits groups by campaign, platform, model, locale, product_surface, search_mode, and prompt_type", () => {
+  it("splits groups within one surface by campaign, platform, model, locale, search_mode, and prompt_type", () => {
     const csv = toCsv([
       makeRow({
         run_id: "g1",
@@ -356,7 +356,7 @@ describe("measureRuns", () => {
         platform: "chatgpt",
         model: "gpt-4o",
         locale: "en-US",
-        product_surface: "api",
+        product_surface: "web",
         search_mode: "search_off",
         prompt_type: "brand",
         brand_mentioned: "yes",
@@ -404,11 +404,11 @@ describe("measureRuns", () => {
     assert.equal(webBrand.summary.total, 2);
     assert.equal(webBrand.summary.metrics.mention.rate, 0.5);
 
-    const apiBrand = report.groups.find(
-      (g) => g.label.includes("api") && g.label.includes("search_off")
+    const offlineBrand = report.groups.find(
+      (g) => g.label.includes("web") && g.label.includes("search_off")
     );
-    assert.ok(apiBrand);
-    assert.equal(apiBrand.summary.total, 1);
+    assert.ok(offlineBrand);
+    assert.equal(offlineBrand.summary.total, 1);
 
     const jpDisc = report.groups.find(
       (g) =>

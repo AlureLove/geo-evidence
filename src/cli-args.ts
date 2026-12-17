@@ -13,7 +13,8 @@ export const MIN_RENDER_WAIT_MS = 0;
 export const MAX_RENDER_WAIT_MS = 10_000;
 
 export type ParsedCliCommand =
-  | { kind: "import"; planPath: string; recordsPath: string; outputDir: string }
+  | { kind: "record"; planPath: string; outputPath: string }
+  | { kind: "import"; planPath: string; recordsPath: string; outputDir: string; partial?: boolean }
   | { kind: "review-plan"; captureDir: string; factsPath: string; outputPath: string }
   | { kind: "help" }
   | { kind: "version" }
@@ -103,6 +104,7 @@ export type ParsedCliCommand =
     };
 
 type Subcommand =
+  | "record"
   | "import"
   | "review-plan"
   | "audit"
@@ -118,6 +120,7 @@ type Subcommand =
   | "history";
 
 const VALID_COMMANDS = new Set<Subcommand>([
+  "record",
   "import",
   "review-plan",
   "audit",
@@ -158,7 +161,8 @@ export function getHelpText(): string {
   return `${TOOL_NAME} v${TOOL_VERSION}
 
 Usage:
-  ${TOOL_NAME} import <web-plan.csv> <answers.json> --output <new-dir>
+  ${TOOL_NAME} record <web-plan.csv> --output <new-recorder.html>
+  ${TOOL_NAME} import <web-plan.csv> <answers.json> [--partial] --output <new-dir>
   ${TOOL_NAME} review-plan <capture-dir> <facts.md> --output <new-plan.csv>
   ${TOOL_NAME} audit <url> [--format text|json|html] [--output <file>]
   ${TOOL_NAME} batch <urls.txt> [--concurrency N] [--format text|json|html] [--output <file>]
@@ -175,7 +179,7 @@ Usage:
   ${TOOL_NAME} --version
 
 Options:
-  --format, -f <format>     Output format: text (default), json, html (probe: text|json; not supported for collect/matrix/import/review-plan)
+  --format, -f <format>     Output format: text (default), json, html (probe: text|json; not supported for collect/matrix/record/import/review-plan)
   --output, -o <path>       Write a report or new review plan, or use a new directory for collect/matrix/import (not supported for probe)
   --concurrency <N>         (batch/monitor) Max concurrent audits: integer 1..8 (default: 3)
   --history <dir>           (monitor) Required history directory for timestamped run snapshots
@@ -187,6 +191,7 @@ Options:
   --budget <budget.json>    (matrix) Optional local budget file to estimate USD cost and enforce pre-run limits (estimates do not cap billing)
   --dry-run                 (matrix) Preview target request counts without sending requests or creating output
   --live                    (probe) Send one minimal, potentially billable API call per ready target (default: offline)
+  --partial                 (import) Keep missing plan rows as not_run in a new snapshot
   --baseline <old.csv>      (measure) Optional baseline reviewed CSV for before/after comparison
   --help, -h                Show this help message
   --version, -v             Show tool version
@@ -217,7 +222,7 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
   const rawCommand = argv[0] ?? "";
   if (!VALID_COMMANDS.has(rawCommand as Subcommand)) {
     throw new UsageError(
-      `Unknown command "${rawCommand}". Expected one of: import, review-plan, audit, batch, diff, render, collect, matrix, probe, measure, trend, monitor, history. Run "${TOOL_NAME} --help" for usage.`
+      `Unknown command "${rawCommand}". Expected one of: record, import, review-plan, audit, batch, diff, render, collect, matrix, probe, measure, trend, monitor, history. Run "${TOOL_NAME} --help" for usage.`
     );
   }
   const command = rawCommand as Subcommand;
@@ -233,6 +238,7 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
   let targetsPath: string | null = null;
   let budgetPath: string | null = null;
   let dryRun = false;
+  let partial = false;
   let live = false;
   let baselinePath: string | null = null;
   const positionals: string[] = [];
@@ -240,7 +246,12 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
   for (let i = 1; i < argv.length; i++) {
     const arg = argv[i] ?? "";
 
-    if ((command === "import" || command === "review-plan") &&
+    if (arg === "--partial" && command === "import") {
+      partial = true;
+      continue;
+    }
+
+    if ((command === "record" || command === "import" || command === "review-plan") &&
         (arg === "--format" || arg === "-f" || arg.startsWith("--format="))) {
       throw new UsageError(`Format options are not supported for ${command}.`);
     }
@@ -638,6 +649,13 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
   }
 
   switch (command) {
+    case "record": {
+      const [planPath] = positionals;
+      if (positionals.length !== 1 || !planPath?.trim() || !outputPath?.trim()) {
+        throw new UsageError("record requires one plan and a new --output HTML path.");
+      }
+      return { kind: "record", planPath, outputPath };
+    }
     case "import":
     case "review-plan": {
       const [first, second] = positionals;
@@ -645,7 +663,7 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
         throw new UsageError(`${command} requires two inputs and a new --output path.`);
       }
       return command === "import"
-        ? { kind: "import", planPath: first, recordsPath: second, outputDir: outputPath }
+        ? { kind: "import", planPath: first, recordsPath: second, outputDir: outputPath, ...(partial ? { partial } : {}) }
         : { kind: "review-plan", captureDir: first, factsPath: second, outputPath };
     }
 

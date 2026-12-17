@@ -10,7 +10,8 @@ import {
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
-import { importAnswers, prepareReview } from "./review.js";
+import { renderRecorder } from "./recorder.js";
+import { importAnswers, parseConsumerPlan, prepareReview } from "./review.js";
 import { auditUrl } from "./audit.js";
 import { auditBatch } from "./batch.js";
 import { estimateMatrixBudget } from "./budget.js";
@@ -487,11 +488,19 @@ async function main(): Promise<void> {
       return;
     }
 
+    case "record": {
+      const plan = await readTextFile(parsed.planPath, "consumer plan");
+      const rows = parseConsumerPlan(plan);
+      await writeFile(parsed.outputPath, renderRecorder(rows), { encoding: "utf8", flag: "wx", mode: 0o600 });
+      process.stdout.write(`Offline recorder saved for ${rows.length} runs. Keep this file and its exports private.\n`);
+      return;
+    }
+
     case "import": {
       await assertOutputDoesNotOverwriteInputs(parsed.outputDir, [parsed.planPath, parsed.recordsPath]);
       const plan = await readTextFile(parsed.planPath, "consumer plan");
       const records = await readTextFile(parsed.recordsPath, "observations");
-      const count = await importAnswers(plan, records, parsed.outputDir).catch((err: unknown) => {
+      const count = await importAnswers(plan, records, parsed.outputDir, { partial: parsed.partial }).catch((err: unknown) => {
         if (err instanceof UsageError) throw new AuditRequestError(err.message);
         throw err;
       });

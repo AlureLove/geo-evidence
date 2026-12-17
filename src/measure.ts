@@ -853,11 +853,20 @@ function computeDeltaPp(
   return { deltaPp, warnings };
 }
 
+function readMeasurementRows(csv: string): RunRow[] {
+  const rows = parseRuns(csv, "reviewed");
+  const surfaces = sortedUniqueValues(rows, "product_surface");
+  if (surfaces.length > 1) {
+    throw new UsageError(`Mixed product_surface values (${surfaces.join(", ")}). Measure each surface in a separate CSV.`);
+  }
+  return rows;
+}
+
 export function measureRuns(
   csv: string,
   baselineCsv?: string
 ): MeasurementReport {
-  const currentRows = parseRuns(csv, "reviewed");
+  const currentRows = readMeasurementRows(csv);
   const current = summarizeRows(currentRows);
   const warnings = collectSummaryWarnings(current, "Current");
 
@@ -874,7 +883,7 @@ export function measureRuns(
     };
   }
 
-  const baselineRows = parseRuns(baselineCsv, "reviewed");
+  const baselineRows = readMeasurementRows(baselineCsv);
   const baseline = summarizeRows(baselineRows);
   const from = sortedUniqueValues(baselineRows, "campaign_id");
   const to = sortedUniqueValues(currentRows, "campaign_id");
