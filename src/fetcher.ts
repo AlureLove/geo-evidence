@@ -1,4 +1,9 @@
-import { AuditRequestError, UsageError } from "./types.js";
+import {
+  AuditRequestError,
+  RedirectLimitError,
+  ResponseSizeLimitError,
+  UsageError,
+} from "./types.js";
 import type { HttpFetchResult, RedirectHop } from "./types.js";
 import { TOOL_NAME, TOOL_VERSION } from "./version.js";
 
@@ -8,6 +13,10 @@ export const DEFAULT_TIMEOUT_MS = 10_000;
 export const DEFAULT_PROBE_TIMEOUT_MS = 5_000;
 export const DEFAULT_MAX_HTML_BYTES = 5 * 1024 * 1024;
 export const DEFAULT_MAX_PROBE_BYTES = 2 * 1024 * 1024;
+export const DEFAULT_SITEMAP_CHILDREN = 0;
+export const MAX_SITEMAP_CHILDREN = 10;
+// Combined byte budget for all child sitemap fetches of one origin, as a multiple of the per-sitemap limit.
+export const SITEMAP_CHILDREN_COMBINED_BYTES_FACTOR = 4;
 export const DEFAULT_MAX_REDIRECTS = 10;
 export const DEFAULT_PROBE_MAX_REDIRECTS = 5;
 
@@ -123,8 +132,14 @@ export async function fetchBounded(
 
         if (location) {
           if (hop >= options.maxRedirects) {
-            throw new AuditRequestError(
-              `Too many redirects (exceeded limit of ${options.maxRedirects}) starting from ${inputUrl}.`
+            throw new RedirectLimitError(
+              `Too many redirects (exceeded limit of ${options.maxRedirects}) starting from ${inputUrl}.`,
+              {
+                url: currentUrl,
+                status: response.status,
+                location,
+                maxRedirects: options.maxRedirects,
+              }
             );
           }
 
@@ -153,20 +168,28 @@ export async function fetchBounded(
         }
       }
 
+      const sizeLimitContext = {
+        url: currentUrl,
+        status: response.status,
+        contentType: response.headers.get("content-type"),
+        limitBytes: options.maxBytes,
+      };
+
       const contentLengthHeader = response.headers.get("content-length");
       if (contentLengthHeader) {
         const declaredLength = Number.parseInt(contentLengthHeader, 10);
         if (Number.isFinite(declaredLength) && declaredLength > options.maxBytes) {
           await response.body?.cancel().catch(() => {});
-          throw new AuditRequestError(
-            `Response body (${declaredLength} bytes) exceeds limit of ${options.maxBytes} bytes.`
+          throw new ResponseSizeLimitError(
+            `Response body (${declaredLength} bytes) exceeds limit of ${options.maxBytes} bytes.`,
+            { ...sizeLimitContext, declaredBytes: declaredLength, bytesRead: 0 }
           );
         }
       }
 
       const { text, bytesRead } = await readResponseTextBounded(
         response,
-        options.maxBytes,
+        sizeLimitContext,
         controller.signal,
         options.timeoutMs
       );
@@ -192,17 +215,24 @@ export async function fetchBounded(
     }
   }
 
-  throw new AuditRequestError(
-    `Too many redirects (exceeded limit of ${options.maxRedirects}) starting from ${inputUrl}.`
+  throw new RedirectLimitError(
+    `Too many redirects (exceeded limit of ${options.maxRedirects}) starting from ${inputUrl}.`,
+    { url: currentUrl, status: 0, location: null, maxRedirects: options.maxRedirects }
   );
 }
 
 async function readResponseTextBounded(
   response: Response,
-  maxBytes: number,
+  sizeLimitContext: {
+    url: string;
+    status: number;
+    contentType: string | null;
+    limitBytes: number;
+  },
   signal: AbortSignal,
   timeoutMs: number
 ): Promise<{ text: string; bytesRead: number }> {
+  const maxBytes = sizeLimitContext.limitBytes;
   if (!response.body) {
     return { text: "", bytesRead: 0 };
   }
@@ -223,8 +253,10 @@ async function readResponseTextBounded(
       bytesRead += value.byteLength;
       if (bytesRead > maxBytes) {
         await reader.cancel().catch(() => {});
-        throw new AuditRequestError(
-          `Response body exceeds limit of ${maxBytes} bytes.`
+        // Typed so callers can tell a streaming oversize apart from a network or server failure.
+        throw new ResponseSizeLimitError(
+          `Response body exceeds limit of ${maxBytes} bytes.`,
+          { ...sizeLimitContext, declaredBytes: null, bytesRead }
         );
       }
       chunks.push(value);

@@ -1,7 +1,15 @@
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import robotsParser from "robots-parser";
 import { extractMediaType, normalizeUrlForComparison } from "../fetcher.js";
-import type { CheckResult, HttpFetchResult, ProbeSummary } from "../types.js";
+import type {
+  CheckResult,
+  HttpFetchResult,
+  ProbeSummary,
+  SitemapChildClassification,
+  SitemapChildFinding,
+  SitemapChildrenSummary,
+  TargetUrlCoverage,
+} from "../types.js";
 import { looksLikeHtmlDocument } from "./html.js";
 
 type RobotsParserFactory = typeof robotsParser;
@@ -12,10 +20,63 @@ const createRobotsParser: RobotsParserFactory =
     ? robotsParser
     : (robotsParser as unknown as { default: RobotsParserFactory }).default;
 
+export interface ProbeSizeLimitInfo {
+  finalUrl: string;
+  status: number;
+  contentType: string | null;
+  limitBytes: number;
+  declaredBytes: number | null;
+  bytesRead: number;
+}
+
 export interface RawProbeOutcome {
   url: string;
   response: HttpFetchResult | null;
   error: string | null;
+  // Set when the fetch was aborted because the body exceeded the configured byte limit.
+  sizeLimit?: ProbeSizeLimitInfo | null;
+}
+
+// Result of one child sitemap inspection. It keeps only the normalized <loc> set, never the response body.
+export interface SitemapChildDigest {
+  url: string;
+  fetched: boolean;
+  classification: SitemapChildClassification;
+  status: number | null;
+  contentType: string | null;
+  bytesRead: number;
+  sitemapType: "urlset" | "sitemapindex" | null;
+  urlCount: number | null;
+  detail: string | null;
+  normalizedLocs: Set<string> | null;
+}
+
+export interface SitemapChildPlanEntry {
+  url: string;
+  // Non-null when the listed child is rejected without being fetched.
+  rejection: SitemapChildDigest | null;
+}
+
+export interface SitemapChildPlan {
+  listedCount: number;
+  uniqueCount: number;
+  rejectedCount: number;
+  notInspectedCount: number;
+  omittedFindingCount: number;
+  entries: SitemapChildPlanEntry[];
+}
+
+export interface SitemapChildrenInspection {
+  limit: number;
+  maxBytesPerChild: number;
+  maxCombinedBytes: number;
+  listedCount: number;
+  uniqueCount: number;
+  rejectedCount: number;
+  notInspectedCount: number;
+  omittedFindingCount: number;
+  combinedBytesRead: number;
+  children: SitemapChildDigest[];
 }
 
 export interface ProbesAnalysisResult {
@@ -24,6 +85,7 @@ export interface ProbesAnalysisResult {
     sitemap: ProbeSummary;
     llms: ProbeSummary;
   };
+  sitemapChildren?: SitemapChildrenSummary;
   checks: CheckResult[];
 }
 
@@ -680,11 +742,566 @@ function analyzeRobotsProbe(
   return { summary, robotsCheck, crawlerCheck, declaredSitemaps };
 }
 
+type XmlValidationFailure = Exclude<
+  ReturnType<typeof XMLValidator.validate>,
+  true
+>["err"];
+
+type SitemapInspection =
+  | { kind: "html-fallback" }
+  | { kind: "empty" }
+  | { kind: "validation-exception"; message: string }
+  | { kind: "malformed"; err: XmlValidationFailure }
+  | { kind: "parse-error"; message: string }
+  | {
+      kind: "urlset";
+      rootElement: "urlset";
+      urlCount: number;
+      normalizedLocs: Set<string>;
+    }
+  | { kind: "sitemapindex"; rootElement: "sitemapindex"; childLocs: string[] }
+  | { kind: "other-root"; rootElement: string | null };
+
+function collectLocs(container: unknown, entryKey: string): string[] {
+  const rawEntries =
+    container !== null && typeof container === "object"
+      ? toArray((container as Record<string, unknown>)[entryKey])
+      : [];
+
+  const locs: string[] = [];
+  for (const entry of rawEntries) {
+    if (entry !== null && typeof entry === "object") {
+      const loc = extractLocText((entry as Record<string, unknown>)["loc"]);
+      if (loc) {
+        locs.push(loc);
+      }
+    }
+  }
+  return locs;
+}
+
+// Single validation and parsing path shared by /sitemap.xml and child sitemaps.
+function inspectSitemapBody(
+  contentType: string | null,
+  body: string
+): SitemapInspection {
+  if (isHtmlFallbackResponse(contentType, body)) {
+    return { kind: "html-fallback" };
+  }
+
+  const trimmedBody = body.replace(/^\uFEFF/, "").trim();
+  if (trimmedBody.length === 0) {
+    return { kind: "empty" };
+  }
+
+  let validation: ReturnType<typeof XMLValidator.validate>;
+  try {
+    validation = XMLValidator.validate(trimmedBody);
+  } catch (err) {
+    return {
+      kind: "validation-exception",
+      message: err instanceof Error ? err.message : String(err),
+    };
+  }
+
+  if (validation !== true) {
+    return { kind: "malformed", err: validation.err };
+  }
+
+  let parsed: Record<string, unknown>;
+  try {
+    // Disable entity expansion to prevent entity amplification attacks from untrusted XML, and safely decode standard XML references separately when extracting <loc>.
+    const parser = new XMLParser({
+      ignoreAttributes: false,
+      removeNSPrefix: true,
+      processEntities: false,
+      parseTagValue: false,
+    });
+    const rawParsed: unknown = parser.parse(trimmedBody);
+    if (rawParsed === null || typeof rawParsed !== "object") {
+      throw new Error("Parsed XML did not produce an element tree");
+    }
+    parsed = rawParsed as Record<string, unknown>;
+  } catch (err) {
+    return {
+      kind: "parse-error",
+      message: err instanceof Error ? err.message : String(err),
+    };
+  }
+
+  const rootKeys = Object.keys(parsed).filter(
+    (key) => !key.startsWith("?") && !key.startsWith("#")
+  );
+  const rootElement = rootKeys[0] ?? null;
+
+  if (rootElement === "urlset") {
+    const locs = collectLocs(parsed["urlset"], "url");
+    const normalizedLocs = new Set<string>();
+    for (const loc of locs) {
+      const normalized = normalizeUrlForComparison(loc);
+      if (normalized !== null) {
+        normalizedLocs.add(normalized);
+      }
+    }
+    return {
+      kind: "urlset",
+      rootElement: "urlset",
+      urlCount: locs.length,
+      normalizedLocs,
+    };
+  }
+
+  if (rootElement === "sitemapindex") {
+    return {
+      kind: "sitemapindex",
+      rootElement: "sitemapindex",
+      childLocs: collectLocs(parsed["sitemapindex"], "sitemap"),
+    };
+  }
+
+  return { kind: "other-root", rootElement };
+}
+
+// A shared probe response (for example across batch targets on one origin) is parsed once and released together with the response.
+const sitemapInspectionCache = new WeakMap<HttpFetchResult, SitemapInspection>();
+
+function inspectSitemapResponse(res: HttpFetchResult): SitemapInspection {
+  const cached = sitemapInspectionCache.get(res);
+  if (cached) {
+    return cached;
+  }
+  const inspection = inspectSitemapBody(res.contentType, res.body);
+  sitemapInspectionCache.set(res, inspection);
+  return inspection;
+}
+
+const MAX_REJECTED_CHILD_FINDINGS = 15;
+function redactChildUrl(loc: string): string {
+  try {
+    const url = new URL(loc);
+    if (!["https:", "http:"].includes(url.protocol)) return "(invalid URL)";
+    if (!url.username && !url.password) return loc;
+    url.username = "";
+    url.password = "";
+    return url.href;
+  } catch {
+    return "(invalid URL)";
+  }
+}
+const GZIP_MEDIA_TYPES = new Set(["application/gzip", "application/x-gzip"]);
+
+// Child outcomes that indicate a problem with the published child sitemap, as opposed to an audit limitation.
+const CHILD_PROBLEM_CLASSIFICATIONS = new Set<SitemapChildClassification>([
+  "not-found",
+  "http-error",
+  "fetch-error",
+  "html-fallback",
+  "invalid-format",
+]);
+
+export function makeSitemapChildDigest(
+  url: string,
+  classification: SitemapChildClassification,
+  detail: string | null,
+  extra: Partial<
+    Pick<
+      SitemapChildDigest,
+      | "fetched"
+      | "status"
+      | "contentType"
+      | "bytesRead"
+      | "sitemapType"
+      | "urlCount"
+      | "normalizedLocs"
+    >
+  > = {}
+): SitemapChildDigest {
+  return {
+    url,
+    fetched: extra.fetched ?? false,
+    classification,
+    status: extra.status ?? null,
+    contentType: extra.contentType ?? null,
+    bytesRead: extra.bytesRead ?? 0,
+    sitemapType: extra.sitemapType ?? null,
+    urlCount: extra.urlCount ?? null,
+    detail,
+    normalizedLocs: extra.normalizedLocs ?? null,
+  };
+}
+
+// Decide which children of a valid /sitemap.xml index may be fetched. Returns null when /sitemap.xml is not a valid sitemap index.
+export function planSitemapChildren(
+  sitemap: RawProbeOutcome,
+  finalOrigin: string,
+  limit: number
+): SitemapChildPlan | null {
+  const res = sitemap.response;
+  if (!res || res.status < 200 || res.status >= 300) {
+    return null;
+  }
+  const inspection = inspectSitemapResponse(res);
+  if (inspection.kind !== "sitemapindex") {
+    return null;
+  }
+
+  const seen = new Set<string>();
+  const entries: SitemapChildPlanEntry[] = [];
+  let rejectedCount = 0;
+  let rejectedItemised = 0;
+  let omittedFindingCount = 0;
+  let notInspectedCount = 0;
+  let plannedCount = 0;
+
+  for (const loc of inspection.childLocs) {
+    let parsed: URL | null = null;
+    try {
+      parsed = new URL(loc);
+      parsed.hash = "";
+    } catch {
+      parsed = null;
+    }
+
+    const key = parsed ? parsed.href : loc;
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
+
+    let rejection: SitemapChildDigest | null = null;
+    if (!parsed || (parsed.protocol !== "http:" && parsed.protocol !== "https:")) {
+      rejection = makeSitemapChildDigest(
+        redactChildUrl(loc),
+        "invalid-url",
+        "Child <loc> is not an absolute http(s) URL; not fetched."
+      );
+    } else if (parsed.username !== "" || parsed.password !== "") {
+      // Never fetch credentialed URLs and never echo the credentials into the report.
+      parsed.username = "";
+      parsed.password = "";
+      rejection = makeSitemapChildDigest(
+        parsed.href,
+        "credentials-rejected",
+        "Child URL embeds credentials (redacted here); not fetched."
+      );
+    } else if (parsed.origin !== finalOrigin) {
+      rejection = makeSitemapChildDigest(
+        parsed.href,
+        "cross-origin-rejected",
+        `Child URL is not on the audited page origin ${finalOrigin}; not fetched.`
+      );
+    }
+
+    if (rejection) {
+      rejectedCount++;
+      if (rejectedItemised < MAX_REJECTED_CHILD_FINDINGS) {
+        rejectedItemised++;
+        entries.push({ url: rejection.url, rejection });
+      } else {
+        omittedFindingCount++;
+      }
+      continue;
+    }
+
+    if (plannedCount >= limit) {
+      notInspectedCount++;
+      continue;
+    }
+    plannedCount++;
+    entries.push({ url: key, rejection: null });
+  }
+
+  return {
+    listedCount: inspection.childLocs.length,
+    uniqueCount: seen.size,
+    rejectedCount,
+    notInspectedCount,
+    omittedFindingCount,
+    entries,
+  };
+}
+
+// Classify one fetched child sitemap response. URLs listed inside the child are compared against the target only; they are never fetched.
+export function digestSitemapChild(
+  url: string,
+  res: HttpFetchResult
+): SitemapChildDigest {
+  const base = {
+    fetched: true,
+    status: res.status,
+    contentType: res.contentType,
+    bytesRead: res.bytesRead,
+  };
+
+  if (res.status === 404 || res.status === 410) {
+    return makeSitemapChildDigest(url, "not-found", `HTTP ${res.status}`, base);
+  }
+  if (res.status < 200 || res.status >= 300) {
+    return makeSitemapChildDigest(url, "http-error", `HTTP ${res.status}`, base);
+  }
+
+  // A gzip payload decoded as UTF-8 starts with 0x1f followed by a replacement character for 0x8b.
+  if (
+    GZIP_MEDIA_TYPES.has(extractMediaType(res.contentType)) ||
+    res.body.startsWith("\u001f\ufffd")
+  ) {
+    return makeSitemapChildDigest(
+      url,
+      "compressed-unsupported",
+      "Child sitemap is served as a gzip file, which this audit does not decompress.",
+      base
+    );
+  }
+
+  const inspection = inspectSitemapBody(res.contentType, res.body);
+  switch (inspection.kind) {
+    case "urlset":
+      if (!inspection.normalizedLocs.size) {
+        return makeSitemapChildDigest(url, "invalid-format", "No usable page URLs in this child sitemap.", base);
+      }
+      return makeSitemapChildDigest(url, "valid", null, {
+        ...base,
+        sitemapType: "urlset",
+        urlCount: inspection.urlCount,
+        normalizedLocs: inspection.normalizedLocs,
+      });
+    case "sitemapindex":
+      return makeSitemapChildDigest(
+        url,
+        "nested-index",
+        "Child is itself a sitemap index; only one level below /sitemap.xml is inspected.",
+        { ...base, sitemapType: "sitemapindex" }
+      );
+    case "html-fallback":
+      return makeSitemapChildDigest(
+        url,
+        "html-fallback",
+        "HTTP 200 with HTML content instead of XML.",
+        base
+      );
+    case "empty":
+      return makeSitemapChildDigest(url, "invalid-format", "Empty sitemap body", base);
+    case "validation-exception":
+    case "parse-error":
+      return makeSitemapChildDigest(url, "invalid-format", inspection.message, base);
+    case "malformed":
+      return makeSitemapChildDigest(
+        url,
+        "invalid-format",
+        `Not well-formed XML (line ${inspection.err.line}, col ${inspection.err.col}: ${inspection.err.msg})`,
+        base
+      );
+    case "other-root":
+      return inspection.rootElement !== null &&
+        inspection.rootElement.toLowerCase() === "html"
+        ? makeSitemapChildDigest(
+            url,
+            "html-fallback",
+            "HTTP 200 with an XHTML/HTML root element instead of a sitemap.",
+            base
+          )
+        : makeSitemapChildDigest(
+            url,
+            "invalid-format",
+            `Unexpected root element: ${inspection.rootElement ?? "(none)"}`,
+            base
+          );
+  }
+}
+
+// Evaluate shared child sitemap digests against one specific target URL.
+function summarizeSitemapChildren(
+  inspection: SitemapChildrenInspection,
+  finalUrl: string
+): SitemapChildrenSummary {
+  const normalizedTarget = normalizeUrlForComparison(finalUrl) ?? finalUrl;
+
+  let attemptedCount = 0;
+  let validCount = 0;
+  let problemCount = 0;
+  let listed = false;
+
+  const children: SitemapChildFinding[] = inspection.children.map((digest) => {
+    if (digest.fetched) {
+      attemptedCount++;
+    }
+    if (CHILD_PROBLEM_CLASSIFICATIONS.has(digest.classification)) {
+      problemCount++;
+    }
+
+    let includesTargetUrl: boolean | null = null;
+    if (digest.classification === "valid" && digest.normalizedLocs) {
+      validCount++;
+      includesTargetUrl = digest.normalizedLocs.has(normalizedTarget);
+      if (includesTargetUrl) {
+        listed = true;
+      }
+    }
+
+    return {
+      url: digest.url,
+      fetched: digest.fetched,
+      classification: digest.classification,
+      status: digest.status,
+      contentType: digest.contentType,
+      bytesRead: digest.bytesRead,
+      sitemapType: digest.sitemapType,
+      urlCount: digest.urlCount,
+      includesTargetUrl,
+      detail: digest.detail,
+    };
+  });
+
+  // "not-listed" requires every listed child to have been fully inspected; anything less is unknown rather than a negative.
+  const targetUrlCoverage: TargetUrlCoverage = listed
+    ? "listed"
+    : validCount > 0 && validCount === inspection.uniqueCount
+      ? "not-listed"
+      : "unknown";
+
+  return {
+    limit: inspection.limit,
+    maxBytesPerChild: inspection.maxBytesPerChild,
+    maxCombinedBytes: inspection.maxCombinedBytes,
+    listedCount: inspection.listedCount,
+    uniqueCount: inspection.uniqueCount,
+    attemptedCount,
+    validCount,
+    problemCount,
+    rejectedCount: inspection.rejectedCount,
+    notInspectedCount: inspection.notInspectedCount,
+    omittedFindingCount: inspection.omittedFindingCount,
+    combinedBytesRead: inspection.combinedBytesRead,
+    targetUrlCoverage,
+    children,
+  };
+}
+
+function describeChildFinding(child: SitemapChildFinding): string {
+  let label = child.url;
+  try {
+    const parsed = new URL(child.url);
+    label = `${parsed.pathname}${parsed.search}`;
+  } catch {
+    // Keep the raw listed value for unparseable entries.
+  }
+  if (child.classification === "valid") {
+    return `${label} valid (${child.urlCount ?? 0} URL(s), target ${child.includesTargetUrl ? "listed" : "not listed"})`;
+  }
+  return `${label} ${child.classification}`;
+}
+
+function buildSitemapIndexChildrenCheck(
+  base: Record<string, unknown>,
+  childLocs: string[],
+  children: SitemapChildrenSummary
+): CheckResult {
+  const uninspectedCount =
+    children.uniqueCount - children.validCount - children.problemCount;
+  const coverageText =
+    children.targetUrlCoverage === "listed"
+      ? "target URL listed in an inspected child sitemap"
+      : children.targetUrlCoverage === "not-listed"
+        ? "target URL not listed in any child sitemap"
+        : "target URL coverage unknown (child sitemaps only partially inspected)";
+  const perChild = children.children.map(describeChildFinding).join("; ");
+
+  let suggestion: string;
+  if (childLocs.length === 0) {
+    suggestion = "Add child <sitemap><loc>...</loc></sitemap> entries to /sitemap.xml.";
+  } else if (children.problemCount > 0) {
+    suggestion =
+      "Fix the child sitemaps reported with problems so each returns a well-formed XML <urlset> directly (HTTP 200, no HTML fallback).";
+  } else if (children.targetUrlCoverage === "unknown") {
+    suggestion =
+      "Coverage is partial because some child sitemaps were outside this audit's limits (count, bytes, same-origin, no redirects, one level); verify those separately or adjust --sitemap-children or --max-sitemap-bytes.";
+  } else if (children.targetUrlCoverage === "listed") {
+    suggestion =
+      "Keep sitemap URLs canonical and updated with accurate lastmod values.";
+  } else {
+    suggestion =
+      "Verify whether the audited target URL should be included in one of the child sitemaps.";
+  }
+
+  return {
+    id: "sitemap-xml",
+    title: "Origin /sitemap.xml",
+    category: "discovery",
+    status: childLocs.length > 0 && children.problemCount === 0 ? "pass" : "warn",
+    summary:
+      childLocs.length > 0
+        ? `Well-formed XML <sitemapindex> found referencing ${childLocs.length} child sitemap(s); fetched ${children.attemptedCount} same-origin child sitemap(s) one level deep (${children.validCount} valid, ${children.problemCount} with problems, ${uninspectedCount} not inspected or outside audit limits); ${coverageText}.${perChild ? ` Children: ${perChild}.` : ""}`
+        : "Well-formed XML <sitemapindex> found, but it references 0 child sitemaps.",
+    evidence: {
+      ...base,
+      sitemapType: "sitemapindex",
+      childSitemapCount: childLocs.length,
+      childSitemapSamples: childLocs.slice(0, 5).map(redactChildUrl),
+      childSitemapsFetched: children.attemptedCount > 0,
+      includesTargetUrl:
+        children.targetUrlCoverage === "unknown"
+          ? null
+          : children.targetUrlCoverage === "listed",
+      targetUrlCoverage: children.targetUrlCoverage,
+      childSitemaps: children,
+    },
+    suggestion,
+  };
+}
+
 function analyzeSitemapProbe(
   outcome: RawProbeOutcome,
   finalUrl: string,
-  declaredSitemaps: string[]
-): { summary: ProbeSummary; check: CheckResult } {
+  declaredSitemaps: string[],
+  childrenInspection: SitemapChildrenInspection | null = null
+): { summary: ProbeSummary; check: CheckResult; children?: SitemapChildrenSummary } {
+  const sizeLimit = outcome.response ? null : (outcome.sizeLimit ?? null);
+  // Only a successful response that was too large to read is a size limitation; oversized error pages stay generic fetch errors.
+  if (sizeLimit && sizeLimit.status >= 200 && sizeLimit.status < 300) {
+    const summary: ProbeSummary = {
+      kind: "sitemap",
+      url: outcome.url,
+      finalUrl: sizeLimit.finalUrl,
+      status: sizeLimit.status,
+      contentType: sizeLimit.contentType,
+      classification: "size-limit",
+      bytesRead: sizeLimit.bytesRead,
+      error: outcome.error ?? `Response body exceeds limit of ${sizeLimit.limitBytes} bytes.`,
+    };
+    const sizeDescription =
+      sizeLimit.declaredBytes !== null
+        ? `Content-Length declares ${sizeLimit.declaredBytes} bytes`
+        : `the body was still streaming after ${sizeLimit.bytesRead} bytes`;
+
+    return {
+      summary,
+      check: {
+        id: "sitemap-xml",
+        title: "Origin /sitemap.xml",
+        category: "discovery",
+        status: "info",
+        summary: `/sitemap.xml returned HTTP ${sizeLimit.status} but was not inspected because it exceeds this audit's sitemap size limit of ${sizeLimit.limitBytes} bytes (${sizeDescription}). Sitemap validity and target URL coverage remain unknown.`,
+        evidence: {
+          url: outcome.url,
+          finalUrl: sizeLimit.finalUrl,
+          status: sizeLimit.status,
+          contentType: sizeLimit.contentType,
+          classification: summary.classification,
+          auditLimitation: true,
+          limitBytes: sizeLimit.limitBytes,
+          declaredBytes: sizeLimit.declaredBytes,
+          bytesReadBeforeAbort: sizeLimit.bytesRead,
+          detectedBy: sizeLimit.declaredBytes !== null ? "content-length" : "stream",
+          includesTargetUrl: null,
+          targetUrlCoverage: "unknown",
+          robotsDeclaredSitemaps: declaredSitemaps,
+        },
+        suggestion:
+          "Increase --max-sitemap-bytes (maxSitemapBytes in the library) or check the file separately.",
+      },
+    };
+  }
+
   if (!outcome.response) {
     const summary: ProbeSummary = {
       kind: "sitemap",
@@ -792,7 +1409,9 @@ function analyzeSitemapProbe(
     };
   }
 
-  if (isHtmlFallbackResponse(res.contentType, res.body)) {
+  const inspection = inspectSitemapResponse(res);
+
+  if (inspection.kind === "html-fallback") {
     const summary: ProbeSummary = {
       kind: "sitemap",
       url: outcome.url,
@@ -828,8 +1447,7 @@ function analyzeSitemapProbe(
     };
   }
 
-  const trimmedBody = res.body.replace(/^\uFEFF/, "").trim();
-  if (trimmedBody.length === 0) {
+  if (inspection.kind === "empty") {
     const summary: ProbeSummary = {
       kind: "sitemap",
       url: outcome.url,
@@ -863,11 +1481,8 @@ function analyzeSitemapProbe(
     };
   }
 
-  let validation: ReturnType<typeof XMLValidator.validate>;
-  try {
-    validation = XMLValidator.validate(trimmedBody);
-  } catch (err) {
-    const validationMessage = err instanceof Error ? err.message : String(err);
+  if (inspection.kind === "validation-exception") {
+    const validationMessage = inspection.message;
     const summary: ProbeSummary = {
       kind: "sitemap",
       url: outcome.url,
@@ -902,7 +1517,8 @@ function analyzeSitemapProbe(
     };
   }
 
-  if (validation !== true) {
+  if (inspection.kind === "malformed") {
+    const validation = { err: inspection.err };
     const summary: ProbeSummary = {
       kind: "sitemap",
       url: outcome.url,
@@ -937,22 +1553,8 @@ function analyzeSitemapProbe(
     };
   }
 
-  let parsed: Record<string, unknown>;
-  try {
-    // Disable entity expansion to prevent entity amplification attacks from untrusted XML, and safely decode standard XML references separately when extracting <loc>.
-    const parser = new XMLParser({
-      ignoreAttributes: false,
-      removeNSPrefix: true,
-      processEntities: false,
-      parseTagValue: false,
-    });
-    const rawParsed: unknown = parser.parse(trimmedBody);
-    if (rawParsed === null || typeof rawParsed !== "object") {
-      throw new Error("Parsed XML did not produce an element tree");
-    }
-    parsed = rawParsed as Record<string, unknown>;
-  } catch (err) {
-    const parseMessage = err instanceof Error ? err.message : String(err);
+  if (inspection.kind === "parse-error") {
+    const parseMessage = inspection.message;
     const summary: ProbeSummary = {
       kind: "sitemap",
       url: outcome.url,
@@ -986,10 +1588,7 @@ function analyzeSitemapProbe(
       },
     };
   }
-  const rootKeys = Object.keys(parsed).filter(
-    (key) => !key.startsWith("?") && !key.startsWith("#")
-  );
-  const rootElement = rootKeys[0] ?? null;
+  const rootElement: string | null = inspection.rootElement;
 
   if (rootElement && rootElement.toLowerCase() === "html") {
     const summary: ProbeSummary = {
@@ -1026,27 +1625,10 @@ function analyzeSitemapProbe(
     };
   }
 
-  if (rootElement === "urlset") {
-    const urlset = parsed["urlset"];
-    const rawUrls =
-      urlset !== null && typeof urlset === "object"
-        ? toArray((urlset as Record<string, unknown>)["url"])
-        : [];
-
-    const locs: string[] = [];
-    for (const entry of rawUrls) {
-      if (entry !== null && typeof entry === "object") {
-        const loc = extractLocText((entry as Record<string, unknown>)["loc"]);
-        if (loc) {
-          locs.push(loc);
-        }
-      }
-    }
-
+  if (inspection.kind === "urlset") {
+    const urlCount = inspection.urlCount;
     const normalizedTarget = normalizeUrlForComparison(finalUrl) ?? finalUrl;
-    const includesTargetUrl = locs.some(
-      (loc) => normalizeUrlForComparison(loc) === normalizedTarget
-    );
+    const includesTargetUrl = inspection.normalizedLocs.has(normalizedTarget);
 
     const summary: ProbeSummary = {
       kind: "sitemap",
@@ -1059,7 +1641,7 @@ function analyzeSitemapProbe(
       error: null,
     };
 
-    if (locs.length === 0) {
+    if (urlCount === 0) {
       return {
         summary,
         check: {
@@ -1090,14 +1672,14 @@ function analyzeSitemapProbe(
         title: "Origin /sitemap.xml",
         category: "discovery",
         status: "pass",
-        summary: `Well-formed XML <urlset> sitemap found with ${locs.length} URL(s) (target URL ${includesTargetUrl ? "listed" : "not listed"}).`,
+        summary: `Well-formed XML <urlset> sitemap found with ${urlCount} URL(s) (target URL ${includesTargetUrl ? "listed" : "not listed"}).`,
         evidence: {
           url: outcome.url,
           finalUrl: res.finalUrl,
           status: res.status,
           contentType: res.contentType,
           sitemapType: "urlset",
-          urlCount: locs.length,
+          urlCount,
           includesTargetUrl,
           robotsDeclaredSitemaps: declaredSitemaps,
         },
@@ -1108,22 +1690,8 @@ function analyzeSitemapProbe(
     };
   }
 
-  if (rootElement === "sitemapindex") {
-    const indexObj = parsed["sitemapindex"];
-    const rawSitemaps =
-      indexObj !== null && typeof indexObj === "object"
-        ? toArray((indexObj as Record<string, unknown>)["sitemap"])
-        : [];
-
-    const childLocs: string[] = [];
-    for (const entry of rawSitemaps) {
-      if (entry !== null && typeof entry === "object") {
-        const loc = extractLocText((entry as Record<string, unknown>)["loc"]);
-        if (loc) {
-          childLocs.push(loc);
-        }
-      }
-    }
+  if (inspection.kind === "sitemapindex") {
+    const childLocs = inspection.childLocs;
 
     const summary: ProbeSummary = {
       kind: "sitemap",
@@ -1135,6 +1703,24 @@ function analyzeSitemapProbe(
       bytesRead: res.bytesRead,
       error: null,
     };
+
+    if (childrenInspection) {
+      const children = summarizeSitemapChildren(childrenInspection, finalUrl);
+      return {
+        summary,
+        children,
+        check: buildSitemapIndexChildrenCheck(
+          {
+            url: outcome.url,
+            finalUrl: res.finalUrl,
+            status: res.status,
+            contentType: res.contentType,
+          },
+          childLocs,
+          children
+        ),
+      };
+    }
 
     return {
       summary,
@@ -1154,7 +1740,7 @@ function analyzeSitemapProbe(
           contentType: res.contentType,
           sitemapType: "sitemapindex",
           childSitemapCount: childLocs.length,
-          childSitemapSamples: childLocs.slice(0, 5),
+          childSitemapSamples: childLocs.slice(0, 5).map(redactChildUrl),
           childSitemapsFetched: false,
         },
         suggestion:
@@ -1416,13 +2002,16 @@ export function analyzeOriginProbes(
     robots: RawProbeOutcome;
     sitemap: RawProbeOutcome;
     llms: RawProbeOutcome;
+    // Optional child sitemap digests gathered for a /sitemap.xml index; omitted or null keeps the default behavior.
+    sitemapChildren?: SitemapChildrenInspection | null;
   }
 ): ProbesAnalysisResult {
   const robots = analyzeRobotsProbe(outcomes.robots, finalUrl);
   const sitemap = analyzeSitemapProbe(
     outcomes.sitemap,
     finalUrl,
-    robots.declaredSitemaps
+    robots.declaredSitemaps,
+    outcomes.sitemapChildren ?? null
   );
   const llms = analyzeLlmsProbe(outcomes.llms);
 
@@ -1432,6 +2021,7 @@ export function analyzeOriginProbes(
       sitemap: sitemap.summary,
       llms: llms.summary,
     },
+    ...(sitemap.children ? { sitemapChildren: sitemap.children } : {}),
     checks: [
       robots.robotsCheck,
       robots.crawlerCheck,

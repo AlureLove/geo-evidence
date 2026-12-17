@@ -43,6 +43,7 @@ node dashboard/cli.mjs build --config examples/dashboard/project.json --out repo
 | 目标 | 命令 | 指南 |
 |---|---|---|
 | 离线记录网页或应用的回答，从备份恢复，并使用 `--partial` 导入未完成的轮次。 | `record`, `import` | [手动记录（英文）](docs/manual-recording.md) |
+| [在下载限制内检查站点地图及其子文件（英文）](docs/sitemaps.md) | `audit`, `batch`, `monitor` | [Sitemap](docs/sitemaps.md) |
 | 检查初始 HTML、robots.txt、sitemap.xml 和 llms.txt | `audit` | [单页审计](docs/zh-CN/v0.2.md) |
 | 比较快照、批量检查页面或对比文档响应与渲染后的 DOM | `diff`、`batch`、`render` | [复测](docs/zh-CN/v0.3.md) |
 | 采集回答并统计人工复核后的记录 | `collect`、`measure` | [效果评估](docs/zh-CN/v0.4.md) |

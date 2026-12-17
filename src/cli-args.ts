@@ -3,7 +3,7 @@ import {
   MAX_BATCH_CONCURRENCY,
   MIN_BATCH_CONCURRENCY,
 } from "./batch.js";
-import { validateHttpUrl } from "./fetcher.js";
+import { MAX_SITEMAP_CHILDREN, validateHttpUrl } from "./fetcher.js";
 import { UsageError } from "./types.js";
 import type { OutputFormat } from "./types.js";
 import { TOOL_NAME, TOOL_VERSION } from "./version.js";
@@ -11,6 +11,8 @@ import { TOOL_NAME, TOOL_VERSION } from "./version.js";
 export const DEFAULT_RENDER_WAIT_MS = 1000;
 export const MIN_RENDER_WAIT_MS = 0;
 export const MAX_RENDER_WAIT_MS = 10_000;
+
+type SitemapOptions = { maxSitemapBytes?: number; sitemapChildren?: number };
 
 export type ParsedCliCommand =
   | { kind: "record"; planPath: string; outputPath: string }
@@ -20,12 +22,14 @@ export type ParsedCliCommand =
   | { kind: "version" }
   | {
       kind: "audit";
+      sitemap?: SitemapOptions;
       url: string;
       format: OutputFormat;
       outputPath: string | null;
     }
   | {
       kind: "batch";
+      sitemap?: SitemapOptions;
       inputPath: string;
       concurrency: number;
       format: OutputFormat;
@@ -89,6 +93,7 @@ export type ParsedCliCommand =
     }
   | {
       kind: "monitor";
+      sitemap?: SitemapOptions;
       inputPath: string;
       historyDir: string;
       concurrency: number;
@@ -181,6 +186,8 @@ Usage:
 Options:
   --format, -f <format>     Output format: text (default), json, html (probe: text|json; not supported for collect/matrix/record/import/review-plan)
   --output, -o <path>       Write a report or new review plan, or use a new directory for collect/matrix/import (not supported for probe)
+  --max-sitemap-bytes <N>   (audit/batch/monitor) Per sitemap, 1..52428800 bytes (default: 2097152)
+  --sitemap-children <N>    (audit/batch/monitor) Inspect 0..10 same-origin child files (default: 0)
   --concurrency <N>         (batch/monitor) Max concurrent audits: integer 1..8 (default: 3)
   --history <dir>           (monitor) Required history directory for timestamped run snapshots
   --fail-on-regression      (monitor) Exit with code 1 when the latest round has comparable check regressions
@@ -238,6 +245,7 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
   let targetsPath: string | null = null;
   let budgetPath: string | null = null;
   let dryRun = false;
+  const sitemap: SitemapOptions = {};
   let partial = false;
   let live = false;
   let baselinePath: string | null = null;
@@ -245,6 +253,20 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
 
   for (let i = 1; i < argv.length; i++) {
     const arg = argv[i] ?? "";
+
+    const [flag] = arg.split("=", 1);
+    if (flag === "--max-sitemap-bytes" || flag === "--sitemap-children") {
+      if (command !== "audit" && command !== "batch" && command !== "monitor") {
+        throw new UsageError(`Option ${flag} requires audit, batch or monitor.`);
+      }
+      const raw = arg === flag ? argv[++i] ?? "" : arg.slice(flag.length + 1);
+      if (flag === "--max-sitemap-bytes") {
+        sitemap.maxSitemapBytes = parseIntegerInRange(flag, raw, 1, 50 * 1024 * 1024);
+      } else {
+        sitemap.sitemapChildren = parseIntegerInRange(flag, raw, 0, MAX_SITEMAP_CHILDREN);
+      }
+      continue;
+    }
 
     if (arg === "--partial" && command === "import") {
       partial = true;
@@ -679,6 +701,7 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
       const validated = validateHttpUrl(positionals[0] ?? "");
       return {
         kind: "audit",
+        ...(Object.keys(sitemap).length ? { sitemap } : {}),
         url: validated.href,
         format,
         outputPath,
@@ -704,6 +727,7 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
       }
       return {
         kind: "batch",
+        ...(Object.keys(sitemap).length ? { sitemap } : {}),
         inputPath,
         concurrency,
         format,
@@ -957,6 +981,7 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
       }
       return {
         kind: "monitor",
+        ...(Object.keys(sitemap).length ? { sitemap } : {}),
         inputPath,
         historyDir,
         concurrency,

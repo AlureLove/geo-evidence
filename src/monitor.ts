@@ -21,7 +21,7 @@ import {
 import type { BatchReport } from "./batch.js";
 import { diffReports } from "./diff.js";
 import { AuditRequestError, UsageError } from "./types.js";
-import type { AuditCounts, AuditReport, CheckResult } from "./types.js";
+import type { AuditCounts, AuditOptions, AuditReport, CheckResult } from "./types.js";
 
 export const MONITOR_SCHEMA_VERSION = "0.8.0" as const;
 
@@ -880,7 +880,8 @@ export async function readMonitorHistory(historyDir: string): Promise<MonitorRep
 export async function captureMonitor(
   rawList: string,
   historyDir: string,
-  concurrency: number = DEFAULT_BATCH_CONCURRENCY
+  concurrency: number = DEFAULT_BATCH_CONCURRENCY,
+  options: AuditOptions = {}
 ): Promise<MonitorReport> {
   assertValidHistoryDirArg(historyDir);
 
@@ -905,7 +906,7 @@ export async function captureMonitor(
       ? await replayRunsDir(existingRunsDir, historyDir, true)
       : { rounds: [], lastReports: null, lastMeta: null };
 
-  const batch = await auditBatch(rawList, concurrency);
+  const batch = await auditBatch(rawList, concurrency, options);
 
   let capturedAtMs = Date.now();
   // Preserve strict chronological ordering when consecutive runs finish within the same millisecond.

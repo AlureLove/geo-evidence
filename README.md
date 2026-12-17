@@ -43,6 +43,7 @@ Open `reports/dashboard.html` locally; do not publish generated dashboards. See 
 | Goal | Commands | Guide |
 |---|---|---|
 | Record web or app answers offline, resume from a backup, and import unfinished rounds with `--partial`. | `record`, `import` | [Manual recording](docs/manual-recording.md) |
+| [Check a sitemap and its child files within a download limit](docs/sitemaps.md) | `audit`, `batch`, `monitor` | [Sitemap](docs/sitemaps.md) |
 | Inspect initial HTML, robots.txt, sitemap.xml and llms.txt | `audit` | [Page audit](docs/v0.2.md) |
 | Compare snapshots, audit a list or compare the document response with the rendered DOM | `diff`, `batch`, `render` | [Retesting](docs/v0.3.md) |
 | Collect answers and score human-reviewed records | `collect`, `measure` | [Measurement](docs/v0.4.md) |

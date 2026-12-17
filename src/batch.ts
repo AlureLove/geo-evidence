@@ -1,7 +1,11 @@
-import { auditUrl } from "./audit.js";
+import {
+  auditUrlWithProbeCache,
+  OriginProbeCache,
+  validateAuditOptions,
+} from "./audit.js";
 import { validateHttpUrl } from "./fetcher.js";
 import { UsageError } from "./types.js";
-import type { AuditReport } from "./types.js";
+import type { AuditOptions, AuditReport } from "./types.js";
 
 export const BATCH_SCHEMA_VERSION = "0.3.0" as const;
 export const DEFAULT_BATCH_CONCURRENCY = 3;
@@ -78,7 +82,8 @@ function parseBatchInput(input: string): ParsedBatchEntry[] {
 
 export async function auditBatch(
   input: string,
-  concurrency: number = DEFAULT_BATCH_CONCURRENCY
+  concurrency: number = DEFAULT_BATCH_CONCURRENCY,
+  options: AuditOptions = {}
 ): Promise<BatchReport> {
   if (
     !Number.isInteger(concurrency) ||
@@ -89,6 +94,9 @@ export async function auditBatch(
       `Invalid concurrency "${String(concurrency)}". Expected an integer between ${MIN_BATCH_CONCURRENCY} and ${MAX_BATCH_CONCURRENCY}.`
     );
   }
+
+  // Reject invalid audit options once for the whole batch instead of failing every item.
+  validateAuditOptions(options);
 
   const entries = parseBatchInput(input);
   if (entries.length === 0) {
@@ -113,6 +121,8 @@ export async function auditBatch(
 
   // Isolate per-item errors in a bounded worker pool, write results back in original input order, and perform no auto-discovery.
   const workerCount = Math.min(concurrency, validTasks.length);
+  // Targets that land on the same final origin share one robots/sitemap/llms fetch (and child sitemap inspection); each target is still fetched and evaluated on its own.
+  const probeCache = new OriginProbeCache();
   let nextTaskIndex = 0;
 
   async function runWorker(): Promise<void> {
@@ -123,7 +133,7 @@ export async function auditBatch(
       }
 
       try {
-        const report = await auditUrl(task.url);
+        const report = await auditUrlWithProbeCache(task.url, options, probeCache);
         results[task.resultIndex] = {
           line: task.line,
           url: task.url,
