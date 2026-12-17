@@ -92,8 +92,8 @@ export function renderFacts({ locale, t }) {
       index: "03",
       question: t.facts_review_q,
       answer: t.facts_review_a,
-      sourcePath: "docs/v0.4.md",
-      sourceHref: `${BLOB_URL}/docs/v0.4.md`,
+      sourcePath: "docs/measurement.md",
+      sourceHref: `${BLOB_URL}/docs/measurement.md`,
     },
   ];
 

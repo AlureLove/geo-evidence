@@ -285,8 +285,8 @@ function getLinks(locale) {
   const routeBase = rawRoute.endsWith("/") ? rawRoute : `${rawRoute}/`;
 
   return {
-    v02: isZhCn ? `${BLOB_URL}/docs/zh-CN/v0.2.md` : `${BLOB_URL}/docs/v0.2.md`,
-    v03: isZhCn ? `${BLOB_URL}/docs/zh-CN/v0.3.md` : `${BLOB_URL}/docs/v0.3.md`,
+    v02: isZhCn ? `${BLOB_URL}/docs/zh-CN/audit.md` : `${BLOB_URL}/docs/audit.md`,
+    v03: isZhCn ? `${BLOB_URL}/docs/zh-CN/retesting.md` : `${BLOB_URL}/docs/retesting.md`,
     cli: isZhCn ? `${BLOB_URL}/docs/zh-CN/cli.md` : `${BLOB_URL}/docs/cli.md`,
     repo: REPO_URL,
     apiVsManual: `${routeBase}guides/api-vs-manual/`,

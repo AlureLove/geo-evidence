@@ -1,8 +1,12 @@
 {
   "name": "geo-evidence",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "Audit webpages, collect model answers and measure mentions, recommendations and citations against verified facts.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AlureLove/geo-evidence.git"
+  },
   "type": "module",
   "engines": {
     "node": ">=22.14.0"
@@ -16,12 +20,17 @@
   "files": [
     "dist",
     "dashboard",
+    "docs",
+    "examples",
+    "skills/geo-evidence",
+    "CHANGELOG.md",
     "README.*.md"
   ],
   "scripts": {
     "build": "tsc",
     "site:build": "node site/build.mjs",
     "prepack": "npm run build",
+    "test:package": "node scripts/test-package.mjs",
     "test": "npm run build && node --test test/*.test.mjs"
   },
   "dependencies": {

@@ -11,7 +11,7 @@ const DEFAULT_ROUTES = {
 const LINKS = {
   plan: `${BLOB_URL}/examples/field-notes/plan.csv`,
   targets: `${BLOB_URL}/examples/search/targets.example.json`,
-  v06: `${BLOB_URL}/docs/v0.6.md`,
+  v06: `${BLOB_URL}/docs/collection.md`,
   webPlan: `${BLOB_URL}/examples/search/web-plan.csv`,
   webAnswers: `${BLOB_URL}/examples/search/web-answers.json`,
   webReviewed: `${BLOB_URL}/examples/search/web-reviewed.csv`,
@@ -20,8 +20,8 @@ const LINKS = {
   report: `${BLOB_URL}/examples/field-notes/report.md`,
   before: `${BLOB_URL}/examples/field-notes/before.csv`,
   after: `${BLOB_URL}/examples/field-notes/after.csv`,
-  v04: `${BLOB_URL}/docs/v0.4.md`,
-  v07: `${BLOB_URL}/docs/v0.7.md`,
+  v04: `${BLOB_URL}/docs/measurement.md`,
+  v07: `${BLOB_URL}/docs/site-protocol.md`,
 };
 
 const COMMANDS = {

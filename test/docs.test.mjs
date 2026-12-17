@@ -50,3 +50,17 @@ test("English and zh-CN field-notes examples produce identical metrics", () => {
   assert.deepEqual(zhResult.current.metrics, enResult.current.metrics);
   assert.deepEqual(zhResult.baseline.metrics, enResult.baseline.metrics);
 });
+
+test("task guides, changelog and legacy document links resolve inside the checkout", async () => {
+  const { readdir } = await import("node:fs/promises");
+  const docs = await readdir(new URL("docs/", rootUrl), { recursive: true });
+  for (const file of ["CHANGELOG.md", ...docs.filter(p => p.endsWith(".md")).map(p => "docs/" + p)]) {
+    const content = readRootFile(file);
+    for (const [, link] of content.matchAll(/\]\(([^)]+)\)/g)) {
+      const url = new URL(link, new URL(file, rootUrl));
+      if (url.protocol === "file:") {
+        assert.ok(url.href.startsWith(rootUrl.href) && existsSync(url), file + " missing " + link);
+      }
+    }
+  }
+});

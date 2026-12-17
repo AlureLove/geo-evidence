@@ -34,6 +34,7 @@ export type Group = {
 };
 
 export type MeasurementReport = {
+  demo?: true;
   schemaVersion: "0.4.0";
   current: Summary;
   groups: Group[];

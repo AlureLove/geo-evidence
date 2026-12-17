@@ -15,6 +15,7 @@ export const MAX_RENDER_WAIT_MS = 10_000;
 type SitemapOptions = { maxSitemapBytes?: number; sitemapChildren?: number };
 
 export type ParsedCliCommand =
+  | { kind: "demo"; format: OutputFormat; outputPath: string | null }
   | { kind: "record"; planPath: string; outputPath: string }
   | { kind: "import"; planPath: string; recordsPath: string; outputDir: string; partial?: boolean }
   | { kind: "review-plan"; captureDir: string; factsPath: string; outputPath: string }
@@ -109,6 +110,7 @@ export type ParsedCliCommand =
     };
 
 type Subcommand =
+  | "demo"
   | "record"
   | "import"
   | "review-plan"
@@ -125,6 +127,7 @@ type Subcommand =
   | "history";
 
 const VALID_COMMANDS = new Set<Subcommand>([
+  "demo",
   "record",
   "import",
   "review-plan",
@@ -166,6 +169,7 @@ export function getHelpText(): string {
   return `${TOOL_NAME} v${TOOL_VERSION}
 
 Usage:
+  ${TOOL_NAME} demo [--format text|json|html] [--output <file>]  (offline, fictional data)
   ${TOOL_NAME} record <web-plan.csv> --output <new-recorder.html>
   ${TOOL_NAME} import <web-plan.csv> <answers.json> [--partial] --output <new-dir>
   ${TOOL_NAME} review-plan <capture-dir> <facts.md> --output <new-plan.csv>
@@ -229,7 +233,7 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
   const rawCommand = argv[0] ?? "";
   if (!VALID_COMMANDS.has(rawCommand as Subcommand)) {
     throw new UsageError(
-      `Unknown command "${rawCommand}". Expected one of: record, import, review-plan, audit, batch, diff, render, collect, matrix, probe, measure, trend, monitor, history. Run "${TOOL_NAME} --help" for usage.`
+      `Unknown command "${rawCommand}". Expected one of: demo, record, import, review-plan, audit, batch, diff, render, collect, matrix, probe, measure, trend, monitor, history. Run "${TOOL_NAME} --help" for usage.`
     );
   }
   const command = rawCommand as Subcommand;
@@ -671,6 +675,11 @@ export function parseCliArgs(argv: string[]): ParsedCliCommand {
   }
 
   switch (command) {
+    case "demo": {
+      if (positionals.length) throw new UsageError("demo uses bundled examples and takes no inputs.");
+      return { kind: "demo", format, outputPath };
+    }
+
     case "record": {
       const [planPath] = positionals;
       if (positionals.length !== 1 || !planPath?.trim() || !outputPath?.trim()) {

@@ -6,7 +6,11 @@
 
 [Website](https://geo-evidence-y1u.pages.dev/) · [API vs manual guide](https://geo-evidence-y1u.pages.dev/guides/api-vs-manual/) · [Page audit guide](https://geo-evidence-y1u.pages.dev/guides/page-audit/) · [Visibility baseline guide](https://geo-evidence-y1u.pages.dev/guides/visibility-baseline/) · [Local dashboard](docs/dashboard.md) · [Gemini baseline article](docs/gemini-baseline.md) · [Example report](examples/field-notes/report.md) · [CLI guide](docs/cli.md) · [Agent skill](skills/geo-evidence/SKILL.md)
 
+[Task guides](docs/tasks.md) · [Changelog](CHANGELOG.md)
+
 ## Try it offline
+
+After building, run `node dist/cli.js demo` for an offline comparison using fictional data. If you installed the package, use `geo-evidence demo`.
 
 Use Node.js 22.14+ and npm. After setup, the fictional example runs locally without an API key.
 
@@ -44,14 +48,14 @@ Open `reports/dashboard.html` locally; do not publish generated dashboards. See 
 |---|---|---|
 | Record web or app answers offline, resume from a backup, and import unfinished rounds with `--partial`. | `record`, `import` | [Manual recording](docs/manual-recording.md) |
 | [Check a sitemap and its child files within a download limit](docs/sitemaps.md) | `audit`, `batch`, `monitor` | [Sitemap](docs/sitemaps.md) |
-| Inspect initial HTML, robots.txt, sitemap.xml and llms.txt | `audit` | [Page audit](docs/v0.2.md) |
-| Compare snapshots, audit a list or compare the document response with the rendered DOM | `diff`, `batch`, `render` | [Retesting](docs/v0.3.md) |
-| Collect answers and score human-reviewed records | `collect`, `measure` | [Measurement](docs/v0.4.md) |
-| Repeat questions across models and track changes | `matrix`, `trend` | [Multiple models](docs/v0.5.md) |
-| Validate config with optional live checks, import manually saved observations and prepare review prompts | `probe`, `import`, `review-plan` | [Search evidence](docs/v0.6.md) |
-| Save timestamped crawl snapshots for a URL list and replay technical changes offline | `monitor`, `history` | [Crawl monitoring](docs/v0.8.md) |
-| Estimate planned requests and USD costs offline before running a model matrix | `matrix --budget` | [Matrix budget](docs/v0.9.md) |
-| Measure manually imported web observations separately from API rounds and review both site workflows | `import`, `measure` | [API vs manual](docs/v0.10.md) |
+| Inspect initial HTML, robots.txt, sitemap.xml and llms.txt | `audit` | [Page audit](docs/audit.md) |
+| Compare snapshots, audit a list or compare the document response with the rendered DOM | `diff`, `batch`, `render` | [Retesting](docs/retesting.md) |
+| Collect answers and score human-reviewed records | `collect`, `measure` | [Measurement](docs/measurement.md) |
+| Repeat questions across models and track changes | `matrix`, `trend` | [Multiple models](docs/trends.md) |
+| Validate config with optional live checks, import manually saved observations and prepare review prompts | `probe`, `import`, `review-plan` | [Search evidence](docs/collection.md) |
+| Save timestamped crawl snapshots for a URL list and replay technical changes offline | `monitor`, `history` | [Crawl monitoring](docs/monitoring.md) |
+| Estimate planned requests and USD costs offline before running a model matrix | `matrix --budget` | [Matrix budget](docs/budget.md) |
+| Measure manually imported web observations separately from API rounds and review both site workflows | `import`, `measure` | [API vs manual](docs/surfaces.md) |
 | Build a private offline multi-project dashboard from reviewed rounds, audits, optional CSVs and opt-in GitHub snapshots | `geo-dashboard sync`, `geo-dashboard build` | [Local dashboard](docs/dashboard.md) |
 
 Keep questions, language, model and search settings fixed between rounds. Verify claims and citations by hand before scoring. A change in answers alone cannot establish what caused it or how sales changed.

@@ -6,7 +6,11 @@
 
 [官方網站](https://geo-evidence-y1u.pages.dev/zh-tw/) · [API 與手動觀察指南](https://geo-evidence-y1u.pages.dev/zh-tw/guides/api-vs-manual/) · [網頁檢查指南](https://geo-evidence-y1u.pages.dev/zh-tw/guides/page-audit/) · [可見性基線指南](https://geo-evidence-y1u.pages.dev/zh-tw/guides/visibility-baseline/) · [本機儀表板（英文）](docs/dashboard.md) · [Gemini 基線技術文章（英文）](docs/gemini-baseline.md) · [範例報告（英文）](examples/field-notes/report.md) · [命令列指南（英文）](docs/cli.md) · [技能說明（英文）](skills/geo-evidence/SKILL.md)
 
+[任務指南（英文）](docs/tasks.md) · [更新日誌（英文）](CHANGELOG.md)
+
 ## 離線試用
+
+建置完成後，執行 `node dist/cli.js demo` 即可使用虛構資料進行離線比較。若已安裝套件，請使用 `geo-evidence demo`。
 
 請使用 Node.js 22.14 以上版本與 npm。安裝完成後，即可在本機執行這個虛構案例，無須 API 金鑰。
 
@@ -44,14 +48,14 @@ node dashboard/cli.mjs build --config examples/dashboard/project.json --out repo
 |---|---|---|
 | 離線記錄網頁或應用程式的回答，從備份恢復，並使用 `--partial` 匯入未完成的輪次。 | `record`, `import` | [手動記錄（英文）](docs/manual-recording.md) |
 | [在下載限制內檢查網站地圖及其子檔案（英文）](docs/sitemaps.md) | `audit`, `batch`, `monitor` | [Sitemap](docs/sitemaps.md) |
-| 檢查初始 HTML、robots.txt、sitemap.xml 與 llms.txt | `audit` | [單頁檢查](docs/v0.2.md) |
-| 比較快照、批次檢查網頁或比對文件回應與渲染後的 DOM | `diff`、`batch`、`render` | [複測](docs/v0.3.md) |
-| 蒐集回答並統計人工複核後的資料 | `collect`、`measure` | [成效評估](docs/v0.4.md) |
-| 向多個模型重複提問並追蹤變化 | `matrix`、`trend` | [多模型趨勢](docs/v0.5.md) |
-| 驗證設定（可選線上檢測）、匯入手動儲存的觀察紀錄並準備複核提示詞 | `probe`、`import`、`review-plan` | [搜尋證據](docs/v0.6.md) |
-| 為 URL 清單儲存含時間戳記的抓取快照，並離線重播技術變化 | `monitor`、`history` | [抓取監測](docs/v0.8.md) |
-| 執行多模型矩陣前離線估算請求次數與美元預算，並依上限攔截 | `matrix --budget` | [矩陣預算](docs/v0.9.md) |
-| 將手動匯入的網頁觀察與 API 輪次分開統計，並對照官網兩條工作流 | `import`、`measure` | [API 與手動觀察](docs/v0.10.md) |
+| 檢查初始 HTML、robots.txt、sitemap.xml 與 llms.txt | `audit` | [單頁檢查](docs/audit.md) |
+| 比較快照、批次檢查網頁或比對文件回應與渲染後的 DOM | `diff`、`batch`、`render` | [複測](docs/retesting.md) |
+| 蒐集回答並統計人工複核後的資料 | `collect`、`measure` | [成效評估](docs/measurement.md) |
+| 向多個模型重複提問並追蹤變化 | `matrix`、`trend` | [多模型趨勢](docs/trends.md) |
+| 驗證設定（可選線上檢測）、匯入手動儲存的觀察紀錄並準備複核提示詞 | `probe`、`import`、`review-plan` | [搜尋證據](docs/collection.md) |
+| 為 URL 清單儲存含時間戳記的抓取快照，並離線重播技術變化 | `monitor`、`history` | [抓取監測](docs/monitoring.md) |
+| 執行多模型矩陣前離線估算請求次數與美元預算，並依上限攔截 | `matrix --budget` | [矩陣預算](docs/budget.md) |
+| 將手動匯入的網頁觀察與 API 輪次分開統計，並對照官網兩條工作流 | `import`、`measure` | [API 與手動觀察](docs/surfaces.md) |
 | 彙整人工複核輪次、批次檢查、選用 CSV 與按需同步的 GitHub 快照，產出離線多專案儀表板 | `geo-dashboard sync`、`geo-dashboard build` | [本機儀表板](docs/dashboard.md) |
 
 每輪都使用相同的問題、語言、模型與搜尋設定。評分前請人工核對事實與引用來源。單憑回答的變化，無法確定原因或對銷量的影響。

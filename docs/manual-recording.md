@@ -1,5 +1,7 @@
 # Record web or app answers offline
 
+[简体中文](zh-CN/manual-recording.md)
+
 Start with a copy of the [two-question plan](../examples/search/web-plan.csv). Use a unique `run_id` for each attempt. Keep the original plan unchanged, with one surface per round. Mark the surface `web` or `app` and keep `run_status` blank or `not_run`. The commands below run from a built checkout.
 
 ```sh
@@ -45,4 +47,4 @@ A JSON array can mix the original [answer format](../examples/search/web-answers
 
 ## Review before measuring
 
-Copy `runs.csv` and [review the valid answers](v0.4.md) against verified facts. Keep the excluded rows. Only valid answers enter response metrics. Incomplete rounds suppress comparisons. Run `measure` separately for each surface. Older CSVs that pooled surfaces must be split first. See the [reviewed example](../examples/search/web-reviewed.csv).
+Copy `runs.csv` and [review the valid answers](measurement.md) against verified facts. Keep the excluded rows. Only valid answers enter response metrics. Incomplete rounds suppress comparisons. Run `measure` separately for each surface. Older CSVs that pooled surfaces must be split first. See the [reviewed example](../examples/search/web-reviewed.csv).

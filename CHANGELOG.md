@@ -1,0 +1,36 @@
+# Changelog
+
+## 0.15.0
+
+- Run `geo-evidence demo` anywhere after installation. Text, HTML and JSON identify the fictional data.
+- Include the task guides, examples and skill in the package. Existing versioned document paths point to their new guides.
+- Test the browser workflows and an isolated tarball installation in CI.
+
+## 0.14.0
+
+- Configure the per-file sitemap limit with `--max-sitemap-bytes`. Inspect up to ten same-origin child files with `--sitemap-children`. Both options work with audit, batch and monitor.
+- Reuse root probes across pages of one origin within a batch. Report incomplete sitemap coverage explicitly.
+- Treat title and description length as informational. Missing tags still affect comparisons.
+
+## 0.13.0
+
+- Create an offline recorder with `record`. Resume from local drafts or a backup, then export cumulative observations.
+- Import failed and incomparable attempts with a reason. Use `import --partial` to keep missing rows as `not_run`.
+- **Compatibility** — Split historical CSVs that combine product surfaces before running `measure` or `trend`. A single round can no longer pool those rates.
+
+## Earlier releases
+
+| Version | Main addition |
+|---|---|
+| 0.12 | [Offline project dashboard](docs/dashboard.md) |
+| 0.11 | [Published baseline study](docs/gemini-baseline.md) |
+| 0.10 | [Separate API and manual workflows](docs/surfaces.md) |
+| 0.9 | [Matrix cost estimates and request limits](docs/budget.md) |
+| 0.8 | [Technical monitoring and offline history](docs/monitoring.md) |
+| 0.7 | [Public website and self-test protocol](docs/site-protocol.md) |
+| 0.6 | [Search providers, imports and review plans](docs/collection.md) |
+| 0.5 | [Multi-model comparisons](docs/trends.md) |
+| 0.4 | [Answer collection and reviewed metrics](docs/measurement.md) |
+| 0.3 | [Batch audits, diffs and browser rendering](docs/retesting.md) |
+| 0.2 | [Single-page audit CLI](docs/audit.md) |
+| 0.1 | [Audit skill and reproducible example](skills/geo-evidence/SKILL.md) |
