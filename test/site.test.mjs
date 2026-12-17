@@ -10,8 +10,10 @@ import { load } from "cheerio";
 const SITE_SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "site");
 const ORIGIN = "https://geo.example";
 const CANARY = "canary-secret-token-9f3a7c2e";
-const SRC_EXTS = new Set([".js", ".mjs", ".svg", ".json", ".css"]);
-const DIST_EXTS = new Set([".html", ".css", ".js", ".svg", ".json", ".txt", ".xml", ".webmanifest"]);
+const SRC_EXTS = new Set([".js", ".mjs", ".svg", ".json", ".css", ".ico"]);
+const DIST_EXTS = new Set([".html", ".css", ".js", ".svg", ".json", ".txt", ".xml", ".webmanifest", ".ico"]);
+const FAVICON_SIZES = [16, 32, 48, 64];
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const LOCALES = [
   { id: "en", rel: "index.html", url: "/", lang: /^en(?:-[a-z0-9]+)*$/i, script: /[a-z]{3,}/i },
   { id: "zh-cn", rel: "zh-cn/index.html", url: "/zh-cn/", lang: /^zh-(?:cn|hans)(?:-[a-z0-9]+)*$/i, script: /\p{Script=Han}/u },
@@ -371,6 +373,28 @@ describe("static site build", () => {
         assert.ok(findLocaleString(dict, g.descriptionKey), `Missing ${g.descriptionKey} in ${id}.json`);
       }
     }
+  });
+
+  it("serves /favicon.ico as a byte-identical multi-size RGBA ICO", async () => {
+    const built = await readFile(path.join(tmpDist, "favicon.ico"));
+    assert.ok(built.equals(await readFile(path.join(SITE_SRC, "favicon.ico"))), "dist/favicon.ico must be a byte-for-byte copy of site/favicon.ico");
+    const dirEnd = 6 + 16 * FAVICON_SIZES.length;
+    assert.ok(built.length > dirEnd, "favicon.ico is too short to hold its directory");
+    assert.deepEqual([built.readUInt16LE(0), built.readUInt16LE(2), built.readUInt16LE(4)], [0, 1, FAVICON_SIZES.length], "Bad ICONDIR header (reserved, type=1 icon, frame count)");
+    let expectedOffset = dirEnd;
+    for (const [i, size] of FAVICON_SIZES.entries()) {
+      const entry = 6 + 16 * i;
+      assert.deepEqual([built.readUInt8(entry), built.readUInt8(entry + 1)], [size, size], `ICO directory entry ${i} must be ${size}x${size}`);
+      assert.deepEqual([built.readUInt8(entry + 2), built.readUInt8(entry + 3), built.readUInt16LE(entry + 4), built.readUInt16LE(entry + 6)], [0, 0, 1, 32], `ICO directory entry ${i} must be non-paletted, 1 plane, 32bpp`);
+      const bytes = built.readUInt32LE(entry + 8), offset = built.readUInt32LE(entry + 12);
+      assert.equal(offset, expectedOffset, `ICO frame ${size}px must be stored contiguously`);
+      assert.ok(bytes > 33 && offset + bytes <= built.length, `ICO frame ${size}px lies outside the file`);
+      const frame = built.subarray(offset, offset + bytes);
+      assert.ok(frame.subarray(0, 8).equals(PNG_SIGNATURE) && frame.toString("latin1", 12, 16) === "IHDR", `ICO frame ${size}px is not a PNG`);
+      assert.deepEqual([frame.readUInt32BE(16), frame.readUInt32BE(20), frame.readUInt8(24), frame.readUInt8(25)], [size, size, 8, 6], `ICO frame ${size}px must be an 8-bit RGBA ${size}x${size} PNG`);
+      expectedOffset = offset + bytes;
+    }
+    assert.equal(expectedOffset, built.length, "favicon.ico has trailing bytes after its last frame");
   });
 
   it("emits only allowlisted asset extensions with no build scripts or canary leaks", async () => {
