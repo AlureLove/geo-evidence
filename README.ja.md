@@ -6,7 +6,11 @@
 
 [公式サイト](https://geo-evidence-y1u.pages.dev/ja/) · [API と手動観察ガイド](https://geo-evidence-y1u.pages.dev/ja/guides/api-vs-manual/) · [ページ監査ガイド](https://geo-evidence-y1u.pages.dev/ja/guides/page-audit/) · [可視性ベースラインガイド](https://geo-evidence-y1u.pages.dev/ja/guides/visibility-baseline/) · [ローカルダッシュボード（英語）](docs/dashboard.md) · [Gemini ベースライン技術記事（英語）](docs/gemini-baseline.md) · [レポート例（英語）](examples/field-notes/report.md) · [CLI ガイド（英語）](docs/cli.md) · [スキルの使い方（英語）](skills/geo-evidence/SKILL.md)
 
+[タスクガイド（英語）](docs/tasks.md) · [変更履歴（英語）](CHANGELOG.md)
+
 ## オフラインで試す
+
+ビルド後、`node dist/cli.js demo` を実行すると架空データでオフライン比較を行えます。パッケージをインストール済みの場合は `geo-evidence demo` を使用してください。
 
 Node.js 22.14 以上と npm を用意してください。セットアップ後は API キーなしで、架空の製品を使ったサンプルを手元で実行できます。
 
@@ -44,14 +48,14 @@ node dashboard/cli.mjs build --config examples/dashboard/project.json --out repo
 |---|---|---|
 | Web やアプリの回答をオフラインで記録し、バックアップからの再開や `--partial` による未完了ラウンドのインポートができます。 | `record`, `import` | [手動記録（英語）](docs/manual-recording.md) |
 | [ダウンロード上限内でサイトマップと子ファイルを確認（英語）](docs/sitemaps.md) | `audit`, `batch`, `monitor` | [Sitemap](docs/sitemaps.md) |
-| 初期 HTML、robots.txt、sitemap.xml、llms.txt を調べる | `audit` | [ページ監査](docs/v0.2.md) |
-| スナップショットの比較、複数ページの監査、ドキュメント応答とレンダリング済み DOM の比較を行う | `diff`、`batch`、`render` | [再検証](docs/v0.3.md) |
-| 回答を収集し、人が確認した記録を集計する | `collect`、`measure` | [効果測定](docs/v0.4.md) |
-| 複数のモデルに同じ質問を繰り返し、変化を追う | `matrix`、`trend` | [モデル別の推移](docs/v0.5.md) |
-| 設定の検証（任意のオンライン確認を含む）、手動で保存した観察記録の取り込み、レビュー用プロンプトの準備を行う | `probe`、`import`、`review-plan` | [検索の根拠](docs/v0.6.md) |
-| URL リストのタイムスタンプ付きクロールスナップショットを保存し、技術面の変化をオフラインで再生する | `monitor`、`history` | [クロール監視](docs/v0.8.md) |
-| 複数モデル実行前にリクエスト数と想定費用をオフラインで見積もり、上限超過を防ぐ | `matrix --budget` | [マトリクス予算](docs/v0.9.md) |
-| 手動で取り込んだ Web 観察記録と API ラウンドを分けて集計し、サイトの手順を確認する | `import`、`measure` | [API と手動観察](docs/v0.10.md) |
+| 初期 HTML、robots.txt、sitemap.xml、llms.txt を調べる | `audit` | [ページ監査](docs/audit.md) |
+| スナップショットの比較、複数ページの監査、ドキュメント応答とレンダリング済み DOM の比較を行う | `diff`、`batch`、`render` | [再検証](docs/retesting.md) |
+| 回答を収集し、人が確認した記録を集計する | `collect`、`measure` | [効果測定](docs/measurement.md) |
+| 複数のモデルに同じ質問を繰り返し、変化を追う | `matrix`、`trend` | [モデル別の推移](docs/trends.md) |
+| 設定の検証（任意のオンライン確認を含む）、手動で保存した観察記録の取り込み、レビュー用プロンプトの準備を行う | `probe`、`import`、`review-plan` | [検索の根拠](docs/collection.md) |
+| URL リストのタイムスタンプ付きクロールスナップショットを保存し、技術面の変化をオフラインで再生する | `monitor`、`history` | [クロール監視](docs/monitoring.md) |
+| 複数モデル実行前にリクエスト数と想定費用をオフラインで見積もり、上限超過を防ぐ | `matrix --budget` | [マトリクス予算](docs/budget.md) |
+| 手動で取り込んだ Web 観察記録と API ラウンドを分けて集計し、サイトの手順を確認する | `import`、`measure` | [API と手動観察](docs/surfaces.md) |
 | 確認済みラウンド、一括監査、任意の CSV、オプトインの GitHub スナップショットから非公開のオフラインダッシュボードを生成する | `geo-dashboard sync`、`geo-dashboard build` | [ローカルダッシュボード](docs/dashboard.md) |
 
 毎回、質問、言語、モデル、検索設定をそろえます。採点前に事実と引用元を人の目で確認してください。回答の変化だけでは、原因や売上への影響は判断できません。

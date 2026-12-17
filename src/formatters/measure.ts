@@ -236,6 +236,7 @@ export function formatMeasurementText(report: MeasurementReport): string {
   const lines: string[] = [];
   const hasBaseline = report.baseline !== null;
 
+  if (report.demo) lines.push("Offline demo · Fictional answers for Pineleaf Notes");
   lines.push(`${TOOL_NAME} measure (schema ${report.schemaVersion})`);
   lines.push(`Scope: ${MEASURE_SCOPE_NOTE}`);
 
@@ -762,7 +763,7 @@ export function formatMeasurementHtml(report: MeasurementReport): string {
 <div class="container">
   <header>
     <div class="header-row">
-      <h1>${escapeHtml(TOOL_NAME)} Measurement Report</h1>
+      <h1>${escapeHtml(TOOL_NAME)} Measurement Report${report.demo ? " · Fictional demo" : ""}</h1>
       ${badgeHtml}
     </div>
     <p class="subtitle">${escapeHtml(subtitleText)}</p>

@@ -2,6 +2,8 @@
 
 [Home](../README.md) · [简体中文](zh-CN/cli.md)
 
+[Task guides](tasks.md) · [Manual recording](manual-recording.md) · [Sitemap checks](sitemaps.md)
+
 ## Measure actual answers
 
 Start with the [sample answers](../examples/field-notes/answers.csv) from a fictional notes app. From the repository root with Node.js 22.14+ and npm, run the offline example.
@@ -23,7 +25,7 @@ node dist/cli.js collect private/plan.csv --endpoint "$CHAT_ENDPOINT" -o private
 node dist/cli.js measure private/round-b/runs.csv --baseline private/round-a/runs.csv
 ```
 
-The original `collect` command sends the model name and prompt text. Local labels record the test conditions and do not configure search or location. Keep records of API calls separate from consumer product observations. See the [v0.4 workflow](v0.4.md) for the CSV fields, interpretation and limits.
+The original `collect` command sends the model name and prompt text. Local labels record the test conditions and do not configure search or location. Keep records of API calls separate from consumer product observations. See the [v0.4 workflow](measurement.md) for the CSV fields, interpretation and limits.
 
 ## Track several models over time
 
@@ -37,7 +39,7 @@ node dist/cli.js trend examples/field-notes/history/2026-11-01.csv examples/fiel
 
 The first two rounds both have 3 suitable recommendations in 6 eligible answers. Cedar improves from 1/3 to 2/3 while Birch falls from 2/3 to 1/3. Open `reports/trend.html` to inspect each model. A missing round breaks the comparison for that model.
 
-To collect live answers, use your own trusted [target list](../examples/field-notes/history/targets.json). Set each target’s `keyEnv` to a dedicated environment variable name such as `GEO_CEDAR_API_KEY` or omit it for an unauthenticated endpoint. Replace `--dry-run` with `-o private/round-a` only after checking destinations and cost. Review each round before passing its CSV to `trend` in chronological order. Use a distinct `campaign_id` per round. [Detailed workflow](v0.5.md).
+To collect live answers, use your own trusted [target list](../examples/field-notes/history/targets.json). Set each target’s `keyEnv` to a dedicated environment variable name such as `GEO_CEDAR_API_KEY` or omit it for an unauthenticated endpoint. Replace `--dry-run` with `-o private/round-a` only after checking destinations and cost. Review each round before passing its CSV to `trend` in chronological order. Use a distinct `campaign_id` per round. [Detailed workflow](trends.md).
 
 ## Check search evidence and review consumer answers
 
@@ -56,7 +58,7 @@ node dist/cli.js import examples/search/web-plan.csv examples/search/web-answers
 node dist/cli.js review-plan private/demo-web examples/field-notes/brief.md -o private/suggestions.csv
 ```
 
-Both steps run offline. Import manually saved web or app observations separately from API calls. A review plan includes the original answers and your verified facts. Only run it through a trusted model after checking data sharing and fees. Verify suggestions before labeling a copy of the original run sheet. [Full workflow and protocol references](v0.6.md).
+Both steps run offline. Import manually saved web or app observations separately from API calls. A review plan includes the original answers and your verified facts. Only run it through a trusted model after checking data sharing and fees. Verify suggestions before labeling a copy of the original run sheet. [Full workflow and protocol references](collection.md).
 
 ## Audit a page from source
 
@@ -96,7 +98,7 @@ node dist/cli.js render https://example.com/ --wait-ms 1500 -f html -o reports/r
 | `batch` | Keeps the first occurrence of each URL, ignoring fragments, blank lines and comment lines starting with `#`. Runs 3 page audits at a time by default (1–8). A failed row sets exit code 1 after the report is written. |
 | `render` | Compares the document response and DOM during the same navigation. Executes scripts and loads subresources. Waits 1000 ms after DOMContentLoaded by default (0–10000). Use `--browser-path` for a compatible Chromium executable. |
 
-Only `render` needs a browser. The package does not download one. Run `npm test` for fixture tests and set `GEO_TEST_BROWSER_PATH` to a local Chrome executable to include the browser test. See the [v0.3 guide](v0.3.md). To assess actual recommendations, use the [measurement guide](../skills/geo-evidence/references/measurement.md).
+Only `render` needs a browser. The package does not download one. Run `npm test` for fixture tests and set `GEO_TEST_BROWSER_PATH` to a local Chrome executable to include the browser test. See the [v0.3 guide](retesting.md). To assess actual recommendations, use the [measurement guide](../skills/geo-evidence/references/measurement.md).
 
 ## Try the example without a live search
 

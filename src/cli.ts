@@ -10,6 +10,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { renderRecorder } from "./recorder.js";
 import { importAnswers, parseConsumerPlan, prepareReview } from "./review.js";
 import { auditUrl } from "./audit.js";
@@ -485,6 +486,19 @@ async function main(): Promise<void> {
 
     case "version": {
       process.stdout.write(`${TOOL_VERSION}\n`);
+      return;
+    }
+
+    case "demo": {
+      const sample = (name: string) =>
+        fileURLToPath(new URL(`../examples/field-notes/${name}.csv`, import.meta.url));
+      const inputs = [sample("after"), sample("before")] as const;
+      if (parsed.outputPath !== null) {
+        await assertOutputDoesNotOverwriteInputs(parsed.outputPath, [...inputs]);
+      }
+      const report = measureRuns(await readFile(inputs[0], "utf8"), await readFile(inputs[1], "utf8"));
+      report.demo = true;
+      await writeOutput(formatMeasurement(report, parsed.format), parsed.outputPath);
       return;
     }
 

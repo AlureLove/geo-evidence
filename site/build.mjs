@@ -8,7 +8,7 @@ const DIST_DIR = path.join(SITE_DIR, "dist");
 const DEFAULT_ORIGIN = "http://localhost:8787";
 const REPO_URL = "https://github.com/AlureLove/geo-evidence";
 const BLOB_URL = `${REPO_URL}/blob/main`;
-const APP_VERSION = "0.14.0";
+const APP_VERSION = "0.15.0";
 
 const GUIDES = [
   {
@@ -604,7 +604,7 @@ ${guideLinks}
           <li><a href="${REPO_URL}">${escapeHtml(t.footer_link_repo)}</a></li>
           <li><a href="${BLOB_URL}/docs/cli.md">${escapeHtml(t.footer_link_cli)}</a></li>
           <li><a href="${BLOB_URL}/skills/geo-evidence/SKILL.md">${escapeHtml(t.footer_link_skill)}</a></li>
-          <li><a href="${BLOB_URL}/docs/v0.7.md">${escapeHtml(t.footer_link_protocol)}</a></li>
+          <li><a href="${BLOB_URL}/docs/site-protocol.md">${escapeHtml(t.footer_link_protocol)}</a></li>
           <li><a href="${BLOB_URL}/CONTRIBUTING.md">${escapeHtml(t.footer_link_contributing)}</a></li>
           <li><a href="${BLOB_URL}/LICENSE">${escapeHtml(t.footer_link_license)}</a></li>
         </ul>
@@ -628,7 +628,7 @@ ${siteLinks}
 function buildLandingPage({ origin, locale, t, googleSiteVerification = "" }) {
   const enAttr = locale.id === "en" ? "" : ' lang="en"';
   const budgetGuideUrl =
-    locale.id === "zh-cn" ? `${BLOB_URL}/docs/zh-CN/v0.9.md` : `${BLOB_URL}/docs/v0.9.md`;
+    locale.id === "zh-cn" ? `${BLOB_URL}/docs/zh-CN/budget.md` : `${BLOB_URL}/docs/budget.md`;
   const dashboardGuideUrl =
     locale.id === "zh-cn"
       ? `${BLOB_URL}/docs/zh-CN/dashboard.md`
@@ -889,9 +889,9 @@ ${renderFacts({ locale, t })}
               <li><code class="cmd-chip">history</code></li>
             </ul>
             <ul class="inline-links step-links" role="list">
-              <li><a class="doc-link" href="${BLOB_URL}/docs/v0.2.md">${escapeHtml(t.workflow_step1_link_a)}</a></li>
-              <li><a class="doc-link" href="${BLOB_URL}/docs/v0.3.md">${escapeHtml(t.workflow_step1_link_b)}</a></li>
-              <li><a class="doc-link" href="${BLOB_URL}/docs/v0.8.md">${escapeHtml(t.workflow_step1_link_c)}</a></li>
+              <li><a class="doc-link" href="${BLOB_URL}/docs/audit.md">${escapeHtml(t.workflow_step1_link_a)}</a></li>
+              <li><a class="doc-link" href="${BLOB_URL}/docs/retesting.md">${escapeHtml(t.workflow_step1_link_b)}</a></li>
+              <li><a class="doc-link" href="${BLOB_URL}/docs/monitoring.md">${escapeHtml(t.workflow_step1_link_c)}</a></li>
             </ul>
           </li>
 
@@ -908,8 +908,8 @@ ${renderFacts({ locale, t })}
               <li><code class="cmd-chip">import</code></li>
             </ul>
             <ul class="inline-links step-links" role="list">
-              <li><a class="doc-link" href="${BLOB_URL}/docs/v0.5.md">${escapeHtml(t.workflow_step2_link_a)}</a></li>
-              <li><a class="doc-link" href="${BLOB_URL}/docs/v0.6.md">${escapeHtml(t.workflow_step2_link_b)}</a></li>
+              <li><a class="doc-link" href="${BLOB_URL}/docs/trends.md">${escapeHtml(t.workflow_step2_link_a)}</a></li>
+              <li><a class="doc-link" href="${BLOB_URL}/docs/collection.md">${escapeHtml(t.workflow_step2_link_b)}</a></li>
               <li><a class="doc-link" href="${escapeHtml(budgetGuideUrl)}">${escapeHtml(t.workflow_step2_link_c)}</a></li>
             </ul>
           </li>
@@ -926,7 +926,7 @@ ${renderFacts({ locale, t })}
               <li><code class="cmd-chip">trend</code></li>
             </ul>
             <ul class="inline-links step-links" role="list">
-              <li><a class="doc-link" href="${BLOB_URL}/docs/v0.4.md">${escapeHtml(t.workflow_step3_link_a)}</a></li>
+              <li><a class="doc-link" href="${BLOB_URL}/docs/measurement.md">${escapeHtml(t.workflow_step3_link_a)}</a></li>
               <li><a class="doc-link" href="${BLOB_URL}/docs/cli.md">${escapeHtml(t.workflow_step3_link_b)}</a></li>
               <li><a class="doc-link" href="${BLOB_URL}/skills/geo-evidence/SKILL.md">${escapeHtml(t.workflow_step3_link_c)}</a></li>
               <li><a class="doc-link" href="${escapeHtml(dashboardGuideUrl)}">${escapeHtml(t.workflow_step3_link_d)}</a></li>
@@ -990,7 +990,7 @@ ${renderFacts({ locale, t })}
           <p class="kicker">${escapeHtml(t.protocol_kicker)}</p>
           <h2>${escapeHtml(t.protocol_title)}</h2>
           <p class="section-intro">${escapeHtml(t.protocol_body)}</p>
-          <a class="btn-ghost" href="${BLOB_URL}/docs/v0.7.md">
+          <a class="btn-ghost" href="${BLOB_URL}/docs/site-protocol.md">
             <span>${escapeHtml(t.protocol_cta)}</span>
             ${ARROW_RIGHT_SVG}
           </a>
@@ -1159,14 +1159,14 @@ ${siteList}
 - [MIT License](${BLOB_URL}/LICENSE)
 - [CLI guide](${BLOB_URL}/docs/cli.md)
 - [Agent skill](${BLOB_URL}/skills/geo-evidence/SKILL.md)
-- [Page audit docs](${BLOB_URL}/docs/v0.2.md)
-- [Retesting docs](${BLOB_URL}/docs/v0.3.md)
-- [Measurement docs](${BLOB_URL}/docs/v0.4.md)
-- [Multiple models docs](${BLOB_URL}/docs/v0.5.md)
-- [Search evidence docs](${BLOB_URL}/docs/v0.6.md)
-- [Public self-test protocol](${BLOB_URL}/docs/v0.7.md)
-- [Page monitoring docs](${BLOB_URL}/docs/v0.8.md)
-- [Matrix budget preflight docs](${BLOB_URL}/docs/v0.9.md)
+- [Page audit docs](${BLOB_URL}/docs/audit.md)
+- [Retesting docs](${BLOB_URL}/docs/retesting.md)
+- [Measurement docs](${BLOB_URL}/docs/measurement.md)
+- [Multiple models docs](${BLOB_URL}/docs/trends.md)
+- [Search evidence docs](${BLOB_URL}/docs/collection.md)
+- [Public self-test protocol](${BLOB_URL}/docs/site-protocol.md)
+- [Page monitoring docs](${BLOB_URL}/docs/monitoring.md)
+- [Matrix budget preflight docs](${BLOB_URL}/docs/budget.md)
 - [Offline dashboard guide](${BLOB_URL}/docs/dashboard.md)
 - [Public self-test plan](${BLOB_URL}/examples/self-test/plan.csv)
 - [Pineleaf Notes report](${BLOB_URL}/examples/field-notes/report.md)

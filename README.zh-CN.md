@@ -6,7 +6,11 @@
 
 [官方网站](https://geo-evidence-y1u.pages.dev/zh-cn/) · [API 与手动观察指南](https://geo-evidence-y1u.pages.dev/zh-cn/guides/api-vs-manual/) · [网页审计指南](https://geo-evidence-y1u.pages.dev/zh-cn/guides/page-audit/) · [可见性基线指南](https://geo-evidence-y1u.pages.dev/zh-cn/guides/visibility-baseline/) · [本地仪表盘](docs/zh-CN/dashboard.md) · [Gemini 基线技术文章（英文）](docs/gemini-baseline.md) · [示例报告](examples/zh-CN/field-notes/report.md) · [命令行指南](docs/zh-CN/cli.md) · [技能说明](skills/geo-evidence/references/zh-CN/guide.md)
 
+[任务指南（英文）](docs/tasks.md) · [更新日志（英文）](CHANGELOG.md)
+
 ## 离线体验
+
+构建完成后，运行 `node dist/cli.js demo` 使用虚构数据进行离线对比。如果已安装该包，请使用 `geo-evidence demo`。
 
 请使用 Node.js 22.14 及以上版本和 npm。安装完成后，虚构案例可在本地运行，无需 API 密钥。
 
@@ -42,16 +46,16 @@ node dashboard/cli.mjs build --config examples/dashboard/project.json --out repo
 
 | 目标 | 命令 | 指南 |
 |---|---|---|
-| 离线记录网页或应用的回答，从备份恢复，并使用 `--partial` 导入未完成的轮次。 | `record`, `import` | [手动记录（英文）](docs/manual-recording.md) |
+| 离线记录网页或应用的回答，从备份恢复，并使用 `--partial` 导入未完成的轮次。 | `record`, `import` | [手动记录](docs/zh-CN/manual-recording.md) |
 | [在下载限制内检查站点地图及其子文件（英文）](docs/sitemaps.md) | `audit`, `batch`, `monitor` | [Sitemap](docs/sitemaps.md) |
-| 检查初始 HTML、robots.txt、sitemap.xml 和 llms.txt | `audit` | [单页审计](docs/zh-CN/v0.2.md) |
-| 比较快照、批量检查页面或对比文档响应与渲染后的 DOM | `diff`、`batch`、`render` | [复测](docs/zh-CN/v0.3.md) |
-| 采集回答并统计人工复核后的记录 | `collect`、`measure` | [效果评估](docs/zh-CN/v0.4.md) |
-| 向多个模型重复提问，跟踪变化 | `matrix`、`trend` | [多模型趋势](docs/zh-CN/v0.5.md) |
-| 校验配置（可按需在线检测）、导入手动保存的观察记录并准备复核提示词 | `probe`、`import`、`review-plan` | [搜索证据](docs/zh-CN/v0.6.md) |
-| 为 URL 清单保存带时间戳的抓取快照，并离线回放技术变化 | `monitor`、`history` | [抓取监测](docs/zh-CN/v0.8.md) |
-| 运行多模型矩阵前离线估算请求数与美元预算，并按上限拦截 | `matrix --budget` | [矩阵预算](docs/zh-CN/v0.9.md) |
-| 将手动导入的网页观察与 API 轮次分开统计，并对照官网两条工作流 | `import`、`measure` | [API 与手动观察](docs/zh-CN/v0.10.md) |
+| 检查初始 HTML、robots.txt、sitemap.xml 和 llms.txt | `audit` | [单页审计](docs/zh-CN/audit.md) |
+| 比较快照、批量检查页面或对比文档响应与渲染后的 DOM | `diff`、`batch`、`render` | [复测](docs/zh-CN/retesting.md) |
+| 采集回答并统计人工复核后的记录 | `collect`、`measure` | [效果评估](docs/zh-CN/measurement.md) |
+| 向多个模型重复提问，跟踪变化 | `matrix`、`trend` | [多模型趋势](docs/zh-CN/trends.md) |
+| 校验配置（可按需在线检测）、导入手动保存的观察记录并准备复核提示词 | `probe`、`import`、`review-plan` | [搜索证据](docs/zh-CN/collection.md) |
+| 为 URL 清单保存带时间戳的抓取快照，并离线回放技术变化 | `monitor`、`history` | [抓取监测](docs/zh-CN/monitoring.md) |
+| 运行多模型矩阵前离线估算请求数与美元预算，并按上限拦截 | `matrix --budget` | [矩阵预算](docs/zh-CN/budget.md) |
+| 将手动导入的网页观察与 API 轮次分开统计，并对照官网两条工作流 | `import`、`measure` | [API 与手动观察](docs/zh-CN/surfaces.md) |
 | 汇总人工复核轮次、批量审计、可选 CSV 与按需同步的 GitHub 快照，生成离线多项目仪表盘 | `geo-dashboard sync`、`geo-dashboard build` | [本地仪表盘](docs/zh-CN/dashboard.md) |
 
 各轮固定问题、语言、模型和搜索设置。评分前人工核对事实与引用。仅凭回答变化无法确定原因或对销量的影响。
