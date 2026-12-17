@@ -45,7 +45,59 @@ export type ProbeClassification =
   | "html-fallback"
   | "invalid-format"
   | "http-error"
-  | "fetch-error";
+  | "fetch-error"
+  // The response was larger than the audit's configured byte limit. This is an audit limitation, not a server fault.
+  | "size-limit";
+
+export type SitemapChildClassification =
+  | "valid"
+  | "not-found"
+  | "http-error"
+  | "fetch-error"
+  | "html-fallback"
+  | "invalid-format"
+  | "size-limit"
+  | "budget-exhausted"
+  | "compressed-unsupported"
+  | "nested-index"
+  | "redirect-rejected"
+  | "cross-origin-rejected"
+  | "credentials-rejected"
+  | "invalid-url";
+
+export type TargetUrlCoverage = "listed" | "not-listed" | "unknown";
+
+export interface SitemapChildFinding {
+  url: string;
+  fetched: boolean;
+  classification: SitemapChildClassification;
+  status: number | null;
+  contentType: string | null;
+  bytesRead: number;
+  sitemapType: "urlset" | "sitemapindex" | null;
+  urlCount: number | null;
+  // true/false only for a fully parsed child <urlset>; null whenever the child could not be inspected.
+  includesTargetUrl: boolean | null;
+  detail: string | null;
+}
+
+export interface SitemapChildrenSummary {
+  limit: number;
+  maxBytesPerChild: number;
+  maxCombinedBytes: number;
+  listedCount: number;
+  uniqueCount: number;
+  attemptedCount: number;
+  validCount: number;
+  problemCount: number;
+  rejectedCount: number;
+  notInspectedCount: number;
+  omittedFindingCount: number;
+  combinedBytesRead: number;
+  // "not-listed" is reported only when every listed child was fully inspected; partial coverage is "unknown".
+  targetUrlCoverage: TargetUrlCoverage;
+  children: SitemapChildFinding[];
+}
 
 export interface ProbeSummary {
   kind: ProbeKind;
@@ -80,6 +132,8 @@ export interface AuditReport {
     sitemap: ProbeSummary;
     llms: ProbeSummary;
   };
+  // Present only when sitemapChildren > 0 and /sitemap.xml is a valid sitemap index.
+  sitemapChildren?: SitemapChildrenSummary;
   counts: AuditCounts;
   checks: CheckResult[];
 }
@@ -89,6 +143,10 @@ export interface AuditOptions {
   probeTimeoutMs?: number;
   maxHtmlBytes?: number;
   maxProbeBytes?: number;
+  // Byte limit for /sitemap.xml and for each child sitemap. Defaults to maxProbeBytes, which defaults to the existing probe cap.
+  maxSitemapBytes?: number;
+  // Opt-in: number of same-origin child sitemaps (0..10) to inspect one level deep when /sitemap.xml is a sitemap index. Defaults to 0 (none).
+  sitemapChildren?: number;
   maxRedirects?: number;
   probeMaxRedirects?: number;
   userAgent?: string;
@@ -117,5 +175,57 @@ export class AuditRequestError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "AuditRequestError";
+  }
+}
+
+export interface ResponseSizeLimitDetails {
+  url: string;
+  status: number;
+  contentType: string | null;
+  limitBytes: number;
+  // Content-Length declared by the server when the response was rejected before reading; null when the limit was hit while streaming.
+  declaredBytes: number | null;
+  // Bytes received before the read was aborted (0 when rejected from Content-Length alone).
+  bytesRead: number;
+}
+
+// Thrown when a response body exceeds the configured byte limit, whether detected from Content-Length or while streaming.
+export class ResponseSizeLimitError extends AuditRequestError {
+  readonly url: string;
+  readonly status: number;
+  readonly contentType: string | null;
+  readonly limitBytes: number;
+  readonly declaredBytes: number | null;
+  readonly bytesRead: number;
+
+  constructor(message: string, details: ResponseSizeLimitDetails) {
+    super(message);
+    this.name = "ResponseSizeLimitError";
+    this.url = details.url;
+    this.status = details.status;
+    this.contentType = details.contentType;
+    this.limitBytes = details.limitBytes;
+    this.declaredBytes = details.declaredBytes;
+    this.bytesRead = details.bytesRead;
+  }
+}
+
+// Thrown when a redirect would exceed the configured redirect limit (including a limit of 0, where redirects are not followed at all).
+export class RedirectLimitError extends AuditRequestError {
+  readonly url: string;
+  readonly status: number;
+  readonly location: string | null;
+  readonly maxRedirects: number;
+
+  constructor(
+    message: string,
+    details: { url: string; status: number; location: string | null; maxRedirects: number }
+  ) {
+    super(message);
+    this.name = "RedirectLimitError";
+    this.url = details.url;
+    this.status = details.status;
+    this.location = details.location;
+    this.maxRedirects = details.maxRedirects;
   }
 }

@@ -281,7 +281,7 @@ function checkPageTitle($: CheerioAPI): CheckResult {
     .map((_, el) => $(el).text().replace(/\s+/g, " ").trim())
     .get();
   const primaryTitle = titles[0] ?? "";
-  const length = primaryTitle.length;
+  const length = Array.from(primaryTitle).length;
 
   const evidence: Record<string, unknown> = {
     count: titles.length,
@@ -321,9 +321,9 @@ function checkPageTitle($: CheerioAPI): CheckResult {
       id: "page-title",
       title: "Document <title>",
       category: "metadata",
-      status: "warn",
-      summary: `Document <title> is ${length} characters (outside typical 10-70 character range).`,
-      evidence,
+      status: "info",
+      summary: `Document <title> is ${length} characters (outside the 10–70 heuristic, display width varies by language and device).`,
+      evidence: { ...evidence, lengthHint: true },
       suggestion:
         "Refine <title> so it clearly identifies the page topic and brand concisely.",
     };
@@ -350,7 +350,7 @@ function checkMetaDescription($: CheerioAPI): CheckResult {
   });
 
   const primary = descriptions[0] ?? "";
-  const length = primary.length;
+  const length = Array.from(primary).length;
   const evidence: Record<string, unknown> = {
     count: descriptions.length,
     description: primary || null,
@@ -390,9 +390,9 @@ function checkMetaDescription($: CheerioAPI): CheckResult {
       id: "meta-description",
       title: "Meta description",
       category: "metadata",
-      status: "warn",
-      summary: `Meta description is ${length} characters (outside typical 40-170 character range).`,
-      evidence,
+      status: "info",
+      summary: `Meta description is ${length} characters (outside the 40–170 heuristic, display width varies by language and device).`,
+      evidence: { ...evidence, lengthHint: true },
       suggestion:
         "Adjust meta description length so key facts are clear without excessive truncation.",
     };

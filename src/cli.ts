@@ -521,7 +521,7 @@ async function main(): Promise<void> {
     }
 
     case "audit": {
-      const report = await auditUrl(parsed.url);
+      const report = await auditUrl(parsed.url, parsed.sitemap);
       const rendered = renderAuditReport(report, parsed.format);
       await writeOutput(rendered, parsed.outputPath);
       return;
@@ -544,7 +544,7 @@ async function main(): Promise<void> {
         );
       }
 
-      const report = await auditBatch(rawList, parsed.concurrency);
+      const report = await auditBatch(rawList, parsed.concurrency, parsed.sitemap);
       const rendered = formatBatch(report, parsed.format);
       await writeOutput(rendered, parsed.outputPath);
 
@@ -871,7 +871,8 @@ async function main(): Promise<void> {
       const report = await captureMonitor(
         rawList,
         parsed.historyDir,
-        parsed.concurrency
+        parsed.concurrency,
+        parsed.sitemap
       );
       const rendered = formatMonitor(report, parsed.format);
       await writeOutput(rendered, parsed.outputPath);

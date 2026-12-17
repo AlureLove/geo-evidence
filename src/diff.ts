@@ -45,6 +45,8 @@ const ISO_TIMESTAMP_RE =
 
 const VALID_STATUSES = new Set<CheckStatus>(["pass", "warn", "fail", "info"]);
 const PROBE_FAILURE_CLASSIFICATIONS = new Set(["fetch-error", "http-error"]);
+// Audit-side limitations (for example a sitemap larger than the configured byte limit) say nothing about the site, so they never produce a direction.
+const PROBE_LIMITATION_CLASSIFICATIONS = new Set(["size-limit"]);
 const CRAWLER_INDETERMINATE_CLASSIFICATIONS = new Set([
   "fetch-error",
   "http-error",
@@ -436,6 +438,31 @@ function isUnknownOutcomeCheck(check: CheckResult): boolean {
     return true;
   }
 
+  if (
+    evidence["auditLimitation"] === true ||
+    (typeof classification === "string" &&
+      PROBE_LIMITATION_CLASSIFICATIONS.has(classification))
+  ) {
+    return true;
+  }
+
+  // A child sitemap that could not be reached is as transient as a failed probe, so the parent check has no direction either.
+  const childSitemaps = evidence["childSitemaps"];
+  if (isPlainObject(childSitemaps) && Array.isArray(childSitemaps["children"])) {
+    for (const child of childSitemaps["children"]) {
+      if (!isPlainObject(child)) {
+        continue;
+      }
+      const childClassification = child["classification"];
+      if (
+        typeof childClassification === "string" &&
+        PROBE_FAILURE_CLASSIFICATIONS.has(childClassification)
+      ) {
+        return true;
+      }
+    }
+  }
+
   const topState = evidence["status"];
   if (typeof topState === "string" && UNKNOWN_STATES.has(topState)) {
     return true;
@@ -489,7 +516,23 @@ function classifyCheckTransition(
     return "changed";
   }
 
-  if (before.status === "info" || after.status === "info") {
+  if (before.id === "sitemap-xml") {
+    // Enabling inspection or changing its bounds can expose existing child failures.
+    const a = before.evidence.childSitemaps;
+    const b = after.evidence.childSitemaps;
+    if (isPlainObject(a) !== isPlainObject(b) ||
+        (isPlainObject(a) && isPlainObject(b) &&
+         (a.limit !== b.limit || a.maxBytesPerChild !== b.maxBytesPerChild))) {
+      return "changed";
+    }
+  }
+
+  // Treat a length hint as present metadata so losing the tag still counts as a regression.
+  const rankable = (check: CheckResult) =>
+    check.status === "info" && check.evidence.lengthHint === true ? "pass" : check.status;
+  const from = rankable(before);
+  const to = rankable(after);
+  if (from === to || from === "info" || to === "info") {
     return "changed";
   }
 
@@ -497,8 +540,8 @@ function classifyCheckTransition(
     return "changed";
   }
 
-  const beforeRank = DIRECTIONAL_RANK[before.status];
-  const afterRank = DIRECTIONAL_RANK[after.status];
+  const beforeRank = DIRECTIONAL_RANK[from];
+  const afterRank = DIRECTIONAL_RANK[to];
   if (beforeRank === undefined || afterRank === undefined) {
     return "changed";
   }
