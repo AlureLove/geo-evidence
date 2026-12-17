@@ -1,4 +1,4 @@
-import { load, type CheerioAPI } from "cheerio";
+import { parse, type DefaultTreeAdapterMap } from "parse5";
 import { extractMediaType, normalizeUrlForComparison } from "../fetcher.js";
 import type { CheckResult } from "../types.js";
 
@@ -14,7 +14,7 @@ const EXCLUDED_VISIBLE_TEXT_ELEMENTS = [
   "embed",
 ];
 
-const BLOCK_SPACING_SELECTOR = [
+const BLOCK_SPACING_TAGS = new Set([
   "br",
   "p",
   "div",
@@ -40,7 +40,9 @@ const BLOCK_SPACING_SELECTOR = [
   "blockquote",
   "figcaption",
   "address",
-].join(", ");
+]);
+
+const HIDDEN_CONTAINER_TAGS = new Set(["script", "style", "noscript", "template", "head"]);
 
 const BCP47_PATTERN = /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/;
 
@@ -104,15 +106,154 @@ function hasInlineHiddenStyle(style: string | undefined): boolean {
   );
 }
 
-function isHiddenNode(
-  closestHiddenCount: number,
-  selfStyle: string | undefined,
-  ancestorStyles: string[]
-): boolean {
-  if (closestHiddenCount > 0 || hasInlineHiddenStyle(selfStyle)) {
-    return true;
+type HtmlTree = DefaultTreeAdapterMap;
+type HtmlElement = HtmlTree["element"];
+type HtmlParent = HtmlTree["parentNode"];
+type HtmlChild = HtmlTree["childNode"];
+
+interface HtmlIndex {
+  /** Elements in document order. */
+  elements: HtmlElement[];
+  byTag: Map<string, HtmlElement[]>;
+}
+
+function isElement(node: HtmlTree["node"]): node is HtmlElement {
+  return "tagName" in node;
+}
+
+function isText(node: HtmlTree["node"]): node is HtmlTree["textNode"] {
+  return node.nodeName === "#text";
+}
+
+// Template content lives in a separate inert fragment. Only visit document children.
+function pushChildren(stack: Array<HtmlChild | string>, parent: HtmlParent): void {
+  const children = parent.childNodes;
+  for (let i = children.length - 1; i >= 0; i--) {
+    const child = children[i];
+    if (child !== undefined) {
+      stack.push(child);
+    }
   }
-  return ancestorStyles.some((style) => hasInlineHiddenStyle(style));
+}
+
+function* descendants(root: HtmlParent): Generator<HtmlChild> {
+  const stack: HtmlChild[] = [];
+  pushChildren(stack, root);
+  for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
+    yield node;
+    if (isElement(node)) {
+      pushChildren(stack, node);
+    }
+  }
+}
+
+function indexDocument(document: HtmlTree["document"]): HtmlIndex {
+  const index: HtmlIndex = { elements: [], byTag: new Map() };
+  for (const node of descendants(document)) {
+    if (!isElement(node)) {
+      continue;
+    }
+    index.elements.push(node);
+    const tagged = index.byTag.get(node.tagName);
+    if (tagged) {
+      tagged.push(node);
+    } else {
+      index.byTag.set(node.tagName, [node]);
+    }
+  }
+  return index;
+}
+
+function elementsByTag(index: HtmlIndex, tagName: string): HtmlElement[] {
+  return index.byTag.get(tagName) ?? [];
+}
+
+// Matches by local name with the last entry winning: parse5 keeps a namespaced duplicate
+// (e.g. xlink:href beside href on SVG) as a separate entry, which Cheerio's tree collapsed.
+function attr(element: HtmlElement, name: string): string | undefined {
+  let value: string | undefined;
+  for (const attribute of element.attrs) {
+    if (attribute.name === name) {
+      value = attribute.value;
+    }
+  }
+  return value;
+}
+
+// Text of all descendant text nodes, including raw text (script/style).
+function textContent(root: HtmlElement): string {
+  let text = "";
+  for (const node of descendants(root)) {
+    if (isText(node)) {
+      text += node.value;
+    }
+  }
+  return text;
+}
+
+function closestMatches(
+  element: HtmlElement,
+  matches: (candidate: HtmlElement) => boolean
+): boolean {
+  let current: HtmlParent | null = element;
+  while (current !== null && isElement(current)) {
+    if (matches(current)) {
+      return true;
+    }
+    current = current.parentNode;
+  }
+  return false;
+}
+
+function isWithinTag(element: HtmlElement, tagNames: string[]): boolean {
+  return closestMatches(element, (candidate) => tagNames.includes(candidate.tagName));
+}
+
+function hasHiddenMarkup(element: HtmlElement): boolean {
+  return attr(element, "hidden") !== undefined || hasInlineHiddenStyle(attr(element, "style"));
+}
+
+function isHiddenElement(element: HtmlElement): boolean {
+  return closestMatches(
+    element,
+    (candidate) => HIDDEN_CONTAINER_TAGS.has(candidate.tagName) || hasHiddenMarkup(candidate)
+  );
+}
+
+function isExcludedFromVisibleText(element: HtmlElement): boolean {
+  return EXCLUDED_VISIBLE_TEXT_ELEMENTS.includes(element.tagName) || hasHiddenMarkup(element);
+}
+
+function visibleTextContent(root: HtmlElement): string {
+  let text = "";
+  const stack: Array<HtmlChild | string> = [];
+  pushChildren(stack, root);
+  for (let item = stack.pop(); item !== undefined; item = stack.pop()) {
+    if (typeof item === "string") {
+      text += item;
+    } else if (isText(item)) {
+      text += item.value;
+    } else if (isElement(item) && !isExcludedFromVisibleText(item)) {
+      // Add a space after block-level elements to prevent adjacent tag text from running together.
+      if (BLOCK_SPACING_TAGS.has(item.tagName)) {
+        stack.push(" ");
+      }
+      pushChildren(stack, item);
+    }
+  }
+  return text;
+}
+
+function firstImageAlt(root: HtmlElement): string | undefined {
+  for (const node of descendants(root)) {
+    if (isElement(node) && node.tagName === "img") {
+      const alt = (attr(node, "alt") ?? "").trim();
+      if (alt.length > 0) {
+        return alt;
+      }
+    }
+  }
+  return undefined;
 }
 
 function parseLinkHeaderCanonicals(linkHeader: string | undefined): string[] {
@@ -205,26 +346,25 @@ function parseXRobotsTagHeader(rawHeader: string): RobotsDirectiveEntry[] {
   return entries;
 }
 
-function checkStaticVisibleText(html: string, $: CheerioAPI): CheckResult {
-  const $text = load(html);
-  $text(`${EXCLUDED_VISIBLE_TEXT_ELEMENTS.join(", ")}, [hidden]`).remove();
-  $text("[style]").each((_, el) => {
-    if (hasInlineHiddenStyle($text(el).attr("style"))) {
-      $text(el).remove();
-    }
-  });
-  // Add a space after block-level elements to prevent adjacent tag text from running together.
-  $text(BLOCK_SPACING_SELECTOR).after(" ");
-
-  const visibleText = $text("body").text().replace(/\s+/g, " ").trim();
+function checkStaticVisibleText(index: HtmlIndex): CheckResult {
+  const visibleText = elementsByTag(index, "body")
+    .filter((body) => !closestMatches(body, isExcludedFromVisibleText))
+    .map(visibleTextContent)
+    .join("")
+    .replace(/\s+/g, " ")
+    .trim();
   const charCount = visibleText.length;
   const whitespaceTokenCount = charCount === 0 ? 0 : visibleText.split(/\s+/).length;
   const excerpt = charCount > 160 ? `${visibleText.slice(0, 157)}...` : visibleText;
 
   const emptyAppShellContainers: string[] = [];
   for (const selector of ["#root", "#app", "#__next", "#__nuxt", "[data-reactroot]"]) {
-    const container = $(selector).first();
-    if (container.length > 0 && container.text().replace(/\s+/g, " ").trim().length === 0) {
+    const container = index.elements.find((el) =>
+      selector.startsWith("#")
+        ? attr(el, "id") === selector.slice(1)
+        : attr(el, "data-reactroot") !== undefined
+    );
+    if (container && textContent(container).replace(/\s+/g, " ").trim().length === 0) {
       emptyAppShellContainers.push(selector);
     }
   }
@@ -276,10 +416,13 @@ function checkStaticVisibleText(html: string, $: CheerioAPI): CheckResult {
   };
 }
 
-function checkPageTitle($: CheerioAPI): CheckResult {
-  const titles = $("head > title")
-    .map((_, el) => $(el).text().replace(/\s+/g, " ").trim())
-    .get();
+function checkPageTitle(index: HtmlIndex): CheckResult {
+  const titles = elementsByTag(index, "title")
+    .filter((el) => {
+      const parent = el.parentNode;
+      return parent !== null && isElement(parent) && parent.tagName === "head";
+    })
+    .map((el) => textContent(el).replace(/\s+/g, " ").trim());
   const primaryTitle = titles[0] ?? "";
   const length = Array.from(primaryTitle).length;
 
@@ -340,12 +483,12 @@ function checkPageTitle($: CheerioAPI): CheckResult {
   };
 }
 
-function checkMetaDescription($: CheerioAPI): CheckResult {
+function checkMetaDescription(index: HtmlIndex): CheckResult {
   const descriptions: string[] = [];
-  $("meta[name]").each((_, el) => {
-    const name = ($(el).attr("name") ?? "").trim().toLowerCase();
+  elementsByTag(index, "meta").forEach((el) => {
+    const name = (attr(el, "name") ?? "").trim().toLowerCase();
     if (name === "description") {
-      descriptions.push(($(el).attr("content") ?? "").replace(/\s+/g, " ").trim());
+      descriptions.push((attr(el, "content") ?? "").replace(/\s+/g, " ").trim());
     }
   });
 
@@ -409,25 +552,15 @@ function checkMetaDescription($: CheerioAPI): CheckResult {
   };
 }
 
-function checkHeadingH1($: CheerioAPI): CheckResult {
+function checkHeadingH1(index: HtmlIndex): CheckResult {
   const headings: string[] = [];
   let emptyCount = 0;
 
-  $("h1").each((_, el) => {
-    const node = $(el);
-    if (
-      isHiddenNode(
-        node.closest("script, style, noscript, template, head, [hidden]").length,
-        node.attr("style"),
-        node
-          .parents("[style]")
-          .map((__, parent) => $(parent).attr("style") ?? "")
-          .get()
-      )
-    ) {
+  elementsByTag(index, "h1").forEach((node) => {
+    if (isHiddenElement(node)) {
       return;
     }
-    const text = node.text().replace(/\s+/g, " ").trim();
+    const text = textContent(node).replace(/\s+/g, " ").trim();
     if (text.length === 0) {
       emptyCount++;
     } else {
@@ -482,19 +615,13 @@ function checkHeadingH1($: CheerioAPI): CheckResult {
 }
 
 // Follow the HTML spec by using the first <base> element with href as the base for relative URLs (HTTP Link headers still resolve against finalUrl).
-function resolveDocumentBaseUrl($: CheerioAPI, finalUrl: string): string {
-  const baseHrefs: string[] = [];
-  $("base[href]").each((_, el) => {
-    if (baseHrefs.length > 0) {
-      return;
-    }
-    if ($(el).closest("template, noscript, svg").length > 0) {
-      return;
-    }
-    baseHrefs.push(($(el).attr("href") ?? "").trim());
-  });
+function resolveDocumentBaseUrl(index: HtmlIndex, finalUrl: string): string {
+  const base = elementsByTag(index, "base").find(
+    (el) =>
+      attr(el, "href") !== undefined && !isWithinTag(el, ["template", "noscript", "svg"])
+  );
 
-  const rawHref = baseHrefs[0] ?? "";
+  const rawHref = base ? (attr(base, "href") ?? "").trim() : "";
   if (!rawHref) {
     return finalUrl;
   }
@@ -510,22 +637,22 @@ function resolveDocumentBaseUrl($: CheerioAPI, finalUrl: string): string {
 }
 
 function checkCanonicalUrl(
-  $: CheerioAPI,
+  index: HtmlIndex,
   finalUrl: string,
   documentBaseUrl: string,
   linkHeader: string | undefined
 ): CheckResult {
   const rawCanonicals: Array<{ source: "html" | "http-link"; href: string }> = [];
 
-  $("link[rel]").each((_, el) => {
-    const relTokens = ($(el).attr("rel") ?? "")
+  elementsByTag(index, "link").forEach((el) => {
+    const relTokens = (attr(el, "rel") ?? "")
       .toLowerCase()
       .split(/\s+/)
       .filter(Boolean);
     if (relTokens.includes("canonical")) {
       rawCanonicals.push({
         source: "html",
-        href: ($(el).attr("href") ?? "").trim(),
+        href: (attr(el, "href") ?? "").trim(),
       });
     }
   });
@@ -659,10 +786,11 @@ function checkCanonicalUrl(
 }
 
 function checkHtmlLang(
-  $: CheerioAPI,
+  index: HtmlIndex,
   contentLanguageHeader: string | undefined
 ): CheckResult {
-  const rawLang = $("html").first().attr("lang");
+  const htmlElement = elementsByTag(index, "html")[0];
+  const rawLang = htmlElement ? attr(htmlElement, "lang") : undefined;
   const lang = rawLang?.trim() ?? "";
 
   const evidence: Record<string, unknown> = {
@@ -709,7 +837,7 @@ function checkHtmlLang(
 }
 
 function checkHreflangAlternates(
-  $: CheerioAPI,
+  index: HtmlIndex,
   finalUrl: string,
   documentBaseUrl: string
 ): CheckResult {
@@ -722,8 +850,11 @@ function checkHreflangAlternates(
     resolvedUrl: string | null;
   }> = [];
 
-  $("link[rel][hreflang]").each((_, el) => {
-    const relTokens = ($(el).attr("rel") ?? "")
+  elementsByTag(index, "link").forEach((el) => {
+    if (attr(el, "hreflang") === undefined) {
+      return;
+    }
+    const relTokens = (attr(el, "rel") ?? "")
       .toLowerCase()
       .split(/\s+/)
       .filter(Boolean);
@@ -731,8 +862,8 @@ function checkHreflangAlternates(
       return;
     }
 
-    const hreflang = ($(el).attr("hreflang") ?? "").trim();
-    const href = ($(el).attr("href") ?? "").trim();
+    const hreflang = (attr(el, "hreflang") ?? "").trim();
+    const href = (attr(el, "href") ?? "").trim();
     const validCode =
       hreflang.toLowerCase() === "x-default" || BCP47_PATTERN.test(hreflang);
     const isAbsolute = /^https?:\/\//i.test(href);
@@ -844,17 +975,17 @@ function checkHreflangAlternates(
 }
 
 function checkRobotsNoindex(
-  $: CheerioAPI,
+  index: HtmlIndex,
   xRobotsTagHeader: string | undefined
 ): CheckResult {
   const entries: RobotsDirectiveEntry[] = [];
 
-  $("meta[name]").each((_, el) => {
-    const name = ($(el).attr("name") ?? "").trim().toLowerCase();
+  elementsByTag(index, "meta").forEach((el) => {
+    const name = (attr(el, "name") ?? "").trim().toLowerCase();
     if (!ROBOTS_META_NAMES.has(name)) {
       return;
     }
-    const content = ($(el).attr("content") ?? "").trim();
+    const content = (attr(el, "content") ?? "").trim();
     const directives = parseDirectiveTokens(content);
     const blocksIndexing =
       directives.includes("noindex") || directives.includes("none");
@@ -992,12 +1123,12 @@ function collectJsonLdTypes(
   }
 }
 
-function checkJsonLd($: CheerioAPI): CheckResult {
+function checkJsonLd(index: HtmlIndex): CheckResult {
   const blocks: string[] = [];
-  $("script[type]").each((_, el) => {
-    const mediaType = extractMediaType($(el).attr("type") ?? null);
+  elementsByTag(index, "script").forEach((el) => {
+    const mediaType = extractMediaType(attr(el, "type") ?? null);
     if (mediaType === "application/ld+json") {
-      blocks.push($(el).text());
+      blocks.push(textContent(el));
     }
   });
 
@@ -1101,23 +1232,23 @@ function checkJsonLd($: CheerioAPI): CheckResult {
   };
 }
 
-function checkImageAlt($: CheerioAPI): CheckResult {
+function checkImageAlt(index: HtmlIndex): CheckResult {
   let totalImages = 0;
   let descriptiveAlt = 0;
   let emptyAlt = 0;
   let missingAlt = 0;
   const missingAltSamples: string[] = [];
 
-  $("img").each((_, el) => {
-    if ($(el).closest("noscript, template").length > 0) {
+  elementsByTag(index, "img").forEach((el) => {
+    if (isWithinTag(el, ["noscript", "template"])) {
       return;
     }
     totalImages++;
-    const altAttr = $(el).attr("alt");
+    const altAttr = attr(el, "alt");
     if (altAttr === undefined) {
       missingAlt++;
       if (missingAltSamples.length < 5) {
-        missingAltSamples.push(($(el).attr("src") ?? "(no src)").trim());
+        missingAltSamples.push((attr(el, "src") ?? "(no src)").trim());
       }
     } else if (altAttr.trim().length === 0) {
       emptyAlt++;
@@ -1174,22 +1305,22 @@ function checkImageAlt($: CheerioAPI): CheckResult {
   };
 }
 
-function checkOpenGraph($: CheerioAPI): CheckResult {
+function checkOpenGraph(index: HtmlIndex): CheckResult {
   const ogTags: Record<string, string> = {};
   const nameAttrOgTags: string[] = [];
 
-  $("meta[property]").each((_, el) => {
-    const prop = ($(el).attr("property") ?? "").trim().toLowerCase();
+  elementsByTag(index, "meta").forEach((el) => {
+    const prop = (attr(el, "property") ?? "").trim().toLowerCase();
     if (prop.startsWith("og:")) {
-      const content = ($(el).attr("content") ?? "").trim();
+      const content = (attr(el, "content") ?? "").trim();
       if (!(prop in ogTags)) {
         ogTags[prop] = content;
       }
     }
   });
 
-  $("meta[name]").each((_, el) => {
-    const name = ($(el).attr("name") ?? "").trim().toLowerCase();
+  elementsByTag(index, "meta").forEach((el) => {
+    const name = (attr(el, "name") ?? "").trim().toLowerCase();
     if (name.startsWith("og:")) {
       nameAttrOgTags.push(name);
     }
@@ -1254,7 +1385,7 @@ function checkOpenGraph($: CheerioAPI): CheckResult {
 }
 
 function checkVisibleLinks(
-  $: CheerioAPI,
+  index: HtmlIndex,
   documentBaseUrl: string,
   finalOrigin: string
 ): CheckResult {
@@ -1270,32 +1401,19 @@ function checkVisibleLinks(
   const mailtoSamples: string[] = [];
   const telSamples: string[] = [];
 
-  $("a[href]").each((_, el) => {
-    const node = $(el);
-    if (
-      isHiddenNode(
-        node.closest("script, style, noscript, template, head, [hidden]").length,
-        node.attr("style"),
-        node
-          .parents("[style]")
-          .map((__, parent) => $(parent).attr("style") ?? "")
-          .get()
-      )
-    ) {
+  elementsByTag(index, "a").forEach((node) => {
+    const href = attr(node, "href");
+    if (href === undefined || isHiddenElement(node)) {
       return;
     }
 
     total++;
-    const rawHref = (node.attr("href") ?? "").trim();
+    const rawHref = href.trim();
 
-    const text = node.text().replace(/\s+/g, " ").trim();
-    const ariaLabel = (node.attr("aria-label") ?? "").trim();
-    const titleAttr = (node.attr("title") ?? "").trim();
-    const imgAlt = node
-      .find("img[alt]")
-      .map((__, img) => ($(img).attr("alt") ?? "").trim())
-      .get()
-      .find((alt) => alt.length > 0);
+    const text = textContent(node).replace(/\s+/g, " ").trim();
+    const ariaLabel = (attr(node, "aria-label") ?? "").trim();
+    const titleAttr = (attr(node, "title") ?? "").trim();
+    const imgAlt = firstImageAlt(node);
 
     if (!text && !ariaLabel && !titleAttr && !imgAlt) {
       emptyLabelCount++;
@@ -1397,21 +1515,21 @@ export function analyzeHtmlDocument(
   finalOrigin: string,
   headers: Record<string, string>
 ): CheckResult[] {
-  const $ = load(html);
-  const documentBaseUrl = resolveDocumentBaseUrl($, finalUrl);
+  const index = indexDocument(parse(html));
+  const documentBaseUrl = resolveDocumentBaseUrl(index, finalUrl);
 
   return [
-    checkStaticVisibleText(html, $),
-    checkPageTitle($),
-    checkMetaDescription($),
-    checkHeadingH1($),
-    checkCanonicalUrl($, finalUrl, documentBaseUrl, headers["link"]),
-    checkHtmlLang($, headers["content-language"]),
-    checkHreflangAlternates($, finalUrl, documentBaseUrl),
-    checkRobotsNoindex($, headers["x-robots-tag"]),
-    checkJsonLd($),
-    checkImageAlt($),
-    checkOpenGraph($),
-    checkVisibleLinks($, documentBaseUrl, finalOrigin),
+    checkStaticVisibleText(index),
+    checkPageTitle(index),
+    checkMetaDescription(index),
+    checkHeadingH1(index),
+    checkCanonicalUrl(index, finalUrl, documentBaseUrl, headers["link"]),
+    checkHtmlLang(index, headers["content-language"]),
+    checkHreflangAlternates(index, finalUrl, documentBaseUrl),
+    checkRobotsNoindex(index, headers["x-robots-tag"]),
+    checkJsonLd(index),
+    checkImageAlt(index),
+    checkOpenGraph(index),
+    checkVisibleLinks(index, documentBaseUrl, finalOrigin),
   ];
 }

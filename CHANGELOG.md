@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.1
+
+- Use parse5 directly for static HTML audits. Installing GEO Evidence no longer pulls in Cheerio or its affected css-what dependency.
+- Exclude inert HTML template fragments from page checks, including headings, links and image descriptions.
+
 ## 0.15.0
 
 - Run `geo-evidence demo` anywhere after installation. Text, HTML and JSON identify the fictional data.

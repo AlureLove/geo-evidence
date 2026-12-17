@@ -20,7 +20,9 @@ try {
     }
   }
   writeFileSync(join(temp, "package.json"), '{"private":true}');
-  run("npm", ["install", "--ignore-scripts", "--no-fund", "--no-audit", "--no-package-lock", "./" + pkg.filename]);
+  run("npm", ["install", "--ignore-scripts", "--no-fund", "--no-audit", "--package-lock", "./" + pkg.filename]);
+  // A consumer installation does not inherit this repository's overrides.
+  run("npm", ["audit", "--omit=dev", "--audit-level=moderate"]);
   const bin = name => join(temp, "node_modules", ".bin", name);
   const cli = bin("geo-evidence");
   const dashboard = bin("geo-dashboard");

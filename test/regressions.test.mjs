@@ -39,6 +39,24 @@ function makeNotFoundOutcome(url) {
 }
 
 describe("HTML analyzer regressions", () => {
+  test("static audits preserve mixed text and exclude inert template content", () => {
+    const html = `<title>A &amp; B</title>
+      <template><h1>Draft</h1><a href="/draft">Draft</a><img></template>
+      <div id="app"></div>
+      <div style="display:none"><h1>Hidden</h1><a href="/hidden">Hide</a></div>
+      <h1>A<span>B</span></h1><p>C<br>D</p>
+      <a href="/"><img alt=""><img alt="Home"></a>`;
+    const checks = analyzeHtmlDocument(html, "https://example.com/", "https://example.com", {});
+    const evidence = id => findCheck(checks, id).evidence;
+    assert.equal(evidence("page-title").title, "A & B");
+    assert.equal(evidence("static-visible-text").excerpt, "AB C D");
+    assert.deepEqual(evidence("static-visible-text").emptyAppShellContainers, ["#app"]);
+    assert.deepEqual(evidence("heading-h1").headings, ["AB"]);
+    assert.equal(evidence("image-alt").totalImages, 2);
+    assert.equal(evidence("visible-links").total, 1);
+    assert.equal(evidence("visible-links").emptyLabelCount, 0);
+  });
+
   test("static-visible-text fails on empty visible body with rendered view advice and no words claim", () => {
     const html = `<!doctype html>
 <html lang="en">

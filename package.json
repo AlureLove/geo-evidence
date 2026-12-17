@@ -1,6 +1,6 @@
 {
   "name": "geo-evidence",
-  "version": "0.15.0",
+  "version": "0.15.1",
   "description": "Audit webpages, collect model answers and measure mentions, recommendations and citations against verified facts.",
   "license": "MIT",
   "repository": {
@@ -34,15 +34,19 @@
     "test": "npm run build && node --test test/*.test.mjs"
   },
   "dependencies": {
-    "cheerio": "^1.0.0",
     "csv-parse": "7.0.3",
     "csv-stringify": "6.9.0",
     "fast-xml-parser": "^5.12.1",
+    "parse5": "^7.3.0",
     "playwright-core": "1.66.0",
     "robots-parser": "^3.0.1"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",
+    "cheerio": "1.2.0",
     "typescript": "^5.7.3"
+  },
+  "overrides": {
+    "css-what": "8.1.0"
   }
 }
