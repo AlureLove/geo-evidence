@@ -191,7 +191,7 @@ Options:
   --format, -f <format>     Output format: text (default), json, html (probe: text|json; not supported for collect/matrix/record/import/review-plan)
   --output, -o <path>       Write a report or new review plan, or use a new directory for collect/matrix/import (not supported for probe)
   --max-sitemap-bytes <N>   (audit/batch/monitor) Per sitemap, 1..52428800 bytes (default: 2097152)
-  --sitemap-children <N>    (audit/batch/monitor) Inspect 0..10 same-origin child files (default: 0)
+  --sitemap-children <N>    (audit/batch/monitor) Inspect 0..10 same-origin sitemaps from the root index and robots.txt (default: 0)
   --concurrency <N>         (batch/monitor) Max concurrent audits: integer 1..8 (default: 3)
   --history <dir>           (monitor) Required history directory for timestamped run snapshots
   --fail-on-regression      (monitor) Exit with code 1 when the latest round has comparable check regressions

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { RunRow } from "./runs.js";
+import { manualRunHash, type RunRow } from "./runs.js";
 
 // Only the fields an operator needs to reproduce a run are embedded in the page.
 const EXPOSED_FIELDS = [
@@ -249,8 +249,9 @@ const BODY = String.raw`
           <li>This page works offline and makes no network requests. Nothing you enter leaves this device unless you share a downloaded file.</li>
           <li>Drafts are saved automatically in this browser's local storage for this plan. Anyone using this browser profile can read them; clear this page's site data to remove them.</li>
           <li>To resume, reopen this same file in the same browser and profile. Private windows and cleared site data do not keep drafts.</li>
-          <li>To move to another browser or keep a safety copy, download a backup and restore it in the recorder generated for the same plan.</li>
+          <li>To move to another browser or keep a safety copy, download a backup and restore it in the recorder generated for the same plan. If the plan has changed since, only runs that are still identical are recovered, and you are told how many were ignored.</li>
           <li>answers.json contains completed runs only, never drafts or skipped runs. Import it with the CLI import command using --partial; download it again later for the cumulative file.</li>
+          <li>A completed run that you edit afterwards must be saved again before answers.json can be downloaded.</li>
           <li>Answers can contain personal or sensitive text shown by the product. Handle downloaded files accordingly.</li>
         </ul>
       </details>
@@ -267,7 +268,10 @@ const SCRIPT = String.raw`
   var $ = function (id) { return document.getElementById(id); };
   var plan = JSON.parse($("plan-data").textContent);
   var runs = plan.runs;
-  var KEY = "geo-recorder:v1:" + plan.fingerprint;
+  var KEY_PREFIX = "geo-recorder:v2:";
+  var KEY = KEY_PREFIX + plan.fingerprint;
+  // Names the plan last saved for this campaign, so drafts can be offered after the plan is regenerated.
+  var POINTER = plan.campaign ? "geo-recorder:campaign:v1:" + plan.campaign : "";
   var KIND = "geo-recorder-backup";
   var FIELDS = ["answer", "urls", "search", "reason", "run_at"];
   var TEXT_FIELDS = ["answer", "urls", "reason", "run_at"];
@@ -290,8 +294,10 @@ const SCRIPT = String.raw`
 
   // ---------- model ----------
   function blank() {
-    return { answer: "", urls: "", search: "", run_at: "", outcome: "valid", reason: "", done: false, skipped: false };
+    return { answer: "", urls: "", search: "", run_at: "", outcome: "valid", reason: "", done: false, skipped: false,
+      needsResave: false };
   }
+  function hashOf(runId) { return runs[indexById.get(runId)].run_hash; }
   function entryAt(i) {
     var id = runs[i].run_id;
     var e = entries.get(id);
@@ -305,7 +311,11 @@ const SCRIPT = String.raw`
     if (!e) return "pending";
     if (e.done) return e.outcome;
     if (e.skipped) return "skipped";
-    return hasContent(e) ? "draft" : "pending";
+    return hasContent(e) || e.needsResave ? "draft" : "pending";
+  }
+  function labelOf(e) { return e && e.needsResave ? "Save again" : LABELS[statusOf(e)]; }
+  function sameEntry(a, b) {
+    return FIELDS.concat(["outcome", "done", "skipped", "needsResave"]).every(function (k) { return a[k] === b[k]; });
   }
   function pad(n) { return (n < 10 ? "0" : "") + n; }
   function nowIso() {
@@ -359,7 +369,7 @@ const SCRIPT = String.raw`
     var runAt = e.run_at.trim();
     var timeProblem = timeError(runAt);
     if (timeProblem) errors.run_at = timeProblem;
-    var record = { run_id: runId, run_status: e.outcome, run_at: runAt };
+    var record = { run_id: runId, run_hash: hashOf(runId), run_status: e.outcome, run_at: runAt };
     if (e.outcome === "valid") {
       if (e.answer.trim() === "") errors.answer = "Paste the answer, or choose Error or Incomparable.";
       if (SEARCH.indexOf(e.search) < 0) errors.search = "Choose Yes, No or Unknown.";
@@ -383,43 +393,61 @@ const SCRIPT = String.raw`
     runs.forEach(function (r) {
       var e = entries.get(r.run_id);
       if (!e || statusOf(e) === "pending") return;
-      list.push({ run_id: r.run_id, answer: e.answer, urls: e.urls, search: e.search, run_at: e.run_at,
-        outcome: e.outcome, reason: e.reason, done: e.done, skipped: e.skipped });
+      list.push({ run_id: r.run_id, run_hash: r.run_hash, answer: e.answer, urls: e.urls, search: e.search, run_at: e.run_at,
+        outcome: e.outcome, reason: e.reason, done: e.done, skipped: e.skipped, needsResave: e.needsResave });
     });
-    return { kind: KIND, version: 1, fingerprint: plan.fingerprint, saved_at: new Date().toISOString(),
+    return { kind: KIND, version: 2, fingerprint: plan.fingerprint, saved_at: new Date().toISOString(),
       current: runs.length ? runs[current].run_id : "", entries: list };
   }
   function isObject(v) { return typeof v === "object" && v !== null && !Array.isArray(v); }
   // Validates untrusted snapshot data; throws Error with a user-facing message.
+  // Version 1 has no per-run hashes, so it loads only for exactly this plan. Version 2 keeps the entries whose
+  // run_id and run_hash both match this plan and counts the rest as ignored.
   function readSnapshot(data) {
-    if (!isObject(data) || data.kind !== KIND || data.version !== 1 || !Array.isArray(data.entries)) {
+    if (!isObject(data) || data.kind !== KIND || (data.version !== 1 && data.version !== 2) ||
+        typeof data.fingerprint !== "string" || !Array.isArray(data.entries)) {
       throw new Error("This file is not a recorder backup.");
     }
-    if (data.fingerprint !== plan.fingerprint) {
+    var v2 = data.version === 2;
+    if (!v2 && data.fingerprint !== plan.fingerprint) {
       throw new Error("This backup belongs to a different plan and was not loaded.");
     }
     var map = new Map();
+    var seen = new Set();
     var demoted = 0;
+    var ignored = 0;
     data.entries.forEach(function (raw, i) {
       var bad = function (why) { throw new Error("Backup entry " + (i + 1) + " is invalid: " + why + "."); };
       if (!isObject(raw) || typeof raw.run_id !== "string") bad("missing run_id");
-      if (!indexById.has(raw.run_id)) bad("run_id is not in this plan");
-      if (map.has(raw.run_id)) bad("duplicate run_id");
+      if (seen.has(raw.run_id)) bad("duplicate run_id");
+      seen.add(raw.run_id);
+      if (v2) {
+        if (typeof raw.run_hash !== "string" || raw.run_hash === "" || raw.run_hash.length > 128) bad("missing run_hash");
+      } else if (!indexById.has(raw.run_id)) {
+        bad("run_id is not in this plan");
+      }
       var e = blank();
       TEXT_FIELDS.forEach(function (k) { if (typeof raw[k] !== "string") bad(k + " must be text"); e[k] = raw[k]; });
       if (raw.search !== "" && SEARCH.indexOf(raw.search) < 0) bad("unknown search value");
       if (OUTCOMES.indexOf(raw.outcome) < 0) bad("unknown outcome");
       if (typeof raw.done !== "boolean" || typeof raw.skipped !== "boolean") bad("bad status flags");
+      if (v2 && typeof raw.needsResave !== "boolean") bad("bad status flags");
       e.search = raw.search;
       e.outcome = raw.outcome;
-      // A record only counts as completed if it still passes validation.
-      e.done = raw.done && isClean(e, raw.run_id);
-      if (raw.done && !e.done) demoted++;
+      if (v2 && (!indexById.has(raw.run_id) || hashOf(raw.run_id) !== raw.run_hash)) { ignored++; return; }
+      var resave = v2 && raw.needsResave;
+      // A record only counts as completed if it still passes validation and was not edited after saving.
+      e.done = raw.done && !resave && isClean(e, raw.run_id);
+      if (raw.done && !resave && !e.done) demoted++;
+      e.needsResave = resave || (raw.done && !e.done);
       e.skipped = raw.skipped && !e.done;
+      if (statusOf(e) === "pending") return;
       map.set(raw.run_id, e);
     });
-    return { entries: map, current: indexById.has(data.current) ? indexById.get(data.current) : -1, demoted: demoted };
+    return { version: data.version, exact: data.fingerprint === plan.fingerprint && ignored === 0, entries: map,
+      ignored: ignored, current: indexById.has(data.current) ? indexById.get(data.current) : -1, demoted: demoted };
   }
+  function runsWord(n) { return n + (n === 1 ? " run" : " runs"); }
   function tally(map) {
     var t = { done: 0, draft: 0, skipped: 0 };
     map.forEach(function (e) {
@@ -434,12 +462,18 @@ const SCRIPT = String.raw`
   function save() {
     clearTimeout(saveTimer);
     saveTimer = 0;
+    var snap = snapshot();
     try {
-      window.localStorage.setItem(KEY, JSON.stringify(snapshot()));
+      window.localStorage.setItem(KEY, JSON.stringify(snap));
       $("save-state").textContent = "Draft saved in this browser at " + new Date().toLocaleTimeString();
     } catch (err) {
       $("save-state").textContent = "Autosave is not working";
       alertUser("Autosave failed: browser storage is full, blocked or unavailable. Your work exists only in this tab. Download a backup now and after each change.");
+      return;
+    }
+    // Only a plan that holds work becomes the campaign's recovery source; an empty one must not hide older drafts.
+    if (POINTER && snap.entries.length) {
+      try { window.localStorage.setItem(POINTER, plan.fingerprint); } catch (ignored) { /* best effort */ }
     }
   }
   function scheduleSave() {
@@ -447,22 +481,60 @@ const SCRIPT = String.raw`
   }
   function loadStored() {
     var raw = null;
-    try { raw = window.localStorage.getItem(KEY); } catch (err) {
+    try { raw = window.localStorage.getItem(KEY) || window.localStorage.getItem("geo-recorder:v1:" + plan.fingerprint); } catch (err) {
       alertUser("Browser storage is unavailable, so drafts cannot be autosaved. Download backups to keep your work.");
       return;
     }
-    if (!raw) return;
-    try {
-      var snap = readSnapshot(JSON.parse(raw));
-      entries = snap.entries;
-      if (snap.current >= 0) current = snap.current;
-      var t = tally(entries);
-      say("Restored your saved work: " + t.done + " completed, " + (t.draft + t.skipped) + " in progress." +
-        (snap.demoted ? " " + snap.demoted + " need saving again." : ""));
-    } catch (err) {
-      try { window.localStorage.setItem(KEY + ":unreadable", raw); } catch (ignored) { /* best effort */ }
-      alertUser("A saved draft was found but could not be read, so it was set aside. Restore a backup if you have one.");
+    if (raw) {
+      try {
+        var snap = readSnapshot(JSON.parse(raw));
+        entries = snap.entries;
+        if (snap.current >= 0) current = snap.current;
+        if (snap.ignored) {
+          try { window.localStorage.setItem(KEY + ":unmatched", raw); } catch (ignored) { /* best effort */ }
+        }
+        var t = tally(entries);
+        if (entries.size || snap.ignored) {
+          say("Restored your saved work: " + t.done + " completed, " + (t.draft + t.skipped) + " in progress." +
+            (snap.demoted ? " " + snap.demoted + " need saving again." : "") +
+            (snap.ignored ? " " + runsWord(snap.ignored) + " no longer matched this plan and were set aside." : ""));
+        }
+      } catch (err) {
+        try { window.localStorage.setItem(KEY + ":unreadable", raw); } catch (ignored) { /* best effort */ }
+        alertUser("A saved draft was found but could not be read, so it was set aside. Restore a backup if you have one.");
+        return;
+      }
     }
+    if (!entries.size) offerRecovery();
+  }
+  // No work is stored for this exact plan: offer the still-matching drafts of the plan last saved for the same
+  // campaign. Only the pointer and the one snapshot it names are read, and that snapshot is never changed.
+  function offerRecovery() {
+    if (!POINTER) return;
+    var raw = null;
+    try {
+      var from = window.localStorage.getItem(POINTER) || "";
+      if (!/^[0-9a-f]{64}$/.test(from) || from === plan.fingerprint) return;
+      raw = window.localStorage.getItem(KEY_PREFIX + from);
+    } catch (err) { return; }
+    if (!raw) return;
+    var snap;
+    try { snap = readSnapshot(JSON.parse(raw)); } catch (err) { return; }
+    var matched = snap.entries.size;
+    if (snap.version !== 2 || !matched) return;
+    var t = tally(snap.entries);
+    if (!window.confirm("No saved work was found for this plan, but this browser holds drafts from an earlier version of it.\n\n" +
+        runsWord(matched) + " still match this plan and can be recovered (" + t.done + " completed, " + (matched - t.done) +
+        " in progress). " + runsWord(snap.ignored) + " no longer match and will be ignored.\n\n" +
+        "Recover the matching runs now? The earlier saved copy is kept either way.")) {
+      say("Earlier drafts were not recovered. They stay in this browser and are offered again until you record work for this plan.");
+      return;
+    }
+    entries = snap.entries;
+    if (snap.current >= 0) current = snap.current;
+    save();
+    say("Recovered " + runsWord(matched) + " from the earlier plan: " + t.done + " completed, " + (matched - t.done) +
+      " in progress. " + runsWord(snap.ignored) + " ignored." + (snap.demoted ? " " + snap.demoted + " need saving again." : ""));
   }
 
   // ---------- feedback ----------
@@ -543,7 +615,7 @@ const SCRIPT = String.raw`
       body.appendChild(el("strong", "", r.platform + " · " + r.locale));
       body.appendChild(el("span", "snip", r.prompt_text.slice(0, 140)));
       button.appendChild(body);
-      var tag = el("span", "tag", LABELS[status]);
+      var tag = el("span", "tag", labelOf(entries.get(r.run_id)));
       tag.dataset.s = status;
       button.appendChild(tag);
       var li = el("li");
@@ -562,7 +634,7 @@ const SCRIPT = String.raw`
     $("progress-text").textContent = t.done + " of " + runs.length + " completed" +
       (t.draft ? " · " + t.draft + " draft" + (t.draft === 1 ? "" : "s") : "") + (t.skipped ? " · " + t.skipped + " skipped" : "");
     var status = statusOf(entries.get(runs[current].run_id));
-    $("q-tag").textContent = LABELS[status];
+    $("q-tag").textContent = labelOf(entries.get(runs[current].run_id));
     $("q-tag").dataset.s = status;
   }
   function refresh() { renderProgress(); return renderList(); }
@@ -634,12 +706,16 @@ const SCRIPT = String.raw`
     var name = event.target && event.target.name;
     if (name !== "run_at" && e.run_at.trim() === "") { e.run_at = nowIso(); $("f-run_at").value = e.run_at; showError("run_at", ""); }
     if (name) showError(name, "");
-    if (e.done) say("Edited after saving. Save again to count this run as completed.");
+    var reopened = e.done;
+    if (reopened) {
+      e.needsResave = true;
+      say("Edited after saving. Save again to count this run as completed; answers.json cannot be downloaded until you do.");
+    }
     e.done = false;
     e.skipped = false;
     renderConditional(e.outcome);
     scheduleSave();
-    if (statusOf(e) !== before) refresh();
+    if (reopened || statusOf(e) !== before) refresh();
   }
   function onSave() {
     var id = runs[current].run_id;
@@ -656,6 +732,7 @@ const SCRIPT = String.raw`
     e.run_at = e.run_at.trim();
     e.done = true;
     e.skipped = false;
+    e.needsResave = false;
     save();
     var next = nextOpen(current);
     var left = runs.length - tally(entries).done;
@@ -713,6 +790,20 @@ const SCRIPT = String.raw`
   }
   function downloadAnswers() {
     readForm(entryAt(current));
+    // A run completed and then edited has no trustworthy saved answer; exporting without it would silently drop it.
+    var stale = [];
+    runs.forEach(function (r, i) {
+      var e = entries.get(r.run_id);
+      if (e && e.needsResave) stale.push(i);
+    });
+    if (stale.length) {
+      if (!matches(stale[0])) ["flt-platform", "flt-locale", "flt-status"].forEach(function (id) { $(id).value = ""; });
+      select(stale[0], true);
+      say("answers.json was not downloaded. " + runs[stale[0]].run_id + " was completed and then edited, so it must be saved again. " +
+        "Check it and press Save & next" + (stale.length > 1 ? " (" + runsWord(stale.length - 1) + " more need the same)" : "") +
+        ", then download again.", "bad");
+      return;
+    }
     var records = [];
     runs.forEach(function (r) {
       var e = entries.get(r.run_id);
@@ -746,9 +837,51 @@ const SCRIPT = String.raw`
         say("Backup not restored. " + err.message, "bad");
         return;
       }
+      var matched = snap.entries.size;
+      if (!matched) {
+        say("Backup not restored. It contains no saved runs that match this plan" +
+          (snap.ignored ? " (" + runsWord(snap.ignored) + " did not match)." : "."), "bad");
+        return;
+      }
       var mine = tally(entries);
       var theirs = tally(snap.entries);
-      if (mine.done + mine.draft + mine.skipped > 0 && !window.confirm(
+      var hadWork = mine.done + mine.draft + mine.skipped > 0;
+      var resaveNote = snap.demoted ? " " + snap.demoted + " failed validation and need saving again." : "";
+      if (!snap.exact) {
+        // Backup of a changed plan: merge only, and never overwrite current work without asking.
+        var added = [];
+        var conflicts = [];
+        snap.entries.forEach(function (e, id) {
+          var own = entries.get(id);
+          if (!own || statusOf(own) === "pending") added.push(id);
+          else if (!sameEntry(own, e)) conflicts.push(id);
+        });
+        if (!window.confirm("This backup was made for a different version of this plan.\n\n" +
+            runsWord(matched) + " in it match this plan and can be recovered; " + runsWord(snap.ignored) +
+            " do not match and will be ignored.\n\n" + added.length + " will be added. " + conflicts.length +
+            " differ from work already in this recorder" + (conflicts.length ? "; you will be asked before any of it is overwritten" : "") +
+            ". The rest of your current work is not changed.\n\nContinue?")) {
+          say("Restore cancelled. Your current work is unchanged.");
+          return;
+        }
+        var overwrite = conflicts.length > 0 && window.confirm(
+          runsWord(conflicts.length) + " in this recorder already hold different work, starting with " + conflicts[0] + ".\n\n" +
+          "OK: overwrite them with the backup copy. This cannot be undone.\nCancel: keep your current work for them.");
+        var take = overwrite ? added.concat(conflicts) : added;
+        var counts = matched + " matched, " + snap.ignored + " ignored";
+        if (!take.length) {
+          say("Nothing restored (" + counts + "): " + (conflicts.length ? "your current work was kept for all " + conflicts.length + " that differ."
+            : "the matching runs are already identical in this recorder."));
+          return;
+        }
+        take.forEach(function (id) { entries.set(id, snap.entries.get(id)); });
+        select(!hadWork && snap.current >= 0 ? snap.current : current, true);
+        save();
+        say("Backup merged (" + counts + "): " + added.length + " added, " + (overwrite ? conflicts.length + " overwritten."
+          : conflicts.length + " kept as they were.") + resaveNote);
+        return;
+      }
+      if (hadWork && !window.confirm(
         "Replace your current work (" + mine.done + " completed, " + (mine.draft + mine.skipped) + " in progress) with this backup (" +
         theirs.done + " completed, " + (theirs.draft + theirs.skipped) + " in progress)? This cannot be undone.")) {
         say("Restore cancelled. Your current work is unchanged.");
@@ -757,8 +890,7 @@ const SCRIPT = String.raw`
       entries = snap.entries;
       select(snap.current >= 0 ? snap.current : 0, true);
       save();
-      say("Backup restored: " + theirs.done + " completed, " + (theirs.draft + theirs.skipped) + " in progress." +
-        (snap.demoted ? " " + snap.demoted + " failed validation and need saving again." : ""));
+      say("Backup restored: " + theirs.done + " completed, " + (theirs.draft + theirs.skipped) + " in progress." + resaveNote);
     };
     reader.readAsText(file);
   }
@@ -830,8 +962,16 @@ export function renderRecorder(rows: RunRow[]): string {
     for (const field of EXPOSED_FIELDS) {
       run[field] = cell(row, field);
     }
+    run.run_hash = manualRunHash(row);
     return run;
   });
+  // Hashed campaign identity: lets the page find drafts of an earlier plan in the same campaign without embedding the id.
+  const campaigns = Array.from(
+    new Set(rows.map((row) => cell(row, "campaign_id")).filter((id) => id !== ""))
+  ).sort();
+  const campaign = campaigns.length
+    ? sha256(JSON.stringify(["geo-recorder-campaign-v1", campaigns]), "hex")
+    : "";
   const fingerprint = sha256(
     JSON.stringify([
       "geo-recorder-plan-v1",
@@ -860,7 +1000,7 @@ export function renderRecorder(rows: RunRow[]): string {
 <title>Answer recorder</title>
 <style>${STYLE}</style>
 </head>
-<body>${BODY}<script type="application/json" id="plan-data">${safeJson({ fingerprint, runs })}</script>
+<body>${BODY}<script type="application/json" id="plan-data">${safeJson({ fingerprint, campaign, runs })}</script>
 <script>${SCRIPT}</script>
 </body>
 </html>

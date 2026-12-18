@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { gzipSync } from "node:zlib";
 import { auditUrl, auditBatch, diffReports, parseCliArgs } from "../dist/index.js";
 import { startFixtureServer, runCli } from "./helpers.mjs";
 
@@ -115,6 +116,75 @@ test("short CJK metadata is informational while losing the tags still regresses"
     assert.equal(change(before, short, id), "changed");
     assert.equal(change(short, missing, id), "regressed");
   }
+});
+
+test("robots.txt maps share the opt-in budget, even without /sitemap.xml", async t => {
+  let rootIndex;
+  const server = await startFixtureServer((req, res) => {
+    const base = server.baseUrl;
+    if (req.url === "/sitemap.xml" && rootIndex) return res.end(rootIndex);
+    if (req.url === "/robots.txt") {
+      res.setHeader("content-type", "text/plain");
+      return res.end([
+        "User-agent: *", "Allow: /", "Sitemap: " + base + "/sitemap.xml",
+        "Sitemap: " + base + "/cars.xml.gz", "Sitemap: " + base + "/cars.xml.gz#duplicate",
+        "Sitemap: " + base.replace("://", "://private:secret@") + "/auth.xml",
+        "Sitemap: https://example.invalid/external.xml", "Sitemap: " + base + "/later.xml"
+      ].join("\n"));
+    }
+    if (req.url === "/cars.xml.gz") {
+      res.setHeader("content-type", "application/gzip");
+      return res.end(gzipSync(urlset(base + "/car")));
+    }
+    if (req.url === "/car") return res.writeHead(200, {"content-type":"text/html"}).end("<html>Car</html>");
+    res.writeHead(404).end();
+  });
+  t.after(() => server.close());
+  const target = server.baseUrl + "/car";
+  const ordinary = await auditUrl(target);
+  assert.equal(ordinary.sitemapChildren, undefined);
+  assert.doesNotMatch(JSON.stringify(ordinary), /private:secret/);
+  const report = await auditUrl(target, { sitemapChildren: 1 });
+  assert.equal(report.probes.sitemap.status, 404);
+  assert.equal(report.sitemapChildren.targetUrlCoverage, "listed");
+  assert.equal(report.sitemapChildren.rejectedCount, 2);
+  assert.equal(report.sitemapChildren.notInspectedCount, 1);
+  assert.doesNotMatch(JSON.stringify(report), /private:secret/);
+  assert.equal(server.requests.filter(r => r.url === "/cars.xml.gz").length, 1);
+  assert.equal(server.requests.filter(r => r.url === "/sitemap.xml").length, 2);
+  assert.equal(server.requests.some(r => ["/auth.xml", "/later.xml"].includes(r.url)), false);
+  rootIndex = index([]);
+  const empty = await auditUrl(target, { sitemapChildren: 1 });
+  assert.equal(check(empty).status, "warn");
+  assert.equal(empty.sitemapChildren.targetUrlCoverage, "listed");
+  rootIndex = index([server.baseUrl + "/first.xml"]);
+  const limited = await auditUrl(target, { sitemapChildren: 1 });
+  assert.equal(limited.sitemapChildren.children[0].url, server.baseUrl + "/first.xml");
+  assert.equal(server.requests.filter(r => r.url === "/cars.xml.gz").length, 2);
+});
+
+test("a compressed root sitemap reports decompression as the source of the limit", async t => {
+  const server = await site(t, (_, res, origin) => {
+    res.end(gzipSync(urlset(origin + "/a") + " ".repeat(4096)));
+  });
+  const report = await auditUrl(server.baseUrl + "/a", { maxSitemapBytes: 1024 });
+  assert.equal(check(report).evidence.detectedBy, "decompression");
+  assert.match(check(report).summary, /decompressed sitemap/);
+  assert.equal(check(report).status, "info");
+});
+
+test("gzip sitemaps enforce the decoded limit and reject corrupt data without double decoding", async t => {
+  const server = await site(t, (path, res, origin) => {
+    if (path === "/sitemap.xml") return res.end(gzipSync(index([origin+"/large.xml", origin+"/corrupt.xml", origin+"/ok.xml"])));
+    if (path === "/large.xml") return res.end(gzipSync(urlset(origin + "/a") + " ".repeat(4096)));
+    if (path === "/corrupt.xml") return res.end(gzipSync(urlset(origin + "/a")).subarray(0, 16));
+    res.setHeader("content-encoding", "gzip");
+    res.setHeader("content-type", "application/gzip");
+    res.end(gzipSync(urlset(origin + "/b")));
+  });
+  const report = await auditUrl(server.baseUrl + "/a", { sitemapChildren: 3, maxSitemapBytes: 1024 });
+  assert.deepEqual(report.sitemapChildren.children.map(c => c.classification), ["size-limit", "invalid-format", "valid"]);
+  assert.equal(report.sitemapChildren.targetUrlCoverage, "unknown");
 });
 
 test("sitemap flags are bounded and restricted to online audits", () => {

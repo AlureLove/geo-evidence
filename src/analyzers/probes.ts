@@ -26,6 +26,7 @@ export interface ProbeSizeLimitInfo {
   contentType: string | null;
   limitBytes: number;
   declaredBytes: number | null;
+  duringDecompression?: boolean;
   bytesRead: number;
 }
 
@@ -660,7 +661,7 @@ function analyzeRobotsProbe(
   const googlebotLine = robot.getMatchingLineNumber(finalUrl, "Googlebot");
   const oaiAllowed = robot.isAllowed(finalUrl, "OAI-SearchBot") !== false;
   const oaiLine = robot.getMatchingLineNumber(finalUrl, "OAI-SearchBot");
-  const declaredSitemaps = robot.getSitemaps();
+  const declaredSitemaps = robot.getSitemaps().map(redactChildUrl);
 
   const summary: ProbeSummary = {
     kind: "robots",
@@ -785,6 +786,9 @@ function inspectSitemapBody(
   contentType: string | null,
   body: string
 ): SitemapInspection {
+  if (body.startsWith("\u001f\ufffd")) {
+    return { kind: "parse-error", message: "Invalid or incomplete gzip sitemap." };
+  }
   if (isHtmlFallbackResponse(contentType, body)) {
     return { kind: "html-fallback" };
   }
@@ -888,7 +892,7 @@ function redactChildUrl(loc: string): string {
     return "(invalid URL)";
   }
 }
-const GZIP_MEDIA_TYPES = new Set(["application/gzip", "application/x-gzip"]);
+
 
 // Child outcomes that indicate a problem with the published child sitemap, as opposed to an audit limitation.
 const CHILD_PROBLEM_CLASSIFICATIONS = new Set<SitemapChildClassification>([
@@ -930,20 +934,35 @@ export function makeSitemapChildDigest(
   };
 }
 
-// Decide which children of a valid /sitemap.xml index may be fetched. Returns null when /sitemap.xml is not a valid sitemap index.
+// Read raw declarations for planning only. Redact credentials before reporting them.
+function additionalSitemaps(robots: RawProbeOutcome, sitemap: RawProbeOutcome, origin: string): string[] {
+  const res = robots.response;
+  if (!res || res.status !== 200 || new URL(res.finalUrl).origin !== origin) return [];
+  const format = inspectRobotsFormat(res.contentType, res.body);
+  if (!format.valid) return [];
+  const known = new Set([sitemap.url, sitemap.response?.finalUrl]);
+  return createRobotsParser(robots.url, format.bodyWithoutBom).getSitemaps().filter(loc => {
+    try {
+      const url = new URL(loc);
+      url.hash = "";
+      return !known.has(url.href);
+    } catch {
+      return true; // Let the planner record the invalid declaration.
+    }
+  });
+}
+
 export function planSitemapChildren(
   sitemap: RawProbeOutcome,
   finalOrigin: string,
-  limit: number
+  limit: number,
+  robots?: RawProbeOutcome
 ): SitemapChildPlan | null {
   const res = sitemap.response;
-  if (!res || res.status < 200 || res.status >= 300) {
-    return null;
-  }
-  const inspection = inspectSitemapResponse(res);
-  if (inspection.kind !== "sitemapindex") {
-    return null;
-  }
+  const inspection = res && res.status >= 200 && res.status < 300 ? inspectSitemapResponse(res) : null;
+  const declared = robots ? additionalSitemaps(robots, sitemap, finalOrigin) : [];
+  if (inspection?.kind !== "sitemapindex" && !declared.length) return null;
+  const locations = inspection?.kind === "sitemapindex" ? inspection.childLocs.concat(declared) : declared;
 
   const seen = new Set<string>();
   const entries: SitemapChildPlanEntry[] = [];
@@ -953,7 +972,7 @@ export function planSitemapChildren(
   let notInspectedCount = 0;
   let plannedCount = 0;
 
-  for (const loc of inspection.childLocs) {
+  for (const loc of locations) {
     let parsed: URL | null = null;
     try {
       parsed = new URL(loc);
@@ -1012,7 +1031,7 @@ export function planSitemapChildren(
   }
 
   return {
-    listedCount: inspection.childLocs.length,
+    listedCount: locations.length,
     uniqueCount: seen.size,
     rejectedCount,
     notInspectedCount,
@@ -1038,19 +1057,6 @@ export function digestSitemapChild(
   }
   if (res.status < 200 || res.status >= 300) {
     return makeSitemapChildDigest(url, "http-error", `HTTP ${res.status}`, base);
-  }
-
-  // A gzip payload decoded as UTF-8 starts with 0x1f followed by a replacement character for 0x8b.
-  if (
-    GZIP_MEDIA_TYPES.has(extractMediaType(res.contentType)) ||
-    res.body.startsWith("\u001f\ufffd")
-  ) {
-    return makeSitemapChildDigest(
-      url,
-      "compressed-unsupported",
-      "Child sitemap is served as a gzip file, which this audit does not decompress.",
-      base
-    );
   }
 
   const inspection = inspectSitemapBody(res.contentType, res.body);
@@ -1229,8 +1235,8 @@ function buildSitemapIndexChildrenCheck(
     category: "discovery",
     status: childLocs.length > 0 && children.problemCount === 0 ? "pass" : "warn",
     summary:
-      childLocs.length > 0
-        ? `Well-formed XML <sitemapindex> found referencing ${childLocs.length} child sitemap(s); fetched ${children.attemptedCount} same-origin child sitemap(s) one level deep (${children.validCount} valid, ${children.problemCount} with problems, ${uninspectedCount} not inspected or outside audit limits); ${coverageText}.${perChild ? ` Children: ${perChild}.` : ""}`
+      children.listedCount > 0
+        ? `Well-formed XML <sitemapindex> found referencing ${childLocs.length} child sitemap(s)${children.listedCount > childLocs.length ? " plus declarations in robots.txt" : ""}; fetched ${children.attemptedCount} same-origin child sitemap(s) one level deep (${children.validCount} valid, ${children.problemCount} with problems, ${uninspectedCount} not inspected or outside audit limits); ${coverageText}.${perChild ? ` Children: ${perChild}.` : ""}`
         : "Well-formed XML <sitemapindex> found, but it references 0 child sitemaps.",
     evidence: {
       ...base,
@@ -1271,7 +1277,9 @@ function analyzeSitemapProbe(
     const sizeDescription =
       sizeLimit.declaredBytes !== null
         ? `Content-Length declares ${sizeLimit.declaredBytes} bytes`
-        : `the body was still streaming after ${sizeLimit.bytesRead} bytes`;
+        : sizeLimit.duringDecompression
+          ? "the decompressed sitemap exceeded the limit"
+          : `the body was still streaming after ${sizeLimit.bytesRead} bytes`;
 
     return {
       summary,
@@ -1291,7 +1299,7 @@ function analyzeSitemapProbe(
           limitBytes: sizeLimit.limitBytes,
           declaredBytes: sizeLimit.declaredBytes,
           bytesReadBeforeAbort: sizeLimit.bytesRead,
-          detectedBy: sizeLimit.declaredBytes !== null ? "content-length" : "stream",
+          detectedBy: sizeLimit.duringDecompression ? "decompression" : sizeLimit.declaredBytes !== null ? "content-length" : "stream",
           includesTargetUrl: null,
           targetUrlCoverage: "unknown",
           robotsDeclaredSitemaps: declaredSitemaps,
@@ -2013,6 +2021,14 @@ export function analyzeOriginProbes(
     robots.declaredSitemaps,
     outcomes.sitemapChildren ?? null
   );
+  // A robots.txt declaration is independent evidence. Preserve the actual /sitemap.xml outcome.
+  if (!sitemap.children && outcomes.sitemapChildren) {
+    const extra = summarizeSitemapChildren(outcomes.sitemapChildren, finalUrl);
+    sitemap.children = extra;
+    sitemap.check.evidence.declaredSitemapsChecked = extra;
+    sitemap.check.summary += " Additional sitemaps from robots.txt (" + extra.targetUrlCoverage +
+      ") — " + extra.children.map(describeChildFinding).join(", ") + ".";
+  }
   const llms = analyzeLlmsProbe(outcomes.llms);
 
   return {

@@ -1,3 +1,5 @@
+import { gunzip } from "node:zlib";
+import { promisify } from "node:util";
 import {
   AuditRequestError,
   RedirectLimitError,
@@ -8,6 +10,7 @@ import type { HttpFetchResult, RedirectHop } from "./types.js";
 import { TOOL_NAME, TOOL_VERSION } from "./version.js";
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const decompress = promisify(gunzip);
 
 export const DEFAULT_TIMEOUT_MS = 10_000;
 export const DEFAULT_PROBE_TIMEOUT_MS = 5_000;
@@ -21,6 +24,7 @@ export const DEFAULT_MAX_REDIRECTS = 10;
 export const DEFAULT_PROBE_MAX_REDIRECTS = 5;
 
 export interface FetchBoundedOptions {
+  sitemap?: boolean;
   timeoutMs: number;
   maxBytes: number;
   maxRedirects: number;
@@ -191,7 +195,8 @@ export async function fetchBounded(
         response,
         sizeLimitContext,
         controller.signal,
-        options.timeoutMs
+        options.timeoutMs,
+        options.sitemap
       );
 
       const headers: Record<string, string> = {};
@@ -230,7 +235,8 @@ async function readResponseTextBounded(
     limitBytes: number;
   },
   signal: AbortSignal,
-  timeoutMs: number
+  timeoutMs: number,
+  sitemap = false
 ): Promise<{ text: string; bytesRead: number }> {
   const maxBytes = sizeLimitContext.limitBytes;
   if (!response.body) {
@@ -274,6 +280,21 @@ async function readResponseTextBounded(
   }
 
   const combined = Buffer.concat(chunks);
+  // fetch already handles Content-Encoding. Decode only actual gzip files, never plain XML twice.
+  if (sitemap && response.ok && combined[0] === 0x1f && combined[1] === 0x8b) {
+    try {
+      const xml = await decompress(combined, { maxOutputLength: maxBytes });
+      return { text: xml.toString("utf8"), bytesRead: Math.max(bytesRead, xml.length) };
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ERR_BUFFER_TOO_LARGE") {
+        throw new ResponseSizeLimitError(
+          `Decompressed sitemap exceeds limit of ${maxBytes} bytes.`,
+          { ...sizeLimitContext, declaredBytes: null, bytesRead: maxBytes, duringDecompression: true }
+        );
+      }
+      // Preserve the gzip signature for invalid-format classification by the sitemap analyzer.
+    }
+  }
   return {
     text: combined.toString("utf8"),
     bytesRead,

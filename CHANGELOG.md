@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.15.2
+
+- Bind recorder exports to the prompt and collection conditions for each run. Import rejects mismatches and warns about older answers without a `run_hash`.
+- Restore matching rows from new recorder backups when a plan changes. To migrate a legacy backup, restore it with the original plan first. The recorder now asks you to save edits to completed rows before downloading answers.
+- Reject empty partial imports, report existing recorder files with exit code 2 and show explicit failure and comparison exclusions in `measure`. Keep sensitive details out of the reasons you enter.
+- Read gzip sitemaps with a decompression limit. With `--sitemap-children`, check same-origin files from the root index first, then additional declarations from robots.txt within the same budget.
+- Add Simplified Chinese guides for common tasks, sitemaps and the Gemini baseline.
+
 ## 0.15.1
 
 - Use parse5 directly for static HTML audits. Installing GEO Evidence no longer pulls in Cheerio or its affected css-what dependency.

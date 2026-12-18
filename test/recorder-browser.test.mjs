@@ -49,7 +49,60 @@ test("offline recorder resumes, restores a backup and exports an importable cumu
   await page.click("#save");
   const final = await readFile(await download("#dl-answers"), "utf8");
   assert.deepEqual(JSON.parse(final).map(r => r.run_status), ["valid","error"]);
+  assert.ok(JSON.parse(final).every(r => /^[0-9a-f]{64}$/.test(r.run_hash)));
   assert.equal(await importAnswers(serializeRuns(rows), final, join(dir, "full")), 2);
+  const changed = [{ ...rows[1], prompt_text: "A new question" }, rows[0]];
+  await assert.rejects(importAnswers(serializeRuns(changed), final, join(dir, "wrong")), /run_hash mismatch.*A2/);
+
+  await page.locator("button.item").first().click();
+  await page.fill("#f-answer", "Revised answer");
+  await download("#dl-backup");
+  await page.reload();
+  await page.locator("button.item").last().click();
+  let downloads = 0;
+  const countDownload = () => { downloads++; };
+  page.on("download", countDownload);
+  await page.click("#dl-answers");
+  assert.match(await page.textContent("#toast"), /A1.*Save & next/);
+  assert.equal(await page.inputValue("#f-answer"), "Revised answer");
+  assert.equal(downloads, 0);
+  page.off("download", countDownload);
+  await page.click("#save");
+  const updated = JSON.parse(await readFile(await download("#dl-answers"), "utf8"));
+  assert.equal(updated.length, 2);
+  assert.equal(updated[0].answer, "Revised answer");
+
+  // Regenerating the page at the same location should recover only the unchanged question.
+  const dialogs = [];
+  page.on("dialog", dialog => { dialogs.push(dialog.message()); void dialog.accept(); });
+  await writeFile(file, renderRecorder(changed));
+  await page.reload();
+  assert.match(dialogs[0], /1 run.*match/);
+  assert.equal(await page.textContent("#q-prompt"), "A new question");
+  assert.equal(await page.inputValue("#f-reason"), "");
+  const recovered = JSON.parse(await readFile(await download("#dl-answers"), "utf8"));
+  assert.deepEqual(recovered, [updated[0]]);
+
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.fill("#f-answer", "New work");
+  await page.setInputFiles("#restore-file", backup);
+  await page.waitForFunction(() => document.querySelector("#toast").textContent.includes("1 matched, 1 ignored"));
+  assert.equal(await page.inputValue("#f-answer"), "New work");
+  assert.deepEqual(JSON.parse(await readFile(await download("#dl-answers"), "utf8")), [JSON.parse(first)[0]]);
+
+  const legacy = JSON.parse(await readFile(backup, "utf8"));
+  legacy.version = 1;
+  for (const entry of legacy.entries) { delete entry.run_hash; delete entry.needsResave; }
+  const oldFile = { name: "legacy.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(legacy)) };
+  await page.setInputFiles("#restore-file", oldFile);
+  await page.waitForFunction(() => document.querySelector("#toast").textContent.includes("different plan"));
+  await page.evaluate(() => localStorage.clear());
+  await writeFile(file, renderRecorder(rows));
+  await page.reload();
+  await page.setInputFiles("#restore-file", oldFile);
+  await page.waitForFunction(() => document.querySelector("#f-reason").value === "Timeout");
+  assert.equal(JSON.parse(await readFile(await download("#dl-backup"), "utf8")).version, 2);
   await page.setViewportSize({ width: 375, height: 720 });
   await page.click("#menu");
   assert.ok(await page.isVisible("#flt-status"));

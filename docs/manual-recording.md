@@ -18,17 +18,19 @@ Open the HTML file locally. Copy the prompt into the intended product, then past
 | The service used different conditions | Incomparable. Record why and keep any answer you have. |
 | You want to come back to this question | Skip for now. The row remains pending. |
 
+Reasons for `error` and `incomparable` rows are written to `runs.csv` as `run_reason` and shown in `measure` reports. Keep confidential details out of those notes.
+
 ## Pause and resume
 
-The page saves drafts in this browser when storage is available. **Download backup** before moving the page, changing browsers or clearing storage. **Restore backup** checks the plan and replaces the current work after confirmation. Treat the page, browser storage, backups and exports as private. Work in one tab at a time.
+When browser storage is available, the page saves drafts in the same browser and prompts to recover matching drafts for the same campaign. **Download backup** before moving the page, changing browsers, or clearing storage. **Restore backup** checks the plan and, after confirmation, restores matching rows from a current backup row by row. For an older backup, restore it first in a new recorder generated from the original plan, then download a new backup. Treat the page, browser storage, backups, and exports as private. Work in one tab at a time.
 
-**Download answers.json** includes every completed observation, including failures. Drafts and temporary skips stay in the backup. Save edits again before exporting. Move the download to `private/answers.json`, then create a snapshot.
+**Download answers.json** includes every completed observation, including failures, and writes a `run_hash` on each answer to verify the prompt and run conditions. Drafts and temporary skips stay in the backup. If you edit a completed row, save it again before exporting. Move the download to `private/answers.json`, then create a snapshot.
 
 ```sh
 node dist/cli.js import examples/search/web-plan.csv private/answers.json --partial -o private/round-01
 ```
 
-The snapshot keeps all rows in plan order. Missing IDs become `not_run` with no invented time or evidence file. Duplicate and unknown IDs still fail. Continue in the same recorder or restore its backup, then download the cumulative set again. Each import writes a **new directory**. It does not merge earlier review labels. When finished, omit `--partial` to check completeness.
+The snapshot keeps all rows in plan order. Missing IDs become `not_run` with no invented time or evidence file. Duplicate and unknown IDs still fail, and `--partial` does not accept an empty array. Continue in the same recorder or restore its backup, then download the cumulative set again. Each import writes a **new directory**. It does not merge earlier review labels. When finished, omit `--partial` to check completeness.
 
 ```sh
 node dist/cli.js import examples/search/web-plan.csv private/answers.json -o private/round-02
@@ -36,7 +38,7 @@ node dist/cli.js import examples/search/web-plan.csv private/answers.json -o pri
 
 ## Import without the recorder
 
-A JSON array can mix the original [answer format](../examples/search/web-answers.json) with explicit outcomes. Each observation needs a timestamp with a time zone. Omitting `run_status` means `valid`. Failures and incomparable observations require a nonempty `reason`, saved in the numbered evidence file.
+A JSON array can mix the original [answer format](../examples/search/web-answers.json) with explicit outcomes. Importing an older file or a hand-written JSON array without `run_hash` prints a warning, so verify the prompt and run conditions yourself. Each observation needs a timestamp with a time zone. Omitting `run_status` means `valid`. Failures (`error`) and `incomparable` observations require a nonempty `reason`, which is saved in the numbered evidence file, written to `runs.csv` as `run_reason`, and shown in `measure` reports, so treat it as confidential.
 
 ```json
 [
