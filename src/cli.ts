@@ -505,7 +505,14 @@ async function main(): Promise<void> {
     case "record": {
       const plan = await readTextFile(parsed.planPath, "consumer plan");
       const rows = parseConsumerPlan(plan);
-      await writeFile(parsed.outputPath, renderRecorder(rows), { encoding: "utf8", flag: "wx", mode: 0o600 });
+      try {
+        await writeFile(parsed.outputPath, renderRecorder(rows), { encoding: "utf8", flag: "wx", mode: 0o600 });
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === "EEXIST") {
+          throw new UsageError(`Output "${parsed.outputPath}" already exists. Choose a new recorder file with -o.`);
+        }
+        throw err;
+      }
       process.stdout.write(`Offline recorder saved for ${rows.length} runs. Keep this file and its exports private.\n`);
       return;
     }
@@ -514,7 +521,10 @@ async function main(): Promise<void> {
       await assertOutputDoesNotOverwriteInputs(parsed.outputDir, [parsed.planPath, parsed.recordsPath]);
       const plan = await readTextFile(parsed.planPath, "consumer plan");
       const records = await readTextFile(parsed.recordsPath, "observations");
-      const count = await importAnswers(plan, records, parsed.outputDir, { partial: parsed.partial }).catch((err: unknown) => {
+      const count = await importAnswers(plan, records, parsed.outputDir, {
+        partial: parsed.partial,
+        onWarning: message => process.stderr.write(`Warning: ${message}\n`),
+      }).catch((err: unknown) => {
         if (err instanceof UsageError) throw new AuditRequestError(err.message);
         throw err;
       });

@@ -4,9 +4,9 @@
 
 **AI 搜索会把你的产品推荐给合适的人吗？** GEO Evidence（[AlureLove/geo-evidence](https://github.com/AlureLove/geo-evidence)）是一套开源的生成式引擎优化（GEO）Node.js 命令行工具和 Agent Skill，用来对比网页快照与人工复核后的模型回答，逐条核对推荐是否符合产品事实。工具不提供自动打分，计算指标前必须由人工核对陈述与引用。项目采用 [MIT](LICENSE) 许可证，允许修改与再分发，但需保留版权与许可声明。运行需要 Node.js 22.14 及以上版本，完成安装后即可在本地运行离线示例，无需 API 密钥。
 
-[官方网站](https://geo-evidence-y1u.pages.dev/zh-cn/) · [API 与手动观察指南](https://geo-evidence-y1u.pages.dev/zh-cn/guides/api-vs-manual/) · [网页审计指南](https://geo-evidence-y1u.pages.dev/zh-cn/guides/page-audit/) · [可见性基线指南](https://geo-evidence-y1u.pages.dev/zh-cn/guides/visibility-baseline/) · [本地仪表盘](docs/zh-CN/dashboard.md) · [Gemini 基线技术文章（英文）](docs/gemini-baseline.md) · [示例报告](examples/zh-CN/field-notes/report.md) · [命令行指南](docs/zh-CN/cli.md) · [技能说明](skills/geo-evidence/references/zh-CN/guide.md)
+[官方网站](https://geo-evidence-y1u.pages.dev/zh-cn/) · [API 与手动观察指南](https://geo-evidence-y1u.pages.dev/zh-cn/guides/api-vs-manual/) · [网页审计指南](https://geo-evidence-y1u.pages.dev/zh-cn/guides/page-audit/) · [可见性基线指南](https://geo-evidence-y1u.pages.dev/zh-cn/guides/visibility-baseline/) · [本地仪表盘](docs/zh-CN/dashboard.md) · [Gemini 基线技术文章](docs/zh-CN/gemini-baseline.md) · [示例报告](examples/zh-CN/field-notes/report.md) · [命令行指南](docs/zh-CN/cli.md) · [技能说明](skills/geo-evidence/references/zh-CN/guide.md)
 
-[任务指南（英文）](docs/tasks.md) · [更新日志（英文）](CHANGELOG.md)
+[任务指南](docs/zh-CN/tasks.md) · [更新日志（英文）](CHANGELOG.md)
 
 ## 离线体验
 
@@ -47,7 +47,7 @@ node dashboard/cli.mjs build --config examples/dashboard/project.json --out repo
 | 目标 | 命令 | 指南 |
 |---|---|---|
 | 离线记录网页或应用的回答，从备份恢复，并使用 `--partial` 导入未完成的轮次。 | `record`, `import` | [手动记录](docs/zh-CN/manual-recording.md) |
-| [在下载限制内检查站点地图及其子文件（英文）](docs/sitemaps.md) | `audit`, `batch`, `monitor` | [Sitemap](docs/sitemaps.md) |
+| [在下载限制内检查站点地图及其子文件](docs/zh-CN/sitemaps.md) | `audit`, `batch`, `monitor` | [站点地图](docs/zh-CN/sitemaps.md) |
 | 检查初始 HTML、robots.txt、sitemap.xml 和 llms.txt | `audit` | [单页审计](docs/zh-CN/audit.md) |
 | 比较快照、批量检查页面或对比文档响应与渲染后的 DOM | `diff`、`batch`、`render` | [复测](docs/zh-CN/retesting.md) |
 | 采集回答并统计人工复核后的记录 | `collect`、`measure` | [效果评估](docs/zh-CN/measurement.md) |

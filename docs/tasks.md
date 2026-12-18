@@ -25,4 +25,4 @@ The fictional example shows more recommendations for suitable users (1/3 to 2/3)
 | Present a project | [Build a dashboard](dashboard.md) | A private HTML report from reviewed data |
 | Reproduce the project study | [Self-test protocol](site-protocol.md) and [baseline](gemini-baseline.md) | Questions, conditions and limits |
 
-[Command reference](cli.md) · [简体中文](zh-CN/cli.md) · [Changelog](../CHANGELOG.md)
+[Command reference](cli.md) · [简体中文](zh-CN/tasks.md) · [Changelog](../CHANGELOG.md)

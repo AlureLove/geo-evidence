@@ -24,7 +24,7 @@ node dist/cli.js collect private/plan.csv --endpoint "$CHAT_ENDPOINT" -o private
 node dist/cli.js measure private/round-b/runs.csv --baseline private/round-a/runs.csv
 ```
 
-详见 [v0.4 使用说明与验收标准](measurement.md)。调用 `collect`、实采 `matrix` 或 `probe --live` 时会发送问题。CSV 的地域和搜索条件仅供记录，API 的观测结果不能代表其他产品界面。
+详见[效果评估与验收标准](measurement.md)。调用 `collect`、实采 `matrix` 或 `probe --live` 时会发送问题。CSV 的地域和搜索条件仅供记录，API 的观测结果不能代表其他产品界面。
 
 ## 跟踪多个模型的变化
 
@@ -38,7 +38,7 @@ node dist/cli.js trend examples/zh-CN/field-notes/history/2026-11-01.csv example
 
 打开 `reports/trend.html`。前两轮总体有效推荐均为 3/6，但 cedar 从 1/3 升到 2/3，birch 从 2/3 降到 1/3。逐个模型查看，才能发现这两种变化。某个模型缺测时，报告保留空位，不跨轮计算变化。
 
-实际采集前，请替换示例中的地址和模型，核对每个目标的密钥变量及请求费用。完整步骤见 [v0.5 多模型采集与趋势报告](trends.md)。
+实际采集前，请替换示例中的地址和模型，核对每个目标的密钥变量及请求费用。完整步骤见[多模型采集与趋势报告](trends.md)。
 
 ## 核对搜索证据与消费端回答
 
@@ -49,7 +49,7 @@ node dist/cli.js matrix examples/zh-CN/field-notes/plan.csv --targets examples/s
 node dist/cli.js probe --targets private/targets.json
 ```
 
-`probe` 默认离线检查清单与密钥状态。加 `--live` 才会向每个就绪目标发送一次可能计费的测试问题。实采时分开记录搜索意图、触发证据、检索来源和正文引用。可按自行填写的 token 单价估算费用。网页与 App 的手工观测用 `import` 导入，`review-plan` 在本地生成待复核计划，正式评分须经人工确认。详见 [v0.6 平台协议、示例和操作指南](collection.md)。
+`probe` 默认离线检查清单与密钥状态。加 `--live` 才会向每个就绪目标发送一次可能计费的测试问题。实采时分开记录搜索意图、触发证据、检索来源和正文引用。可按自行填写的 token 单价估算费用。网页与 App 的手工观测用 `import` 导入，`review-plan` 在本地生成待复核计划，正式评分须经人工确认。详见[搜索证据采集与操作指南](collection.md)。
 
 ## 从源码运行单页审计
 
@@ -64,7 +64,7 @@ node dist/cli.js audit https://example.com/ --format json --output reports/befor
 node dist/cli.js audit https://example.com/ --format html --output reports/review.html
 ```
 
-每次命令都会重新请求网页，跟随跳转，并在最终站点检查 `/robots.txt`、`/sitemap.xml` 和 `/llms.txt`。工具读取初始 HTML，不执行页面脚本，也不沿正文链接爬站。站点地图可能位于其他路径。即使可选的 `llms.txt` 存在，也无法据此确认平台会使用它。
+每次命令都会重新请求网页，跟随跳转，并在最终站点检查 `/robots.txt`、`/sitemap.xml` 和 `/llms.txt`。工具读取初始 HTML，不执行页面脚本，也不沿正文链接爬站。站点地图可能位于其他路径。默认 `--sitemap-children 0` 不产生额外请求。将其设为 1 到 10 时，会优先检查 `/sitemap.xml` 索引列出的同源子文件，再检查同源 `robots.txt` 声明的其他同源站点地图，即使根 `/sitemap.xml` 不存在也同样适用。额外站点地图共享去重、数量上限和总字节预算，不跟随重定向或嵌套索引，同时支持包括 `.xml.gz` 在内的独立 gzip 站点地图，并对下载文件与解压内容均限制大小，超限不判为服务器故障。详见[站点地图检查](sitemaps.md)。即使可选的 `llms.txt` 存在，也无法据此确认平台会使用它。
 
 省略 `--output` 可将报告送入管道。退出码 `0` 表示审计完成，报告仍可能包含问题。退出码 `1` 表示主页面请求、内容类型或写入失败，`2` 表示参数有误。报告可能包含网址和网页片段，请保存在私有目录。
 
@@ -89,7 +89,7 @@ node dist/cli.js render https://example.com/ --wait-ms 1500 -f html -o reports/r
 | `batch` | 按输入顺序去重，忽略片段、空行和以 `#` 开头的注释。默认同时审计 3 页，可选 1 至 8。有失败行时先输出结果，再返回退出码 1。 |
 | `render` | 对照同一次访问的文档响应和渲染后 DOM。会运行网页脚本并加载子资源，默认在 DOMContentLoaded 后等待 1000 毫秒，可选 0 至 10000。可用 `--browser-path` 指定兼容的 Chromium 可执行文件。 |
 
-只有 `render` 需要浏览器，安装时不会下载浏览器。运行 `npm test` 可用本地样例验证命令，设置 `GEO_TEST_BROWSER_PATH` 指向 Chrome 可执行文件可加入浏览器测试。详见 [v0.3 开发计划与验收标准](retesting.md)。要判断实际推荐有没有变化，再按[测量方法](../../skills/geo-evidence/references/zh-CN/measurement.md)对照两轮回答。
+只有 `render` 需要浏览器，安装时不会下载浏览器。运行 `npm test` 可用本地样例验证命令，设置 `GEO_TEST_BROWSER_PATH` 指向 Chrome 可执行文件可加入浏览器测试。详见[改版复测与验收标准](retesting.md)。要判断实际推荐有没有变化，再按[测量方法](../../skills/geo-evidence/references/zh-CN/measurement.md)对照两轮回答。
 
 ## 先试一个案例
 

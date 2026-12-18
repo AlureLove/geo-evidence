@@ -25,7 +25,7 @@ node dist/cli.js collect private/plan.csv --endpoint "$CHAT_ENDPOINT" -o private
 node dist/cli.js measure private/round-b/runs.csv --baseline private/round-a/runs.csv
 ```
 
-The original `collect` command sends the model name and prompt text. Local labels record the test conditions and do not configure search or location. Keep records of API calls separate from consumer product observations. See the [v0.4 workflow](measurement.md) for the CSV fields, interpretation and limits.
+The original `collect` command sends the model name and prompt text. Local labels record the test conditions and do not configure search or location. Keep records of API calls separate from consumer product observations. See the [answer measurement workflow](measurement.md) for the CSV fields, interpretation and limits.
 
 ## Track several models over time
 
@@ -73,7 +73,7 @@ node dist/cli.js audit https://example.com/ --format json --output reports/befor
 node dist/cli.js audit https://example.com/ --format html --output reports/review.html
 ```
 
-Each run requests the page, follows redirects and checks `/robots.txt`, `/sitemap.xml` and `/llms.txt` on the final origin. It reads the initial HTML without running page scripts or following content links. A sitemap can live elsewhere. The optional `llms.txt` check cannot establish that a service uses it.
+Each run requests the page, follows redirects and checks `/robots.txt`, `/sitemap.xml` and `/llms.txt` on the final origin. It reads the initial HTML without running page scripts or following content links. A sitemap can live elsewhere. By default `--sitemap-children 0` makes no extra requests. Setting it from 1 to 10 inspects same-origin child files from a `/sitemap.xml` index first, then other same-origin sitemaps declared in `robots.txt`, even when `/sitemap.xml` does not exist. Extra sitemaps share deduplication, count limits, and a combined byte budget without following redirects or nested indexes, and standalone gzip sitemaps (including `.xml.gz`) are supported with size limits on both the file and decompressed content, where exceeding a limit does not indicate server failure. See [Sitemap checks](sitemaps.md). The optional `llms.txt` check cannot establish that a service uses it.
 
 Omit `--output` to pipe the report to another tool. Exit code `0` means the scan completed, even with findings. Code `1` indicates a page or output failure and `2` indicates invalid arguments. Keep reports private because they can contain URLs and page excerpts.
 
@@ -98,7 +98,7 @@ node dist/cli.js render https://example.com/ --wait-ms 1500 -f html -o reports/r
 | `batch` | Keeps the first occurrence of each URL, ignoring fragments, blank lines and comment lines starting with `#`. Runs 3 page audits at a time by default (1–8). A failed row sets exit code 1 after the report is written. |
 | `render` | Compares the document response and DOM during the same navigation. Executes scripts and loads subresources. Waits 1000 ms after DOMContentLoaded by default (0–10000). Use `--browser-path` for a compatible Chromium executable. |
 
-Only `render` needs a browser. The package does not download one. Run `npm test` for fixture tests and set `GEO_TEST_BROWSER_PATH` to a local Chrome executable to include the browser test. See the [v0.3 guide](retesting.md). To assess actual recommendations, use the [measurement guide](../skills/geo-evidence/references/measurement.md).
+Only `render` needs a browser. The package does not download one. Run `npm test` for fixture tests and set `GEO_TEST_BROWSER_PATH` to a local Chrome executable to include the browser test. See the [retesting guide](retesting.md). To assess actual recommendations, use the [measurement guide](../skills/geo-evidence/references/measurement.md).
 
 ## Try the example without a live search
 

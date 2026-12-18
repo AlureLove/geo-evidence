@@ -44,7 +44,7 @@ export function buildAuditScopeNote(
   if (sitemapChildren <= 0) {
     return AUDIT_SCOPE_NOTE;
   }
-  return `This audit inspects only the initial static HTTP/HTML response of the target URL and origin-root /robots.txt, /sitemap.xml, and /llms.txt. Because child sitemap inspection was enabled, when /sitemap.xml is a sitemap index it also fetches up to ${sitemapChildren} child sitemap(s) listed there, one level deep, only on the final page origin, without following redirects, and within fixed byte limits (${childSitemapsFetched} fetched in this audit). It does not follow page URLs in a URL set, execute JavaScript, assign scores or infer indexing or AI recommendations.`;
+  return `This audit inspects the initial static HTTP/HTML response and origin-root /robots.txt, /sitemap.xml and /llms.txt. It also checks up to ${sitemapChildren} additional sitemaps from the root index and robots.txt, one level deep, on the final page origin only, without redirects and within fixed byte limits (${childSitemapsFetched} fetched). It does not follow page URLs in a URL set, execute JavaScript, assign scores or infer indexing or AI recommendations.`;
 }
 
 export function validateAuditOptions(options: AuditOptions): void {
@@ -110,6 +110,7 @@ async function fetchOptionalProbe(
       maxBytes: options.maxBytes,
       maxRedirects: options.maxRedirects,
       accept,
+      sitemap: accept === SITEMAP_ACCEPT,
       userAgent: options.userAgent,
     });
     return { url, response, error: null };
@@ -126,6 +127,7 @@ async function fetchOptionalProbe(
               contentType: err.contentType,
               limitBytes: err.limitBytes,
               declaredBytes: err.declaredBytes,
+              duringDecompression: err.duringDecompression,
               bytesRead: err.bytesRead,
             }
           : null,
@@ -167,6 +169,7 @@ async function fetchSitemapChildren(
         // Redirects are never followed for child sitemaps, so a child cannot lead the audit to another origin or URL.
         maxRedirects: 0,
         accept: SITEMAP_ACCEPT,
+        sitemap: true,
         userAgent: settings.userAgent,
       });
       combinedBytesRead += response.bytesRead;
@@ -268,7 +271,7 @@ async function fetchOriginProbeData(
 
   let sitemapChildren: SitemapChildrenInspection | null = null;
   if (settings.sitemapChildren > 0) {
-    const plan = planSitemapChildren(sitemap, finalOrigin, settings.sitemapChildren);
+    const plan = planSitemapChildren(sitemap, finalOrigin, settings.sitemapChildren, robots);
     if (plan) {
       sitemapChildren = await fetchSitemapChildren(plan, settings);
     }

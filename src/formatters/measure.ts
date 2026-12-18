@@ -161,6 +161,16 @@ function formatStatusesText(summary: Summary): string {
   ).join(", ");
 }
 
+function exclusionLines(report: MeasurementReport): string[] {
+  const lines: string[] = [];
+  for (const [scope, summary] of [["Baseline", report.baseline], ["Current", report.current]] as const) {
+    for (const { runId, status, reason } of summary?.exclusionReasons ?? []) {
+      lines.push(`${scope} · ${runId} (${status}) — ${reason}`.replace(/[\u0000-\u001f\u007f-\u009f]/g, " "));
+    }
+  }
+  return lines;
+}
+
 function appendSummaryLines(
   lines: string[],
   prefix: string,
@@ -264,6 +274,7 @@ export function formatMeasurementText(report: MeasurementReport): string {
     appendSummaryLines(lines, "  ", "Baseline", report.baseline);
   }
   appendSummaryLines(lines, "  ", "Current", report.current);
+  for (const line of exclusionLines(report)) lines.push("  " + line);
 
   lines.push("");
   lines.push(hasBaseline ? "Metrics (Baseline -> Current):" : "Metrics:");
@@ -588,6 +599,7 @@ function renderGroupCardHtml(
 }
 
 export function formatMeasurementHtml(report: MeasurementReport): string {
+  const exclusions = exclusionLines(report);
   const hasBaseline = report.baseline !== null;
   const alignedGroups = alignGroups(report.groups, report.baselineGroups);
 
@@ -794,6 +806,7 @@ export function formatMeasurementHtml(report: MeasurementReport): string {
   <h2>Sample &amp; Status Breakdown</h2>
   <section class="panel">
     ${renderSummaryComparisonTableHtml(hasBaseline, report.baseline, report.current)}
+    ${exclusions.length ? `<h3>Reasons for exclusion</h3><ul>${exclusions.map(line => `<li>${escapeHtml(line)}</li>`).join("")}</ul>` : ""}
   </section>
 
   <h2>Per-Group Drilldowns (${escapeHtml(String(alignedGroups.length))})</h2>

@@ -1,7 +1,7 @@
 import { lstat, mkdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "csv-parse/sync";
-import { RUN_COLUMNS, parseRuns, serializeRuns } from "./runs.js";
+import { manualRunHash, RUN_COLUMNS, parseRuns, serializeRuns } from "./runs.js";
 import type { RunRow } from "./runs.js";
 import { UsageError } from "./types.js";
 
@@ -17,7 +17,7 @@ const ISO_TIMESTAMP_WITH_TZ_RE =
 interface ValidatedImportRecord {
   runId: string;
   status: "valid" | "error" | "incomparable";
-  reason?: string;
+  reason: string;
   runAt: string;
   answer: string;
   citationUrls: string[];
@@ -164,8 +164,8 @@ function validateCitationUrl(raw: unknown, recordLabel: string): string {
 
 function parseImportRecords(
   recordsJson: string,
-  planRunIds: ReadonlySet<string>,
-  partial: boolean
+  plan: ReadonlyMap<string, RunRow>,
+  options: ImportOptions
 ): Map<string, ValidatedImportRecord> {
   if (typeof recordsJson !== "string") {
     throw new UsageError("Answer records JSON must be a string.");
@@ -182,7 +182,11 @@ function parseImportRecords(
   if (!Array.isArray(parsed)) {
     throw new UsageError("Answer records JSON must be a JSON array.");
   }
+  if (parsed.length === 0) {
+    throw new UsageError("Provide at least one observation, even with --partial.");
+  }
 
+  let unverified = 0;
   const recordsByRunId = new Map<string, ValidatedImportRecord>();
 
   for (let i = 0; i < parsed.length; i++) {
@@ -201,11 +205,17 @@ function parseImportRecords(
     }
     const runId = rawRunId.trim();
 
-    if (!planRunIds.has(runId)) {
+    const planned = plan.get(runId);
+    if (!planned) {
       throw new UsageError(`${recordLabel}: unknown "run_id" "${runId}" not present in plan CSV.`);
     }
     if (recordsByRunId.has(runId)) {
       throw new UsageError(`${recordLabel}: duplicate "run_id" "${runId}".`);
+    }
+    if (!hasOwn(entry, "run_hash")) {
+      unverified++;
+    } else if (entry.run_hash !== manualRunHash(planned)) {
+      throw new UsageError(`${recordLabel}: run_hash mismatch for "${runId}". Check the original prompt and run conditions before importing.`);
     }
 
     const runAt = validateIsoTimestamp(
@@ -262,17 +272,20 @@ function parseImportRecords(
   }
 
   const missingRunIds: string[] = [];
-  for (const planRunId of planRunIds) {
+  for (const planRunId of plan.keys()) {
     if (!recordsByRunId.has(planRunId)) {
       missingRunIds.push(planRunId);
     }
   }
-  if (!partial && missingRunIds.length > 0) {
+  if (options.partial !== true && missingRunIds.length > 0) {
     throw new UsageError(
       `Missing answer record(s) for plan run_id(s): ${missingRunIds.join(", ")}. Use --partial to keep missing rows as not_run.`
     );
   }
 
+  if (unverified) {
+    options.onWarning?.(`${unverified} observation(s) lack run_hash. Only run IDs were matched. Check the original prompts and conditions before measuring.`);
+  }
   return recordsByRunId;
 }
 
@@ -453,11 +466,13 @@ export function parseConsumerPlan(planCsv: string): RunRow[] {
   return planRows;
 }
 
+type ImportOptions = { partial?: boolean; onWarning?: (message: string) => void };
+
 export async function importAnswers(
   planCsv: string,
   recordsJson: string,
   outputDir: string,
-  options: { partial?: boolean } = {}
+  options: ImportOptions = {}
 ): Promise<number> {
   if (typeof outputDir !== "string" || outputDir.trim().length === 0) {
     throw new UsageError("Output directory is required.");
@@ -465,8 +480,8 @@ export async function importAnswers(
 
   // Complete all input validation before creating directories or writing to disk so failures leave no partial directories behind.
   const planRows = parseConsumerPlan(planCsv);
-  const planRunIds = new Set(planRows.map(row => row.run_id!));
-  const recordsByRunId = parseImportRecords(recordsJson, planRunIds, options.partial === true);
+  const plan = new Map(planRows.map(row => [row.run_id!, row]));
+  const recordsByRunId = parseImportRecords(recordsJson, plan, options);
   const resolvedOutputDir = path.resolve(outputDir);
   const answersDir = await createExclusiveOutputDir(resolvedOutputDir, outputDir);
 
@@ -509,6 +524,7 @@ export async function importAnswers(
       ...row,
       run_at: record.runAt,
       run_status: record.status,
+      ...(record.status === "valid" ? {} : { run_reason: record.reason.trim() }),
       search_or_ai_triggered: record.searchOrAiTriggered,
       brand_mentioned: "",
       explicitly_recommended: "",

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { parse } from "csv-parse/sync";
 import { stringify } from "csv-stringify/sync";
 import { UsageError } from "./types.js";
@@ -57,6 +58,7 @@ const PLAN_REQUIRED_COLUMNS: readonly string[] = [
 
 // Forbid pre-filled execution results, evidence, or review annotations in the plan sheet to prevent accidental reuse of reviewed data.
 const PLAN_FORBIDDEN_COLUMNS: readonly string[] = [
+  "run_reason",
   "run_at",
   "search_or_ai_triggered",
   "brand_mentioned",
@@ -103,6 +105,12 @@ function setCell(row: RunRow, key: string, value: string): void {
 
 function getCell(row: RunRow, key: string): string {
   return hasOwn(row, key) ? (row[key] ?? "") : "";
+}
+
+// Bind an observation to the question and collection conditions, independent of CSV order.
+export function manualRunHash(row: RunRow): string {
+  const values = PLAN_REQUIRED_COLUMNS.map(key => getCell(row, key));
+  return createHash("sha256").update(JSON.stringify(["geo-manual-run-v1", ...values])).digest("hex");
 }
 
 function parseNonNegativeIntOrAbsent(

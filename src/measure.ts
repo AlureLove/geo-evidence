@@ -26,6 +26,7 @@ export type Summary = {
   metrics: Record<MetricKey, Metric>;
   unverifiableClaims: number;
   excludedIds: string[];
+  exclusionReasons?: { runId: string; status: "error" | "incomparable"; reason: string }[];
 };
 
 export type Group = {
@@ -218,7 +219,7 @@ function createEmptyMetric(): Metric {
   };
 }
 
-function summarizeRows(rows: RunRow[]): Summary {
+function summarizeRows(rows: RunRow[], includeReasons = false): Summary {
   const statuses: Record<RunStatus, number> = {
     valid: 0,
     error: 0,
@@ -236,6 +237,7 @@ function summarizeRows(rows: RunRow[]): Summary {
 
   const promptIds = new Set<string>();
   const excludedIds: string[] = [];
+  const exclusionReasons: NonNullable<Summary["exclusionReasons"]> = [];
   let unverifiableClaims = 0;
 
   for (const row of rows) {
@@ -254,6 +256,11 @@ function summarizeRows(rows: RunRow[]): Summary {
 
     if (status !== "valid") {
       excludedIds.push(runId);
+      // Never expose private review_notes or load evidence paths supplied by a CSV.
+      if (includeReasons && (status === "error" || status === "incomparable")) {
+        const reason = cell(row, "run_reason");
+        if (reason) exclusionReasons.push({ runId, status, reason });
+      }
       continue;
     }
 
@@ -394,6 +401,7 @@ function summarizeRows(rows: RunRow[]): Summary {
     metrics,
     unverifiableClaims,
     excludedIds,
+    ...(exclusionReasons.length ? { exclusionReasons } : {}),
   };
 }
 
@@ -868,7 +876,7 @@ export function measureRuns(
   baselineCsv?: string
 ): MeasurementReport {
   const currentRows = readMeasurementRows(csv);
-  const current = summarizeRows(currentRows);
+  const current = summarizeRows(currentRows, true);
   const warnings = collectSummaryWarnings(current, "Current");
 
   if (baselineCsv === undefined) {
@@ -885,7 +893,7 @@ export function measureRuns(
   }
 
   const baselineRows = readMeasurementRows(baselineCsv);
-  const baseline = summarizeRows(baselineRows);
+  const baseline = summarizeRows(baselineRows, true);
   const from = sortedUniqueValues(baselineRows, "campaign_id");
   const to = sortedUniqueValues(currentRows, "campaign_id");
   const roundPair = from.length === 1 && to.length === 1 && from[0] !== to[0]

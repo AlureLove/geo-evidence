@@ -132,7 +132,7 @@ export interface AuditReport {
     sitemap: ProbeSummary;
     llms: ProbeSummary;
   };
-  // Present only when sitemapChildren > 0 and /sitemap.xml is a valid sitemap index.
+  // Present for opt-in checks of root index children or robots.txt declarations.
   sitemapChildren?: SitemapChildrenSummary;
   counts: AuditCounts;
   checks: CheckResult[];
@@ -145,7 +145,7 @@ export interface AuditOptions {
   maxProbeBytes?: number;
   // Byte limit for /sitemap.xml and for each child sitemap. Defaults to maxProbeBytes, which defaults to the existing probe cap.
   maxSitemapBytes?: number;
-  // Opt-in: number of same-origin child sitemaps (0..10) to inspect one level deep when /sitemap.xml is a sitemap index. Defaults to 0 (none).
+  // Up to 10 same-origin files from the root index and robots.txt. Defaults to 0.
   sitemapChildren?: number;
   maxRedirects?: number;
   probeMaxRedirects?: number;
@@ -183,19 +183,21 @@ export interface ResponseSizeLimitDetails {
   status: number;
   contentType: string | null;
   limitBytes: number;
-  // Content-Length declared by the server when the response was rejected before reading; null when the limit was hit while streaming.
+  // Content-Length declared by the server when the response was rejected before reading; null when hit while streaming or decompressing.
   declaredBytes: number | null;
-  // Bytes received before the read was aborted (0 when rejected from Content-Length alone).
+  duringDecompression?: boolean;
+  // Bytes counted against the limit (0 when rejected from Content-Length alone).
   bytesRead: number;
 }
 
-// Thrown when a response body exceeds the configured byte limit, whether detected from Content-Length or while streaming.
+// Thrown when a response body exceeds the configured byte limit, including during gzip decompression.
 export class ResponseSizeLimitError extends AuditRequestError {
   readonly url: string;
   readonly status: number;
   readonly contentType: string | null;
   readonly limitBytes: number;
   readonly declaredBytes: number | null;
+  readonly duringDecompression: boolean;
   readonly bytesRead: number;
 
   constructor(message: string, details: ResponseSizeLimitDetails) {
@@ -206,6 +208,7 @@ export class ResponseSizeLimitError extends AuditRequestError {
     this.contentType = details.contentType;
     this.limitBytes = details.limitBytes;
     this.declaredBytes = details.declaredBytes;
+    this.duringDecompression = details.duringDecompression === true;
     this.bytesRead = details.bytesRead;
   }
 }
