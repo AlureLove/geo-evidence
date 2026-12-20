@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.16.0
+
+- Replace the fictional `demo` onboarding example with our sanitized Gemini API Round A (`v0.9.0`, 2026-12-14 JST) and Round B (`v0.15.2`, 2026-12-20 JST) self-test measurement (`examples/self-test/round-a.csv` and `examples/self-test/round-b.csv`, with no raw answers) and real offline dashboard config (`examples/self-test/dashboard.json`); move old synthetic fixture data to `test/fixtures` (development checkout only).
+- Add a no-API-key first-run starter (`examples/first-run/plan.csv` and `examples/first-run/README.md`) covering an online static page audit of `https://geo-evidence-y1u.pages.dev/` followed by a blank single-question (`B1`) manual Gemini web capture verified against `LICENSE`, alongside matching first-run website onboarding updates.
+- Display missing citation URLs separately from the reviewed official-citation rate in the local dashboard.
+- Update all five root READMEs (English, Simplified Chinese, Traditional Chinese, Japanese, and Korean), task and CLI guides, and the [Gemini Round A & B study](docs/gemini-baseline.md) (and [Simplified Chinese](docs/zh-CN/gemini-baseline.md)), preserving Round A history and adding Round B results, timeout handling, citation breakdown, and non-comparability caveats.
+
 ## 0.15.2
 
 - Bind recorder exports to the prompt and collection conditions for each run. Import rejects mismatches and warns about older answers without a `run_hash`.

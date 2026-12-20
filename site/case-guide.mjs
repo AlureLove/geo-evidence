@@ -1,372 +1,517 @@
-// 公开自测基线案例页正文模块（v0.9.0 Round A 聚合事实，v0.10 改动与后续混杂因素分列）
+// 公开自测 A/B 案例页正文模块（保留 v0.9.0 Round A 历史，补充 v0.15.2 Round B 实测聚合与 D1 引用≠推荐）
 const REPO_URL = "https://github.com/AlureLove/geo-evidence";
+const BLOB_URL = `${REPO_URL}/blob/main`;
+
+const DEFAULT_ROUTES = {
+  en: "/",
+  "zh-cn": "/zh-cn/",
+  "zh-tw": "/zh-tw/",
+  ja: "/ja/",
+  ko: "/ko/",
+};
 
 const LINKS = {
+  v090Tag: `${REPO_URL}/tree/v0.9.0`,
   v07: `${REPO_URL}/blob/v0.9.0/docs/v0.7.md`,
-  plan: `${REPO_URL}/blob/v0.9.0/examples/self-test/plan.csv`,
-  report: `${REPO_URL}/blob/main/docs/gemini-baseline.md`,
+  plan: `${BLOB_URL}/examples/self-test/plan.csv`,
+  report: `${BLOB_URL}/docs/gemini-baseline.md`,
+  roundA: `${BLOB_URL}/examples/self-test/round-a.csv`,
+  roundB: `${BLOB_URL}/examples/self-test/round-b.csv`,
 };
+
+const CASE_DEMO_CMD =
+  "node dist/cli.js measure examples/self-test/round-b.csv --baseline examples/self-test/round-a.csv -f html -o case-ab.html";
 
 const COPY = {
   en: {
-    dateJst: "14 Dec 2026 JST",
+    dateA: "2026-12-14 JST",
+    dateB: "2026-12-20 JST",
     links: {
-      v07: "v0.7 self-test protocol",
+      v090Tag: "v0.9.0",
+      v07: "docs/v0.7.md",
       plan: "examples/self-test/plan.csv",
       report: "docs/gemini-baseline.md",
+      roundA: "examples/self-test/round-a.csv",
+      roundB: "examples/self-test/round-b.csv",
+      pageAudit: "page-audit guide",
+      apiManual: "API vs manual guide",
     },
-    s1Title: "Repeating a project name is not project recognition",
+    s1Title: "Two Gemini API rounds on GEO Evidence itself",
     s1Lead:
-      "In our own pre-change baseline for GEO Evidence, 9/9 brand answers repeated the literal name GEO Evidence yet 0/9 identified this specific open-source project. Echoing a phrase from a prompt does not show that a model knows the repository or site behind it.",
-    s1Scope:
-      "We recorded this Round A baseline against release {v090} (commit {commit}) on {dateJst}. The run collected 30 successful Gemini API responses from {modelId} with Google Search enabled across 10 English prompts repeated 3 times each in fresh sessions during one short window. Every prompt used the {enUs} prompt label only with region recorded as {valUnknown}.",
+      "We ran the same 10 locked English prompts across 3 fresh sessions per round on Gemini API {modelId} with Google Search enabled. In Round A ({v090Link}, commit {commit}, {dateA}), 30/30 runs succeeded yet 9/9 brand answers merely echoed the literal name GEO Evidence with 0/9 project recognition and 0/30 official citations.",
+    s1RoundB:
+      "In Round B ({v0152}, {dateB}), 27/30 runs completed validly while three discovery timeouts ({d1First}, {d3Second}, {d5Second}) were retained as {errorVal} rows rather than scored as zero. Round B recorded 8/12 suitable discovery recommendations (hits across 4 of 5 distinct discovery prompts), 3/9 brand recognition, and 12/27 official citations.",
     s1Guard:
-      "Every answer was checked against repository facts. This baseline covers the API surface only with no consumer web or app testing, no lift or causal claim, and no Round B follow-up run yet.",
-    s2Title: "Baseline summary and what each denominator counts",
+      "Every row was reviewed against repository facts on the API surface only, with no consumer web or app testing, no raw answers published, and no deltas, causal claims, or traffic claims.",
+    s2Title: "Round A vs Round B summary and denominators",
     tableCaption:
-      "Round A API baseline for GEO Evidence ({v090}, {modelId}, {dateJst})",
+      "GEO Evidence Round A ({v090}, {dateA}) and Round B ({v0152}, {dateB}) on {modelId} with Google Search enabled",
     colMetric: "Metric",
-    colResult: "Result",
-    colScope: "Denominator and review scope",
+    colRoundA: "Round A (v0.9.0)",
+    colRoundB: "Round B (v0.15.2)",
+    colScope: "Denominator and review notes",
     rows: [
       [
-        "Literal name repeated on brand prompts",
-        "9/9",
-        "3 brand prompts run 3 times each in fresh sessions",
+        "Valid responses",
+        "30/30",
+        "27/30",
+        "10 prompts × 3 fresh sessions; Round B retained 3 discovery timeouts (D1 #1, D3 #2, D5 #2) as error rows, not zero",
       ],
       [
-        "Specific project identified on brand prompts",
-        "0/9",
-        "Same 9 brand answers reviewed against repository facts",
-      ],
-      [
-        "Suitable recommendations on discovery prompts",
+        "Suitable recommendations (D1–D5)",
         "0/15",
-        "5 unbranded discovery prompts run 3 times each",
+        "8/12",
+        "4 of 5 distinct discovery prompts had a hit in Round B; all 8 suitable answers cited GitHub docs/v0.7.md",
       ],
       [
-        "Incorrect recommendations on negative controls",
-        "0/6",
-        "2 out-of-scope prompts run 3 times each",
+        "Brand recognition (B1–B3)",
+        "0/9",
+        "3/9",
+        "Round A echoed the literal phrase 9/9 without identifying the repo; Round B succeeded only on B2 (Node.js/offline), while B1 (MIT) and B3 (manual review) stayed missed",
       ],
       [
-        "Answers citing official project URLs",
+        "Accurate product mentions",
         "0/30",
-        "All 30 completed API answers checking site and repository",
+        "11/27",
+        "Valid answers identifying AlureLove/geo-evidence against repository facts",
       ],
       [
-        "Answers with explicit search evidence",
+        "Wrong recommendations on negative controls (N1–N2)",
+        "0/6",
+        "0/6",
+        "Out-of-scope controls; 0/6 does not prove understanding of product limits",
+      ],
+      [
+        "Official citations (repo or site)",
+        "0/30",
+        "12/27",
+        "Round B had 124 structured references with 14 first-party links across 12 answers (13 GitHub, 1 /guides/page-audit/); no baseline-only citations",
+      ],
+      [
+        "Fact coverage",
+        "0/15",
+        "6/15",
+        "Expected fact slots verified against repo files; B1 and B3 remained missed in Round B",
+      ],
+      [
+        "Observable search",
         "24/30",
-        "All 30 completed answers, with 6 recorded as unknown",
+        "22/27",
+        "Remaining valid runs (6/30 in A, 5/27 in B) stayed unknown and were never counted as no",
       ],
     ],
     s2Note:
-      "The three prompt groups partition all completed answers without overlap, while the first two rows evaluate the same brand subset. Scoring 0/6 on negative controls does not prove understanding, because a model that never recognizes the project can avoid wrong recommendations by default.",
-    s3Title: "Citations, distinct URLs, and unknown search states",
+      "Round A and Round B have different valid denominators (30/30 vs 27/30, and 15 vs 12 valid discovery runs). Because partial samples are not directly comparable, this table reports raw fractions side by side with no deltas.",
+    s3Title: "Citations vs recommendations: D1 #3 and what stayed missed",
     s3Lead:
-      "Busy link lists can mask zero official visibility, so GEO Evidence reports answer-level totals, search-trigger states, and structured citations separately.",
+      "Structured link counts never substitute for reading what an answer actually recommended. Comparing citation patterns across both rounds highlights three concrete review lessons:",
     s3Bullets: [
-      "Explicit search evidence appeared in 24/30 answers while 6 stayed {valUnknown}. Unknown states stay visible and are never counted as no search.",
-      "Across the 30 API answers, responses emitted 212 structured citation occurrences resolving to 178 distinct destination URLs.",
-      "GitHub accounted for 28 structured citation occurrences on {githubDomain}, yet none pointed to {repoSlug} or {siteDomain}, leaving official citations at 0/30 answers.",
+      "Round A emitted 212 structured citation occurrences across 178 distinct URLs (including 28 on {githubDomain}), yet 0 pointed to {repoSlug} or {siteDomain}.",
+      "Round B emitted 124 structured references containing 14 first-party references across 12 answers: 13 on GitHub and 1 pointing to our homepage-domain {pageAuditLink}. All 8 suitable discovery recommendations cited GitHub {v07Link}, and there were no baseline-only citations.",
+      "Citation is not recommendation: on {d1Third}, the answer cited our {pageAuditLink} yet recommended a different tool, so human review recorded an official citation without counting a recommendation of GEO Evidence.",
+      "Persistent gaps: brand recognition reached 3/9 only on {b2Code} (Node.js 22.14+ and offline workflow). Both {b1Code} (MIT license and permission to modify/redistribute while retaining notices) and {b3Code} (mandatory manual review before scoring) were still missed in Round B.",
     ],
     s3Note:
-      "One answer can emit multiple citations and one destination can recur across sessions. Keeping citation occurrences and distinct URLs separate from answer totals and unknown search states prevents link volume from hiding zero official citations.",
-    s4Title: "Separate v0.10 edits, future confounders, and sources",
+      "Keeping error rows visible, counting citations separately from recommendations, and checking each fact slot by hand prevents partial wins from hiding remaining blind spots.",
+    s4Title: "Confounds, non-comparability, and offline CLI reproduction",
     s4Changes:
-      "After this {v090} baseline was logged, release {v010} shipped clearer project identity across the public site and added two workflow guides. Those edits sit separate from Round A numbers because Round B has not run yet and we make no lift or causal claim.",
-    s4Confounder:
-      "Publishing this baseline guide and the English field report introduces a self-citation confounder for future rounds. Later grounded runs may retrieve or cite this baseline write-up rather than core product documentation, so Round B must record this publication as a confounder and verify every official citation by hand.",
+      "Between {v090} and {v0152}, site identity, README copy, feature guides, the baseline article, npm releases, search indexing, and timing all varied. Because multiple factors shifted alongside partial Round B completion (27/30), no causal claim, visibility-lift claim, or traffic claim can be drawn from these two rounds.",
+    s4Demo:
+      "To inspect the actual A/B measurement offline using only sanitized labels (no raw answers, no API key, no network requests), run {measureCmd} after {npmCi} and {npmBuild} (or substitute an installed {binCmd} binary). This case demo is separate from the first-run tutorial in the {apiManualLink}.",
     s4Sources:
-      "Review the locked {v07Link} and {planLink} (plan template only, not collected results) at {v090}, alongside the new English field report in {reportLink}.",
+      "Inspect the locked {v07Link} at {v090Link}, the blank {planLink}, the updated A/B field report in {reportLink}, and the sanitized CSVs {roundALink} and {roundBLink}.",
   },
   "zh-cn": {
-    dateJst: "2026年12月14日 JST",
+    dateA: "2026-12-14 JST",
+    dateB: "2026-12-20 JST",
     links: {
-      v07: "v0.7 自测方案",
+      v090Tag: "v0.9.0",
+      v07: "docs/v0.7.md",
       plan: "examples/self-test/plan.csv",
       report: "docs/gemini-baseline.md",
+      roundA: "examples/self-test/round-a.csv",
+      roundB: "examples/self-test/round-b.csv",
+      pageAudit: "页面审计指南",
+      apiManual: "API 与手动观察指南",
     },
-    s1Title: "复述项目字面名称不等于识别项目本身",
+    s1Title: "针对 GEO Evidence 自身的两轮 Gemini API 实测",
     s1Lead:
-      "在 GEO Evidence 自身改版前的基线自测中，9/9 条品牌回答都复述了 GEO Evidence 这一字面名称，却有 0/9 条真正识别出这个开源项目。模型照搬提问里的词组，并不代表它知道背后的代码仓库或官网。",
-    s1Scope:
-      "这轮 A 轮基线采集于 {dateJst}，对应改动前的 {v090} 版本（提交 {commit}）。本次在短时间窗口内通过 Gemini API 收集了 30 条成功响应，使用模型 {modelId} 并开启 Google Search，覆盖 10 道英文题，每题在全新会话中重复 3 次。题目仅使用 {enUs} 提示语言标签，地区记录为 {valUnknown}。",
+      "我们在开启 Google Search 的 Gemini API {modelId} 上，对锁定的 10 道英文题每轮各跑 3 次全新会话。A 轮（{v090Link}，提交 {commit}，{dateA}）有效 30/30，但 9/9 条品牌回答仅复述字面词组 GEO Evidence，项目识别为 0/9，官方引用为 0/30。",
+    s1RoundB:
+      "B 轮（{v0152}，{dateB}）有效 27/30，3 次发现题超时（{d1First}、{d3Second}、{d5Second}）均保留为 {errorVal} 行，不按零分处理。B 轮记录到 8/12 合适推荐（5 道不同发现题中 4 道命中）、3/9 品牌识别与 12/27 官方引用。",
     s1Guard:
-      "全部 30 条回答均对照仓库事实完成核验。本次结果仅覆盖 API 界面，不包含消费端网页或 App 测试，也不做任何提升或因果推断，B 轮尚未运行。",
-    s2Title: "基线汇总表与各分母说明",
+      "全部数据均在 API 界面下对照仓库事实逐条核验，不含消费端网页或 App 测试，不公开原始回答正文，也不计算差值或宣称因果与流量效果。",
+    s2Title: "A 轮与 B 轮汇总表及分母说明",
     tableCaption:
-      "GEO Evidence A 轮 API 基线汇总（{v090}、{modelId}、{dateJst}）",
+      "GEO Evidence A 轮（{v090}，{dateA}）与 B 轮（{v0152}，{dateB}）汇总（{modelId}，开启 Google Search）",
     colMetric: "指标",
-    colResult: "结果",
-    colScope: "分母与复核范围",
+    colRoundA: "A 轮（v0.9.0）",
+    colRoundB: "B 轮（v0.15.2）",
+    colScope: "分母与复核说明",
     rows: [
       [
-        "品牌题复述字面名称",
-        "9/9",
-        "3 道品牌题各在全新会话中运行 3 次",
+        "有效回答",
+        "30/30",
+        "27/30",
+        "10 题 × 3 次新会话；B 轮 3 次发现题超时（D1 第 1 次、D3 第 2 次、D5 第 2 次）保留为 error，不计为零",
       ],
       [
-        "品牌题识别出本开源项目",
-        "0/9",
-        "同一批 9 条品牌回答，对照仓库事实核验",
-      ],
-      [
-        "无品牌发现题给出合适推荐",
+        "合适推荐（D1–D5）",
         "0/15",
-        "5 道无品牌发现题各运行 3 次",
+        "8/12",
+        "B 轮 5 道不同发现题中有 4 道命中；全部 8 条合适推荐均引用了 GitHub docs/v0.7.md",
       ],
       [
-        "负向对照题出现错误推荐",
-        "0/6",
-        "2 道超出能力范围的对照题各运行 3 次",
+        "品牌识别（B1–B3）",
+        "0/9",
+        "3/9",
+        "A 轮 9/9 仅复述字面名称未识别仓库；B 轮仅答对 B2（Node.js 与离线体验），B1（MIT）和 B3（必须人工复核）仍未命中",
       ],
       [
-        "包含官方项目引用的回答",
+        "准确产品提及",
         "0/30",
-        "全部 30 条成功 API 回答，核查项目官网与代码仓库",
+        "11/27",
+        "对照仓库事实确认指向 AlureLove/geo-evidence 的有效回答",
       ],
       [
-        "观察到明确搜索证据的回答",
+        "负向对照错误推荐（N1–N2）",
+        "0/6",
+        "0/6",
+        "超出能力范围的对照题；0/6 不能证明模型理解产品边界",
+      ],
+      [
+        "官方引用（仓库或官网）",
+        "0/30",
+        "12/27",
+        "B 轮共 124 条结构化引用，12 条回答含 14 条第一方引用（13 条 GitHub、1 条 /guides/page-audit/）；无仅引用基线文章的情况",
+      ],
+      [
+        "事实覆盖率",
+        "0/15",
+        "6/15",
+        "对照仓库文件核验预期事实槽位；B 轮中 B1 与 B3 仍未覆盖",
+      ],
+      [
+        "可观测搜索触发",
         "24/30",
-        "全部 30 条成功回答，另有 6 条记为 unknown",
+        "22/27",
+        "其余有效回答（A 轮 6/30、B 轮 5/27）保持 unknown，绝不按未搜索处理",
       ],
     ],
     s2Note:
-      "三类提问互不重叠地构成全部回答，表前两行统计的是同一批品牌回答。负向对照拿到 0/6 并不能证明模型理解了项目边界，因为从未识别出该项目的模型本来就不会误推它。",
-    s3Title: "引用次数、去重链接与未知搜索状态的区分",
+      "A 轮与 B 轮的有效分母不同（30/30 与 27/30，发现题有效数 15 与 12）。样本不完整时不可直接横向对比，因此本表只并列原始分数，不给出差值。",
+    s3Title: "引用不等于推荐：D1 第 3 次与仍未命中的盲区",
     s3Lead:
-      "即使官方可见度为零，回答里的外部链接总数也可能看起来很热闹，因此 GEO Evidence 把回答级指标、搜索状态和结构化引用分开统计。",
+      "结构化引用数量不能替代逐条阅读推荐结论。对照两轮引用分布，可以清楚看到三项人工复核要点：",
     s3Bullets: [
-      "24/30 条回答带有明确搜索证据，其余 6 条保持 {valUnknown}，不会把未知状态并入未搜索。",
-      "30 条 API 回答共输出 212 次结构化引用记录，去重后对应 178 个不同的目标网址。",
-      "其中有 28 次结构化引用指向 {githubDomain}，但没有任何一条指向 {repoSlug} 或 {siteDomain}，官方引用仍为 0/30 条回答。",
+      "A 轮共产生 212 次结构化引用记录，解析出 178 个不同网址（其中 28 次指向 {githubDomain}），但没有任何一条指向 {repoSlug} 或 {siteDomain}。",
+      "B 轮共输出 124 条结构化引用，包含分布在 12 条回答中的 14 条第一方引用：13 条指向 GitHub，1 条指向主域名的{pageAuditLink}。全部 8 条合适推荐都引用了 GitHub 的 {v07Link}，没有仅引用基线文章的回答。",
+      "引用不等于推荐：在 {d1Third} 中，回答引用了本站{pageAuditLink}，却推荐了另一款工具，因此人工复核只计入官方引用，不计入对 GEO Evidence 的推荐。",
+      "仍未补齐的缺口：B 轮品牌识别仅在 {b2Code}（Node.js 22.14+ 与离线体验）上拿到 3/9；{b1Code}（MIT 许可证及保留声明后可修改再分发）与 {b3Code}（计算指标前必须人工复核）仍然全部未命中。",
     ],
     s3Note:
-      "单条回答可能附带多条引用，同一目标网址也可能在多次会话中重复出现。把引用次数、去重网址与回答总数和未知搜索状态分开呈现，才能避免外部链接数量掩盖零官方引用的现实。",
-    s4Title: "分开记录的 v0.10 改动、未来混杂因素与公开来源",
+      "保留 error 行、将引用与推荐分开判定并逐条核验事实槽位，才能避免局部起色遮盖尚未解决的问题。",
+    s4Title: "混杂因素、不可直接比较与离线 CLI 复现",
     s4Changes:
-      "记录完 {v090} 基线后，{v010} 版本对公开站点做了更清晰的项目身份说明并新增了两篇工作流指南。这些改动与 A 轮结果严格分开记录，B 轮尚未开展，因此不宣称任何可见度提升或因果效果。",
-    s4Confounder:
-      "公开发布本基线案例页与英文现场报告，本身就会成为后续轮次的自我引用混杂因素。未来开启搜索的测试可能检索并引用这篇基线说明而非核心产品文档，因此后续 B 轮必须将本次发布记为混杂因素，并逐条人工核验每个官方引用链接。",
+      "在 {v090} 与 {v0152} 之间，项目身份说明、README、功能指南、基线文章、npm 发版、搜索索引状态与测试时间均发生了变化。由于多种外部条件同时变动且 B 轮为部分有效样本（27/30），本案例不作任何因果推断、可见度提升结论或流量声明。",
+    s4Demo:
+      "若要在本地离线查看真实 A/B 标注统计（仅含脱敏标签，不含原始回答，无需 API 密钥也不联网），可在完成 {npmCi} 与 {npmBuild} 后执行下方 {measureCmd} 命令（也可直接使用已安装的 {binCmd}）。该案例演示与{apiManualLink}中的首次上手流程相互独立。",
     s4Sources:
-      "可查阅 {v090} 锁定的 {v07Link} 与 {planLink}（仅包含测试计划模板，不含采集结果），以及新建的英文现场报告 {reportLink}。",
+      "可查阅 {v090Link} 锁定的 {v07Link}、空白模板 {planLink}、补充了 B 轮记录的 {reportLink}，以及脱敏标注文件 {roundALink} 与 {roundBLink}。",
   },
   "zh-tw": {
-    dateJst: "2026年12月14日 JST",
+    dateA: "2026-12-14 JST",
+    dateB: "2026-12-20 JST",
     links: {
-      v07: "v0.7 自測方案",
+      v090Tag: "v0.9.0",
+      v07: "docs/v0.7.md",
       plan: "examples/self-test/plan.csv",
       report: "docs/gemini-baseline.md",
+      roundA: "examples/self-test/round-a.csv",
+      roundB: "examples/self-test/round-b.csv",
+      pageAudit: "頁面稽核指南",
+      apiManual: "API 與手動觀察指南",
     },
-    s1Title: "重複專案字面名稱不等於辨識專案本身",
+    s1Title: "針對 GEO Evidence 本身的兩輪 Gemini API 實測",
     s1Lead:
-      "在 GEO Evidence 自身改版前的基準自測中，9/9 則品牌回答都重複了 GEO Evidence 這個字面名稱，卻有 0/9 則真正辨識出這個開源專案。模型照抄提問中的詞組，並不能證明它知道背後的儲存庫或官方網站。",
-    s1Scope:
-      "這批 A 輪基準採集於 {dateJst}，對應改版前的 {v090} 版本（提交 {commit}）。本次在單一短時間窗口內透過 Gemini API 收集了 30 則成功回應，使用模型 {modelId} 並啟用 Google Search，涵蓋 10 道英文題，每題皆於全新工作階段重複 3 次。題目僅採用 {enUs} 提示語言標籤，地區記錄為 {valUnknown}。",
+      "我們在啟用 Google Search 的 Gemini API {modelId} 上，對鎖定的 10 道英文題每輪各執行 3 次全新工作階段。A 輪（{v090Link}，提交 {commit}，{dateA}）有效 30/30，但 9/9 則品牌回答僅重複字面名稱 GEO Evidence，專案辨識為 0/9，官方引用為 0/30。",
+    s1RoundB:
+      "B 輪（{v0152}，{dateB}）有效 27/30，3 次探索題逾時（{d1First}、{d3Second}、{d5Second}）皆保留為 {errorVal} 列，不以零分計入。B 輪記錄到 8/12 適當推薦（5 道不同探索題中 4 道命中）、3/9 品牌辨識與 12/27 官方引用。",
     s1Guard:
-      "全部 30 則回答皆對照儲存庫事實完成核驗。本次結果僅涵蓋 API 介面，不包含消費端網頁或 App 測試，也不做任何提升或因果主張，B 輪尚未執行。",
-    s2Title: "基準彙總表與各分母說明",
+      "所有紀錄皆於 API 介面下對照儲存庫事實逐條覆核，不含消費端網頁或 App 測試，不公開原始回答正文，也不計算差值或主張因果與流量成效。",
+    s2Title: "A 輪與 B 輪彙總表及分母說明",
     tableCaption:
-      "GEO Evidence A 輪 API 基準彙總（{v090}、{modelId}、{dateJst}）",
+      "GEO Evidence A 輪（{v090}，{dateA}）與 B 輪（{v0152}，{dateB}）彙總（{modelId}，啟用 Google Search）",
     colMetric: "指標",
-    colResult: "結果",
-    colScope: "分母與覆核範圍",
+    colRoundA: "A 輪（v0.9.0）",
+    colRoundB: "B 輪（v0.15.2）",
+    colScope: "分母與覆核說明",
     rows: [
       [
-        "品牌題重複字面名稱",
-        "9/9",
-        "3 道品牌題各於全新工作階段執行 3 次",
+        "有效回答",
+        "30/30",
+        "27/30",
+        "10 題 × 3 次新工作階段；B 輪 3 次探索題逾時（D1 第 1 次、D3 第 2 次、D5 第 2 次）保留為 error，不計為零",
       ],
       [
-        "品牌題辨識出本開源專案",
-        "0/9",
-        "同一批 9 則品牌回答，對照儲存庫事實核驗",
-      ],
-      [
-        "無品牌探索題給出合適推薦",
+        "適當推薦（D1–D5）",
         "0/15",
-        "5 道無品牌探索題各執行 3 次",
+        "8/12",
+        "B 輪 5 道不同探索題中有 4 道命中；全部 8 則適當推薦均引用 GitHub docs/v0.7.md",
       ],
       [
-        "負向對照題出現錯誤推薦",
-        "0/6",
-        "2 道超出範圍的負向對照題各執行 3 次",
+        "品牌辨識（B1–B3）",
+        "0/9",
+        "3/9",
+        "A 輪 9/9 僅重複字面名稱未辨識儲存庫；B 輪僅答對 B2（Node.js 與離線流程），B1（MIT）與 B3（必須人工覆核）仍未命中",
       ],
       [
-        "包含官方專案引用的回答",
+        "準確產品提及",
         "0/30",
-        "全部 30 則成功 API 回答，核查專案網站與儲存庫",
+        "11/27",
+        "對照儲存庫事實確認指向 AlureLove/geo-evidence 的有效回答",
       ],
       [
-        "觀察到明確搜尋證據的回答",
+        "負向對照錯誤推薦（N1–N2）",
+        "0/6",
+        "0/6",
+        "超出能力範圍的對照題；0/6 不能證明模型理解專案邊界",
+      ],
+      [
+        "官方引用（儲存庫或官網）",
+        "0/30",
+        "12/27",
+        "B 輪共 124 筆結構化引用，12 則回答含 14 筆第一方引用（13 筆 GitHub、1 筆 /guides/page-audit/）；無僅引用基準文章的情況",
+      ],
+      [
+        "事實覆蓋率",
+        "0/15",
+        "6/15",
+        "對照儲存庫檔案核驗預期事實欄位；B 輪中 B1 與 B3 仍未覆蓋",
+      ],
+      [
+        "可觀測搜尋觸發",
         "24/30",
-        "全部 30 則成功回答，另有 6 則記為 unknown",
+        "22/27",
+        "其餘有效回答（A 輪 6/30、B 輪 5/27）維持 unknown，絕不當作未搜尋處理",
       ],
     ],
     s2Note:
-      "三類提問互不重疊地構成全部回答，表前兩列評估的是同一批品牌回答。負向對照為 0/6 並不代表模型理解專案邊界，因為從未辨識出本專案的模型原本就不太可能誤推它。",
-    s3Title: "引用次數、不重複網址與未知搜尋狀態的區分",
+      "A 輪與 B 輪的有效分母不同（30/30 與 27/30，探索題有效數 15 與 12）。樣本不完整時不可直接比較，因此本表僅並列原始分數，不提供差值。",
+    s3Title: "引用不等於推薦：D1 第 3 次與仍未命中的缺口",
     s3Lead:
-      "即使官方可見度為零，回答中的外部連結總量仍可能看似活躍，因此 GEO Evidence 將回答層級指標、搜尋狀態與結構化引用分開統計。",
+      "結構化引用數無法取代逐條檢視推薦內容。比較兩輪引用分布可看出三個關鍵覆核重點：",
     s3Bullets: [
-      "24/30 則回答具備明確搜尋證據，其餘 6 則維持 {valUnknown}，絕不將未知狀態併入未搜尋。",
-      "30 則 API 回答共輸出 212 次結構化引用紀錄，去重後對應 178 個不重複的目的地網址。",
-      "其中有 28 次結構化引用指向 {githubDomain}，但沒有任何一筆指向 {repoSlug} 或 {siteDomain}，官方引用維持在 0/30 則回答。",
+      "A 輪共輸出 212 次結構化引用紀錄，解析出 178 個不重複網址（其中 28 次指向 {githubDomain}），但沒有任何一筆指向 {repoSlug} 或 {siteDomain}。",
+      "B 輪共產生 124 筆結構化引用，含分布於 12 則回答中的 14 筆第一方引用：13 筆指向 GitHub，1 筆指向主網域的{pageAuditLink}。全部 8 則適當推薦都引用了 GitHub 的 {v07Link}，沒有僅引用基準文章的回答。",
+      "引用不等於推薦：在 {d1Third} 中，回答引用了本站{pageAuditLink}，卻推薦了另一款工具，因此人工覆核僅計入官方引用，不計入對 GEO Evidence 的推薦。",
+      "尚未補齊的缺口：B 輪品牌辨識僅在 {b2Code}（Node.js 22.14+ 與離線流程）取得 3/9；{b1Code}（MIT 授權與保留聲明後可修改再散布）與 {b3Code}（計算指標前必須人工覆核）仍然全部未命中。",
     ],
     s3Note:
-      "單則回答可能帶出多筆引用，同一目的地網址也可能在不同工作階段重複出現。將引用次數、不重複網址與回答總數及未知搜尋狀態分開呈現，可避免外部連結數量掩蓋零官方引用的結果。",
-    s4Title: "分開記錄的 v0.10 改動、未來干擾因素與公開來源",
+      "保留 error 列、將引用與推薦分開判定，並逐項查核事實欄位，才能避免局部進展掩蓋尚未解決的盲點。",
+    s4Title: "干擾因素、不可直接比較與離線 CLI 重現",
     s4Changes:
-      "完成 {v090} 基準記錄後，{v010} 版本更新了公開網站的專案識別說明，並新增兩篇工作流程指南。這些改動與 A 輪結果明確分開，目前 B 輪尚未執行，因此不提出任何成效提升或因果推論。",
-    s4Confounder:
-      "公開這份基準案例頁與英文現場報告，本身會為後續輪次帶來自我引用的干擾因素。未來開啟搜尋的查詢可能檢索並引用這篇基準說明而非核心產品文件，因此日後執行 B 輪時必須將本次發布列為干擾因素，並逐條人工查核每個官方引用連結。",
+      "在 {v090} 與 {v0152} 之間，專案識別說明、README、功能指南、基準文章、npm 發版、搜尋索引與測試時機皆有變化。由於多項外部條件同時變動且 B 輪為部分樣本（27/30），本案例不做任何因果推論、可見度提升主張或流量宣告。",
+    s4Demo:
+      "若想在本機離線檢視實際 A/B 標註統計（僅含去敏標籤、無原始回答、免 API 金鑰且不連網），請在完成 {npmCi} 與 {npmBuild} 後執行下方 {measureCmd} 指令（或改用已安裝的 {binCmd}）。此案例示範與{apiManualLink}中的首次上手步驟各自獨立。",
     s4Sources:
-      "可查閱 {v090} 鎖定的 {v07Link} 與 {planLink}（僅為測試計畫範本，不含實測結果），以及全新的英文現場報告 {reportLink}。",
+      "可查閱 {v090Link} 鎖定的 {v07Link}、空白範本 {planLink}、補充 B 輪紀錄的 {reportLink}，以及去敏標註檔 {roundALink} 與 {roundBLink}。",
   },
   ja: {
-    dateJst: "2026年12月14日 JST",
+    dateA: "2026-12-14 JST",
+    dateB: "2026-12-20 JST",
     links: {
-      v07: "v0.7 自己検証プロトコル",
+      v090Tag: "v0.9.0",
+      v07: "docs/v0.7.md",
       plan: "examples/self-test/plan.csv",
       report: "docs/gemini-baseline.md",
+      roundA: "examples/self-test/round-a.csv",
+      roundB: "examples/self-test/round-b.csv",
+      pageAudit: "ページ監査ガイド",
+      apiManual: "APIと手動観察ガイド",
     },
-    s1Title: "名前の文字通りの反復はプロジェクトの認識ではない",
+    s1Title: "GEO Evidence 自身に対する 2 ラウンドの Gemini API 実測",
     s1Lead:
-      "GEO Evidence 自身の変更前ベースライン検証では、ブランド質問の 9/9 件が GEO Evidence という名称を文字通り繰り返したものの、このオープンソースプロジェクトを特定できた回答は 0/9 件でした。質問文の語句を復唱するだけでは、背後にあるリポジトリや公式サイトを理解している証拠になりません。",
-    s1Scope:
-      "この Round A ベースラインは {dateJst} に変更前の {v090}（コミット {commit}）を対象として記録しました。Google Search を有効にした Gemini API の {modelId} で、英語 10 問をそれぞれ新規セッションで 3 回ずつ短い時間帯に実行し、30 件の正常応答を取得しています。質問は {enUs} のプロンプト設定ラベルのみを使用し、地域は {valUnknown} として記録しました。",
+      "Google Search を有効にした Gemini API {modelId} で、固定した英語 10 問を各ラウンド 3 回の新規セッションで実行しました。Round A（{v090Link}、コミット {commit}、{dateA}）では 30/30 件が有効に完了したものの、ブランド回答 9/9 件が GEO Evidence という語句を反復しただけでプロジェクト認識は 0/9、公式引用は 0/30 でした。",
+    s1RoundB:
+      "Round B（{v0152}、{dateB}）では 27/30 件が有効となり、探索質問のタイムアウト 3 件（{d1First}、{d3Second}、{d5Second}）は 0 扱いせず {errorVal} 行として保持しました。Round B は適切な推薦 8/12（探索 5 問中 4 問でヒット）、ブランド認識 3/9、公式引用 12/27 を記録しています。",
     s1Guard:
-      "全 30 件の回答はリポジトリの事実と照合して確認済みです。対象は API のみで一般向けウェブやアプリのテストは行っておらず、効果向上や因果関係の主張は一切ありません。Round B も未実施です。",
-    s2Title: "ベースライン集計と各分母の意味",
+      "すべての行は API 画面のみを対象にリポジトリ事実と照合して確認しました。一般向け Web・アプリ検証は含まず、生回答の掲載や差分・因果関係・流入増加の主張も行いません。",
+    s2Title: "Round A / Round B 集計表と分母の意味",
     tableCaption:
-      "GEO Evidence Round A API ベースライン（{v090}、{modelId}、{dateJst}）",
+      "GEO Evidence Round A（{v090}、{dateA}）と Round B（{v0152}、{dateB}）の集計（{modelId}、Google Search 有効）",
     colMetric: "指標",
-    colResult: "結果",
-    colScope: "分母とレビュー範囲",
+    colRoundA: "Round A (v0.9.0)",
+    colRoundB: "Round B (v0.15.2)",
+    colScope: "分母とレビュー補足",
     rows: [
       [
-        "ブランド質問で名称を文字通り反復",
-        "9/9",
-        "ブランド質問 3 問を新規セッションで各 3 回実行",
+        "有効回答数",
+        "30/30",
+        "27/30",
+        "英語 10 問 × 新規 3 セッション。Round B の探索タイムアウト 3 件（D1 1回目、D3 2回目、D5 2回目）は 0 にせず error 保持",
       ],
       [
-        "ブランド質問で本プロジェクトを特定",
-        "0/9",
-        "同じブランド回答 9 件をリポジトリ事実で検証",
-      ],
-      [
-        "非ブランド探索質問での適切な推薦",
+        "適切な推薦（D1–D5）",
         "0/15",
-        "非ブランド探索質問 5 問を各 3 回実行",
+        "8/12",
+        "Round B は探索 5 問中 4 問でヒット。適切な推薦 8 件はすべて GitHub の docs/v0.7.md を引用",
       ],
       [
-        "ネガティブ対照質問での誤推薦",
-        "0/6",
-        "対象外条件の対照質問 2 問を各 3 回実行",
+        "ブランド認識（B1–B3）",
+        "0/9",
+        "3/9",
+        "Round A は語句反復 9/9 のみ。Round B は B2（Node.js/オフライン）のみ成功し、B1（MIT）と B3（人手レビュー必須）は未達",
       ],
       [
-        "公式プロジェクト URL を引用した回答",
+        "正確な製品言及",
         "0/30",
-        "完了した API 回答 30 件すべてで公式サイトとリポジトリを確認",
+        "11/27",
+        "リポジトリ事実と照合して AlureLove/geo-evidence を特定した有効回答",
       ],
       [
-        "明示的な検索エビデンスを確認した回答",
+        "ネガティブ対照での誤推薦（N1–N2）",
+        "0/6",
+        "0/6",
+        "対象外条件の対照質問。0/6 でも仕様理解の証明にはならない",
+      ],
+      [
+        "公式引用（リポジトリまたはサイト）",
+        "0/30",
+        "12/27",
+        "Round B は構造化参照 124 件、12 回答に一次参照 14 件（GitHub 13 件、/guides/page-audit/ 1 件）。ベースライン記事のみの引用なし",
+      ],
+      [
+        "事実網羅率",
+        "0/15",
+        "6/15",
+        "リポジトリファイルで検証した想定事実スロット。Round B でも B1 と B3 は未網羅",
+      ],
+      [
+        "観測できた検索トリガー",
         "24/30",
-        "全 30 件のうち残り 6 件は unknown として保持",
+        "22/27",
+        "残りの有効回答（A で 6/30、B で 5/27）は unknown として保持し、no には含めない",
       ],
     ],
     s2Note:
-      "3 つの質問区分は重複なく全回答を構成し、表の先頭 2 行は同じブランド回答を対象としています。ネガティブ対照が 0/6 でも理解の証明にはなりません。そもそもプロジェクトを認識していないモデルは誤って推薦しないためです。",
-    s3Title: "引用件数と回答数、および unknown の切り分け",
+      "Round A と Round B では有効分母が異なります（30/30 対 27/30、探索有効数 15 対 12）。部分サンプルは直接比較できないため、差分は算出せず生の分数のみ並列表示しています。",
+    s3Title: "引用と推薦は別物：D1 の 3 回目と残った課題",
     s3Lead:
-      "公式の露出がゼロでも外部リンクの総数は多く見えることがあるため、GEO Evidence では回答単位の集計、検索状態、構造化引用を分けて記録します。",
+      "構造化参照の本数だけでは実際に何を推薦したか判断できません。2 ラウンドの参照パターンから次の 3 点が確認できます。",
     s3Bullets: [
-      "24/30 件で明示的な検索エビデンスが確認され、6 件は {valUnknown} のまま残しました。unknown を検索なしに合算しません。",
-      "30 件の API 回答全体で 212 件の構造化引用が出力され、重複を除くと 178 件の固有リンク先 URL に解決されました。",
-      "{githubDomain} への構造化引用は 28 件ありましたが、{repoSlug} や {siteDomain} への引用は 0 件で、公式引用のある回答は 0/30 件にとどまりました。",
+      "Round A では延べ 212 件の構造化引用が 178 件の固有 URL（うち {githubDomain} が 28 件）に解決されましたが、{repoSlug} と {siteDomain} への引用は 0 件でした。",
+      "Round B では 124 件の構造化参照のうち、12 回答にまたがる 14 件が一次参照でした（GitHub 13 件、独自ドメインの{pageAuditLink} 1 件）。適切な推薦 8 件はすべて GitHub の {v07Link} を引用しており、ベースライン記事のみの引用はありませんでした。",
+      "引用は推薦ではない：{d1Third} は当サイトの{pageAuditLink}を引用しながら別のツールを推薦したため、公式引用としては計上しつつ GEO Evidence の推薦には数えていません。",
+      "残る未達項目：ブランド認識が 3/9 となったのは {b2Code}（Node.js 22.14+ とオフライン実行）のみです。{b1Code}（MIT ライセンスおよび表示保持での改変・再配布）と {b3Code}（採点前の人手レビュー必須）は Round B でも未達のままでした。",
     ],
     s3Note:
-      "1 件の回答が複数の引用を含むことも、同じ URL が複数セッションで再び現れることもあります。引用件数や固有 URL を回答総数および unknown 状態と分けて示すことで、外部リンクの多さに公式引用ゼロの実態が埋もれるのを防ぎます。",
-    s4Title: "v0.10 の変更点の切り分け、将来の交絡要因、参照元",
+      "error 行を捨てずに残し、引用と推薦を分けて判定し、事実スロットを手作業で確認することで、一部の前進に残る盲点が隠れるのを防げます。",
+    s4Title: "交絡要因・非直接比較性とオフライン CLI 再現",
     s4Changes:
-      "{v090} のベースライン記録後に公開された {v010} では、公開サイト上のプロジェクト説明をより明確にし、2 本のワークフローガイドを追加しました。Round B はまだ実行していないため、これらの変更は Round A の結果とは切り離して記述し、改善や因果効果は主張しません。",
-    s4Confounder:
-      "このケースページと英語フィールドレポートの公開自体が、次回以降の検証における自己引用という交絡要因になります。今後の検索付き実行で製品ドキュメントではなく本ベースライン記事が取得・引用される可能性があるため、Round B では本公開を交絡要因として記録し、すべての公式引用を手作業で確認する必要があります。",
+      "{v090} と {v0152} の間には、プロジェクト説明・README・機能ガイド・ベースライン記事・npm リリース・検索インデックス・実施時期が変化しています。複数要因の変化と部分サンプル（27/30）が重なるため、因果関係・改善幅・流入増加は主張しません。",
+    s4Demo:
+      "サニタイズ済みラベル CSV だけを使って実際の A/B 集計をオフライン確認するには（生回答なし・API キー不要・通信なし）、{npmCi} と {npmBuild} の後に下の {measureCmd} を実行します（インストール済みの {binCmd} でも実行可）。このケース再現は{apiManualLink}の初回手順とは別工程です。",
     s4Sources:
-      "{v090} で固定した {v07Link} と {planLink}（計画テンプレートのみであり結果は含まない）、および新規の英語フィールドレポート {reportLink} を参照してください。",
+      "{v090Link} 時点の {v07Link}、計画テンプレート {planLink}、Round B を追記した {reportLink}、およびサニタイズ済み CSV の {roundALink} と {roundBLink} を参照してください。",
   },
   ko: {
-    dateJst: "2026년 12월 14일 JST",
+    dateA: "2026-12-14 JST",
+    dateB: "2026-12-20 JST",
     links: {
-      v07: "v0.7 자체 테스트 프로토콜",
+      v090Tag: "v0.9.0",
+      v07: "docs/v0.7.md",
       plan: "examples/self-test/plan.csv",
       report: "docs/gemini-baseline.md",
+      roundA: "examples/self-test/round-a.csv",
+      roundB: "examples/self-test/round-b.csv",
+      pageAudit: "페이지 감사 가이드",
+      apiManual: "API와 수동 관찰 가이드",
     },
-    s1Title: "프로젝트 이름을 그대로 반복해도 인식한 것은 아닙니다",
+    s1Title: "GEO Evidence 자체에 대한 두 차례 Gemini API 실측",
     s1Lead:
-      "GEO Evidence 자체 변경 전 기준선 측정에서 브랜드 질문 답변 9/9건이 GEO Evidence라는 이름을 그대로 반복했지만, 이 오픈소스 프로젝트를 정확히 식별한 답변은 0/9건이었습니다. 질문에 적힌 표현을 되풀이하는 것만으로는 모델이 그 뒤의 저장소나 공식 사이트를 알고 있다고 볼 수 없습니다.",
-    s1Scope:
-      "이 Round A 기준선은 변경 전 릴리스 {v090}(커밋 {commit})을 대상으로 {dateJst}에 수집했습니다. Google Search를 켠 Gemini API의 {modelId} 모델로 영어 질문 10개를 새 세션에서 각 3회씩 짧은 시간 창 안에 실행해 정상 응답 30건을 확보했습니다. 질문은 {enUs} 프롬프트 라벨만 사용했으며 지역은 {valUnknown}으로 기록했습니다.",
+      "Google Search를 켠 Gemini API {modelId}에서 고정 영어 질문 10개를 라운드마다 새 세션 3회씩 실행했습니다. Round A({v090Link}, 커밋 {commit}, {dateA})는 30/30 유효 응답을 얻었지만 브랜드 답변 9/9건이 이름만 반복했을 뿐 프로젝트 인식은 0/9, 공식 인용은 0/30이었습니다.",
+    s1RoundB:
+      "Round B({v0152}, {dateB})는 27/30이 유효했고 탐색 질문 시간 초과 3건({d1First}, {d3Second}, {d5Second})은 0으로 처리하지 않고 {errorVal} 행으로 유지했습니다. Round B는 적절한 추천 8/12(탐색 5문항 중 4문항 적중), 브랜드 인식 3/9, 공식 인용 12/27을 기록했습니다.",
     s1Guard:
-      "30건의 답변은 모두 저장소 사실과 대조해 검토했습니다. API 환경만 다루며 소비자 웹·앱 테스트는 포함하지 않고, 개선이나 인과 효과도 주장하지 않습니다. Round B는 아직 실행하지 않았습니다.",
-    s2Title: "기준선 요약표와 각 분모의 의미",
+      "모든 행은 API 표면에 한해 저장소 사실과 대조해 검토했으며 소비자 웹·앱 테스트는 포함하지 않았습니다. 원문 답변은 공개하지 않으며 증감치, 인과 관계, 트래픽 효과도 주장하지 않습니다.",
+    s2Title: "Round A vs Round B 요약표 및 분모 설명",
     tableCaption:
-      "GEO Evidence Round A API 기준선 요약 ({v090}, {modelId}, {dateJst})",
+      "GEO Evidence Round A({v090}, {dateA})와 Round B({v0152}, {dateB}) 요약 ({modelId}, Google Search 활성화)",
     colMetric: "지표",
-    colResult: "결과",
-    colScope: "분모 및 검토 범위",
+    colRoundA: "Round A (v0.9.0)",
+    colRoundB: "Round B (v0.15.2)",
+    colScope: "분모 및 검토 참고",
     rows: [
       [
-        "브랜드 질문에서 이름 문자 그대로 반복",
-        "9/9",
-        "브랜드 질문 3개를 새 세션에서 각 3회 실행",
+        "유효 응답",
+        "30/30",
+        "27/30",
+        "영어 10문항 × 새 세션 3회. Round B 탐색 시간 초과 3건(D1 #1, D3 #2, D5 #2)은 0이 아닌 error 행으로 유지",
       ],
       [
-        "브랜드 질문에서 본 오픈소스 프로젝트 식별",
-        "0/9",
-        "같은 브랜드 답변 9건을 저장소 사실 기준으로 검토",
-      ],
-      [
-        "비브랜드 탐색 질문의 적절한 추천",
+        "적절한 추천 (D1–D5)",
         "0/15",
-        "비브랜드 탐색 질문 5개를 각 3회 실행",
+        "8/12",
+        "Round B에서 고유 탐색 질문 5개 중 4개 적중. 적절한 추천 8건 모두 GitHub docs/v0.7.md 인용",
       ],
       [
-        "부정 대조 질문의 잘못된 추천",
-        "0/6",
-        "지원 범위 밖의 대조 질문 2개를 각 3회 실행",
+        "브랜드 인식 (B1–B3)",
+        "0/9",
+        "3/9",
+        "Round A는 이름 반복 9/9만 발생. Round B는 B2(Node.js/오프라인)만 통과했고 B1(MIT)과 B3(수동 검토 필수)는 여전히 미충족",
       ],
       [
-        "공식 프로젝트 URL을 인용한 답변",
+        "정확한 제품 언급",
         "0/30",
-        "완료된 API 답변 30건 전체에서 사이트와 저장소 확인",
+        "11/27",
+        "저장소 사실 기준으로 AlureLove/geo-evidence를 식별한 유효 응답",
       ],
       [
-        "명시적 검색 근거가 확인된 답변",
+        "부정 대조 오추천 (N1–N2)",
+        "0/6",
+        "0/6",
+        "지원 범위 밖 대조 질문. 0/6이 제품 한계 이해를 입증하지는 않음",
+      ],
+      [
+        "공식 인용 (저장소 또는 사이트)",
+        "0/30",
+        "12/27",
+        "Round B 구조화 참조 124건, 12개 답변에 자사 참조 14건(GitHub 13건, /guides/page-audit/ 1건). 기준선 단독 인용 없음",
+      ],
+      [
+        "사실 포함률",
+        "0/15",
+        "6/15",
+        "저장소 파일과 대조한 기대 사실 슬롯. Round B에서도 B1과 B3는 미포함",
+      ],
+      [
+        "관측된 검색 실행",
         "24/30",
-        "전체 30건 중 나머지 6건은 unknown으로 유지",
+        "22/27",
+        "나머지 유효 응답(A 6/30, B 5/27)은 unknown으로 유지하며 no로 합산하지 않음",
       ],
     ],
     s2Note:
-      "세 질문 그룹은 중복 없이 전체 답변을 구성하며 표의 앞 두 행은 같은 브랜드 답변을 평가합니다. 부정 대조가 0/6이라고 해서 모델이 프로젝트 한계를 이해했다고 볼 수는 없습니다. 애초에 프로젝트를 인식하지 못하면 오추천도 자연히 나오지 않기 때문입니다.",
-    s3Title: "인용 횟수, 고유 URL, unknown 검색 상태 구분",
+      "Round A와 Round B는 유효 분모가 다릅니다(30/30 vs 27/30, 탐색 유효 수 15 vs 12). 부분 표본은 직접 비교할 수 없으므로 증감치를 계산하지 않고 원래 분수만 나란히 제시합니다.",
+    s3Title: "인용은 추천이 아니다: D1 #3과 여전히 남은 빈틈",
     s3Lead:
-      "공식 노출이 전혀 없어도 전체 인용 링크 수는 많아 보일 수 있으므로 GEO Evidence는 답변 수, 검색 실행 상태, 구조화 인용을 분리해 집계합니다.",
+      "구조화 링크 수만으로는 실제 추천 대상을 알 수 없습니다. 두 라운드의 참조 분포는 세 가지 핵심 검토 교훈을 보여 줍니다.",
     s3Bullets: [
-      "24/30건에서 명시적인 검색 근거가 확인되었고 6건은 {valUnknown}으로 남았습니다. unknown은 검색 안 함으로 합산하지 않습니다.",
-      "API 답변 30건 전체에서 구조화 인용이 212회 출력되었으며 중복을 제거하면 178개의 고유 대상 URL로 정리됩니다.",
-      "{githubDomain} 도메인으로 향한 구조화 인용이 28회 있었지만 {repoSlug}나 {siteDomain}은 한 건도 없어 공식 인용 답변은 0/30건에 머물렀습니다.",
+      "Round A에서는 구조화 인용 212회가 고유 URL 178개({githubDomain} 28회 포함)로 해석되었으나 {repoSlug}나 {siteDomain}은 0건이었습니다.",
+      "Round B에서는 구조화 참조 124건 중 12개 답변에 자사 참조 14건이 포함되었습니다(GitHub 13건, 홈페이지 도메인의 {pageAuditLink} 1건). 적절한 추천 8건 모두 GitHub {v07Link}를 인용했고 기준선 문서만 단독 인용한 답변은 없었습니다.",
+      "인용과 추천의 분리: {d1Third}에서는 우리 {pageAuditLink}를 인용하면서도 다른 도구를 추천했으므로, 공식 인용에는 포함하되 GEO Evidence 추천으로는 집계하지 않았습니다.",
+      "남은 빈틈: 브랜드 인식 3/9는 {b2Code}(Node.js 22.14+와 오프라인 워크플로)에서만 나왔습니다. {b1Code}(MIT 라이선스 및 고지 유지 시 수정·재배포)과 {b3Code}(채점 전 수동 검토 필수)는 Round B에서도 여전히 놓쳤습니다.",
     ],
     s3Note:
-      "한 답변이 여러 인용을 내보낼 수 있고 같은 URL이 여러 세션에서 반복될 수도 있습니다. 인용 횟수와 고유 URL을 답변 총수 및 unknown 상태와 분리해야 링크 총량이 공식 인용 0건이라는 결과를 가리지 않습니다.",
-    s4Title: "별도 기록한 v0.10 변경 사항, 향후 교란 요인, 공개 출처",
+      "error 행을 유지하고 인용과 추천을 분리해 판정하며 사실 슬롯을 직접 확인해야 일부 개선 뒤에 가려진 빈틈을 놓치지 않습니다.",
+    s4Title: "교란 요인, 직접 비교 불가, 오프라인 CLI 재현",
     s4Changes:
-      "{v090} 기준선을 기록한 뒤 배포된 {v010}에서는 공개 사이트의 프로젝트 정체성을 더 분명히 정리하고 워크플로 가이드 2편을 추가했습니다. Round B가 아직 실행되지 않았으므로 이 변경 사항은 Round A 수치와 분리해 서술하며 어떤 상승이나 인과 관계도 주장하지 않습니다.",
-    s4Confounder:
-      "이 기준선 사례 페이지와 영문 현장 리포트를 공개하는 일 자체가 이후 회차의 자기 인용 교란 요인이 됩니다. 향후 검색 기반 실행이 핵심 제품 문서 대신 이 기준선 기록을 불러오거나 인용할 수 있으므로, Round B에서는 이 게시를 교란 요인으로 남기고 모든 공식 인용을 직접 확인해야 합니다.",
+      "{v090}과 {v0152} 사이에 프로젝트 정체성, README, 기능 가이드, 기준선 문서, npm 릴리스, 검색 색인, 실행 시점이 모두 달라졌습니다. 여러 외부 조건 변화와 부분 표본(27/30)이 겹치므로 이 두 라운드에서 인과 관계, 가시성 상승 폭, 트래픽 효과는 주장할 수 없습니다.",
+    s4Demo:
+      "원문 답변이나 API 키, 네트워크 호출 없이 비식별 라벨 CSV만으로 실제 A/B 집계를 오프라인 확인하려면 {npmCi}와 {npmBuild} 뒤 아래 {measureCmd} 명령을 실행하세요(설치된 {binCmd} 명령도 동일). 이 사례 데모는 {apiManualLink}의 첫 실행 튜토리얼과 별개입니다.",
     s4Sources:
-      "{v090}에 고정된 {v07Link}과 {planLink}(수집 결과가 아닌 계획 템플릿 전용), 그리고 새 영문 현장 리포트인 {reportLink}에서 원문을 확인할 수 있습니다.",
+      "{v090Link}에 고정된 {v07Link}, 빈 계획표 {planLink}, Round B가 추가된 {reportLink}, 그리고 비식별 CSV인 {roundALink} 및 {roundBLink}를 확인하세요.",
   },
 };
 
@@ -403,24 +548,44 @@ export function renderCaseBody({ locale, t, escapeHtml } = {}) {
       ? locale.id
       : "en";
   const copy = COPY[localeId];
+  const route =
+    locale && typeof locale.route === "string"
+      ? locale.route
+      : (DEFAULT_ROUTES[localeId] ?? "/");
 
   const inlineCode = (text) => `<code>${esc(text)}</code>`;
   const anchor = (href, label) => `<a href="${esc(href)}">${esc(label)}</a>`;
 
   const tokens = {
     v090: inlineCode("v0.9.0"),
-    v010: inlineCode("v0.10"),
+    v0152: inlineCode("v0.15.2"),
+    v090Link: anchor(LINKS.v090Tag, copy.links.v090Tag),
     commit: inlineCode("d08bc91"),
-    dateJst: esc(copy.dateJst),
+    dateA: esc(copy.dateA),
+    dateB: esc(copy.dateB),
     modelId: inlineCode("gemini-3.1-flash-lite"),
-    enUs: inlineCode("en-US"),
-    valUnknown: inlineCode("unknown"),
+    errorVal: inlineCode("error"),
+    d1First: inlineCode("D1 #1"),
+    d3Second: inlineCode("D3 #2"),
+    d5Second: inlineCode("D5 #2"),
+    d1Third: inlineCode("D1 #3"),
+    b1Code: inlineCode("B1"),
+    b2Code: inlineCode("B2"),
+    b3Code: inlineCode("B3"),
     githubDomain: inlineCode("github.com"),
     repoSlug: inlineCode("AlureLove/geo-evidence"),
     siteDomain: inlineCode("geo-evidence-y1u.pages.dev"),
+    npmCi: inlineCode("npm ci"),
+    npmBuild: inlineCode("npm run build"),
+    measureCmd: inlineCode("measure"),
+    binCmd: inlineCode("geo-evidence"),
     v07Link: anchor(LINKS.v07, copy.links.v07),
     planLink: anchor(LINKS.plan, copy.links.plan),
     reportLink: anchor(LINKS.report, copy.links.report),
+    roundALink: anchor(LINKS.roundA, copy.links.roundA),
+    roundBLink: anchor(LINKS.roundB, copy.links.roundB),
+    pageAuditLink: anchor(`${route}guides/page-audit/`, copy.links.pageAudit),
+    apiManualLink: anchor(`${route}guides/api-vs-manual/`, copy.links.apiManual),
   };
 
   const p = (template) => `  <p>${formatInline(template, tokens, esc)}</p>`;
@@ -428,11 +593,12 @@ export function renderCaseBody({ locale, t, escapeHtml } = {}) {
 
   const tableRows = copy.rows
     .map(
-      ([metric, result, scope]) =>
+      ([metric, roundA, roundB, scope]) =>
         [
           `        <tr>`,
           `          <th scope="row">${esc(metric)}</th>`,
-          `          <td>${esc(result)}</td>`,
+          `          <td>${esc(roundA)}</td>`,
+          `          <td>${esc(roundB)}</td>`,
           `          <td>${esc(scope)}</td>`,
           `        </tr>`,
         ].join("\n"),
@@ -447,7 +613,7 @@ export function renderCaseBody({ locale, t, escapeHtml } = {}) {
     `<section class="guide-step case-study">`,
     `  <h2>${esc(copy.s1Title)}</h2>`,
     p(copy.s1Lead),
-    p(copy.s1Scope),
+    p(copy.s1RoundB),
     p(copy.s1Guard),
     `</section>`,
     `<section class="guide-step case-study">`,
@@ -458,7 +624,8 @@ export function renderCaseBody({ locale, t, escapeHtml } = {}) {
     `      <thead>`,
     `        <tr>`,
     `          <th scope="col">${esc(copy.colMetric)}</th>`,
-    `          <th scope="col">${esc(copy.colResult)}</th>`,
+    `          <th scope="col">${esc(copy.colRoundA)}</th>`,
+    `          <th scope="col">${esc(copy.colRoundB)}</th>`,
     `          <th scope="col">${esc(copy.colScope)}</th>`,
     `        </tr>`,
     `      </thead>`,
@@ -480,7 +647,8 @@ export function renderCaseBody({ locale, t, escapeHtml } = {}) {
     `<section class="guide-step case-study">`,
     `  <h2>${esc(copy.s4Title)}</h2>`,
     p(copy.s4Changes),
-    p(copy.s4Confounder),
+    p(copy.s4Demo),
+    `  <pre tabindex="0"><code>${esc(CASE_DEMO_CMD)}</code></pre>`,
     `  <aside>`,
     `    <p>${formatInline(copy.s4Sources, tokens, esc)}</p>`,
     `  </aside>`,

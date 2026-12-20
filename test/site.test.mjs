@@ -26,25 +26,57 @@ const GUIDES = [
     slug: "api-vs-manual",
     titleKey: "api_title",
     descriptionKey: "api_description",
-    requiredTokens: ["product_surface", "citation_urls"],
+    requiredTokens: [
+      "product_surface",
+      "citation_urls",
+      "examples/first-run/plan.csv",
+      "examples/self-test/round-a.csv",
+      "examples/self-test/round-b.csv",
+    ],
     requireCode: true,
-    commandPattern: /\b(?:measure|import)\b/i,
+    commandPattern: /\b(?:record|measure|import)\b/i,
   },
   {
     slug: "page-audit",
     titleKey: "audit_title",
     descriptionKey: "audit_description",
-    requiredTokens: ["robots.txt", "sitemap.xml", "llms.txt"],
+    requiredTokens: [
+      "robots.txt",
+      "sitemap.xml",
+      "llms.txt",
+      "https://geo-evidence-y1u.pages.dev/",
+      "first-audit.html",
+    ],
     requireCode: true,
-    commandPattern: /\b(?:diff|render)\b/i,
+    commandPattern: /\b(?:audit|diff|render)\b/i,
   },
   {
     slug: "visibility-baseline",
     titleKey: "case_title",
     descriptionKey: "case_description",
-    requiredTokens: ["0/9", "0/15", "0/30", "0/6", "gemini-3.1-flash-lite", "212", "178"],
-    requireCode: false,
-    commandPattern: null,
+    requiredTokens: [
+      "30/30",
+      "27/30",
+      "0/15",
+      "8/12",
+      "0/9",
+      "3/9",
+      "0/30",
+      "11/27",
+      "12/27",
+      "0/6",
+      "6/15",
+      "24/30",
+      "22/27",
+      "gemini-3.1-flash-lite",
+      "212",
+      "178",
+      "124",
+      "14",
+      "docs/v0.7.md",
+    ],
+    requireCode: true,
+    commandPattern: /\bmeasure\b/i,
     requiredLinkPatterns: [
       {
         label: "v0.9.0",
@@ -57,6 +89,18 @@ const GUIDES = [
       {
         label: "examples/self-test/plan.csv",
         pattern: /^https:\/\/github\.com\/AlureLove\/geo-evidence\/(?:blob|raw)\/[^/]+\/examples\/self-test\/plan\.csv(?:$|[?#])/i,
+      },
+      {
+        label: "docs/gemini-baseline.md",
+        pattern: /^https:\/\/github\.com\/AlureLove\/geo-evidence\/(?:blob|raw)\/[^/]+\/docs\/gemini-baseline\.md(?:$|[?#])/i,
+      },
+      {
+        label: "examples/self-test/round-a.csv",
+        pattern: /^https:\/\/github\.com\/AlureLove\/geo-evidence\/(?:blob|raw)\/[^/]+\/examples\/self-test\/round-a\.csv(?:$|[?#])/i,
+      },
+      {
+        label: "examples/self-test/round-b.csv",
+        pattern: /^https:\/\/github\.com\/AlureLove\/geo-evidence\/(?:blob|raw)\/[^/]+\/examples\/self-test\/round-b\.csv(?:$|[?#])/i,
       },
     ],
     requireReadableTable: true,
@@ -168,6 +212,38 @@ async function resolveDist(distDir, pathname) {
   return null;
 }
 
+function hasAccessibleResponsiveTable($, scope) {
+  return scope
+    .find("table")
+    .toArray()
+    .some((table) => {
+      const $table = $(table);
+      const $caption = $table.find("caption").first();
+      const caption = normalizeSpace($caption.text());
+      const captionId = ($caption.attr("id") ?? "").trim();
+      const $region = $table.closest('[role="region"][tabindex="0"]');
+      const labelledBy = ($region.attr("aria-labelledby") ?? "").trim().split(/\s+/).filter(Boolean);
+      const colHeaders = $table.find('thead th[scope="col"]').toArray();
+      const rowHeaders = $table.find('tbody th[scope="row"]').toArray();
+      const dataRows = $table
+        .find("tbody tr")
+        .toArray()
+        .filter((tr) => $(tr).find("td").length > 0);
+      return (
+        caption.length > 0 &&
+        captionId.length > 0 &&
+        $region.length > 0 &&
+        labelledBy.includes(captionId) &&
+        colHeaders.length > 0 &&
+        colHeaders.every((th) => normalizeSpace($(th).text()).length > 0) &&
+        rowHeaders.length > 0 &&
+        rowHeaders.every((th) => normalizeSpace($(th).text()).length > 0) &&
+        dataRows.length > 0 &&
+        dataRows.every((tr) => $(tr).find('th[scope="row"]').length > 0)
+      );
+    });
+}
+
 function collectKeys(v, p = "", out = []) {
   if (Array.isArray(v)) { assert.ok(v.length, `Empty array at ${p}`); v.forEach((x, i) => collectKeys(x, `${p}[${i}]`, out)); }
   else if (v && typeof v === "object") {
@@ -201,6 +277,7 @@ describe("static site build", () => {
       const software = ld.find((n) => hasLdType(n, "SoftwareApplication"));
       assert.ok(software, `Missing SoftwareApplication JSON-LD in ${loc.rel}`);
       assert.equal(software["@id"], `${ORIGIN}/#software`, `Bad SoftwareApplication @id in ${loc.rel}`);
+      assert.equal(software.softwareVersion, "0.16.0", `Expected softwareVersion 0.16.0 in ${loc.rel}`);
       assert.ok(hasLicense(software.license), `Missing SoftwareApplication license in ${loc.rel}`);
       const text = visibleText($);
       assert.ok($("title").text().trim() && ($('meta[name="description"]').attr("content") ?? "").trim() && $("h1").first().text().trim() && text.length >= 120, `Incomplete static HTML in ${loc.rel}`);
@@ -208,6 +285,29 @@ describe("static site build", () => {
       assert.match(text, /\bMIT\b/, `Missing MIT license mention in ${loc.rel}`);
       assert.ok(text.includes("22.14+"), `Missing Node.js 22.14+ requirement in ${loc.rel}`);
       assert.ok(text.includes("GEO Evidence"), `Missing brand name in ${loc.rel}`);
+      for (const token of ["30/30", "27/30", "0/15", "8/12", "0/9", "3/9", "11/27", "12/27", "0/6", "6/15", "24/30", "22/27", "docs/v0.7.md", "/guides/page-audit/"]) {
+        assert.ok(text.includes(token), `Home ${loc.rel} missing worked-case fact ${token}`);
+      }
+      assert.ok(hasAccessibleResponsiveTable($, $("#example")), `Home ${loc.rel} missing accessible responsive table in #example`);
+      const quickstartText = visibleText($, $("#quickstart"));
+      assert.ok(
+        quickstartText.includes("audit https://geo-evidence-y1u.pages.dev/ -f html -o first-audit.html"),
+        `Home ${loc.rel} missing first-run online audit command`,
+      );
+      assert.ok(
+        quickstartText.includes("record examples/first-run/plan.csv -o first-question.html"),
+        `Home ${loc.rel} missing first-run manual record command`,
+      );
+      assert.ok(
+        quickstartText.includes("measure examples/self-test/round-b.csv --baseline examples/self-test/round-a.csv"),
+        `Home ${loc.rel} missing offline A/B case demo command`,
+      );
+      const copyButtons = $("#quickstart [data-copy-target]").toArray();
+      assert.ok(copyButtons.length >= 4, `Home ${loc.rel} expected copy buttons for quickstart steps and case demo`);
+      for (const btn of copyButtons) {
+        const targetId = ($(btn).attr("data-copy-target") ?? "").trim();
+        assert.ok(targetId && $(`#${targetId}`).text().trim().length > 0, `Broken copy target ${targetId} in ${loc.rel}`);
+      }
       const localPaths = new Set(
         $("a[href]")
           .toArray()
@@ -281,26 +381,10 @@ describe("static site build", () => {
           }
         }
         if (guide.requireReadableTable) {
-          const hasReadableTable = scope
-            .find("table")
-            .toArray()
-            .some((table) => {
-              const $table = $(table);
-              const caption = normalizeSpace($table.find("caption").first().text());
-              const rowHeaders = $table.find('th[scope="row"]').toArray();
-              const dataRows = $table
-                .find("tr")
-                .toArray()
-                .filter((tr) => $(tr).find("td").length > 0);
-              return (
-                caption.length > 0 &&
-                rowHeaders.length > 0 &&
-                rowHeaders.every((th) => normalizeSpace($(th).text()).length > 0) &&
-                dataRows.length > 0 &&
-                dataRows.every((tr) => $(tr).find('th[scope="row"]').length > 0)
-              );
-            });
-          assert.ok(hasReadableTable, `Missing readable table with caption and row headers in ${rel}`);
+          assert.ok(
+            hasAccessibleResponsiveTable($, scope),
+            `Missing accessible responsive table with labelled scroll region, caption, column headers, and row headers in ${rel}`,
+          );
         }
 
         h1ByLocale.set(loc.id, h1Text);
@@ -356,6 +440,17 @@ describe("static site build", () => {
     assert.ok(expectedSitemapUrls.every((u) => locs.includes(u)) && !locs.some((u) => /\/404(?:\.html)?\/?$/i.test(new URL(u).pathname)), "Invalid sitemap.xml");
     const llms = await read(path.join(tmpDist, "llms.txt"));
     assert.ok(llms.trim().length >= 80 && /^#\s+\S/m.test(llms) && llms.includes(ORIGIN));
+    for (const token of [
+      "0.16.0",
+      "docs/gemini-baseline.md",
+      "examples/first-run/plan.csv",
+      "examples/self-test/round-a.csv",
+      "examples/self-test/round-b.csv",
+      "audit https://geo-evidence-y1u.pages.dev/ -f html -o first-audit.html",
+      "record examples/first-run/plan.csv -o first-question.html",
+    ]) {
+      assert.ok(llms.includes(token), `llms.txt missing ${token}`);
+    }
     for (const g of GUIDES) assert.ok(llms.includes(`${ORIGIN}/guides/${g.slug}/`), `llms.txt missing English guide ${g.slug}`);
     const $404 = load(await read(path.join(tmpDist, "404.html")));
     assert.ok(($404("html").attr("lang") ?? "").trim() && $404("title").text().trim() && visibleText($404).length >= 20);
@@ -404,6 +499,9 @@ describe("static site build", () => {
       assert.ok(DIST_EXTS.has(path.extname(rel).toLowerCase()) && path.basename(rel) !== "build.mjs", `Unexpected dist file: ${rel}`);
       const content = await read(path.join(tmpDist, rel));
       assert.ok(!content.includes(CANARY) && !/\bprocess\.env\.SITE_ORIGIN\b|\bfrom\s+["']node:(?:fs|path|child_process)/.test(content), `Leak in ${rel}`);
+      if (rel.endsWith(".html") || rel === "llms.txt" || rel.endsWith(".css")) {
+        assert.ok(!/pineleaf/i.test(content) && !content.includes("examples/field-notes"), `Fictional Pineleaf reference leaked in ${rel}`);
+      }
     }
   });
 });

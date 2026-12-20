@@ -2,16 +2,28 @@
 
 [简体中文](zh-CN/measurement.md)
 
-A notes app's mention rate climbs from 40% to 100%. Does that justify further investment? Separate suitable recommendations, constraint-violating recommendations, and individual factual claims first, then verify whether observation conditions matched across both rounds.
+An official citation is not the same as a recommendation. In Round B of our own Gemini self-test, `D1-r3` cited our English page-audit guide ([`https://geo-evidence-y1u.pages.dev/guides/page-audit/`](https://geo-evidence-y1u.pages.dev/guides/page-audit/)) while recommending a different tool—so it counts as an official citation (`12/27`) and **not** as a recommendation of GEO Evidence (`8/12`). Separate accurate product mentions, suitable recommendations, wrong recommendations, official citations, and individual factual claims first, then verify whether observation conditions and sample completeness matched across rounds.
 
-## Run the Offline Example First
+## Run the Real Case Demo First
 
-After running `npm ci` and `npm run build` from the repository root, run the commands below. The sample uses [fictional product facts](../examples/field-notes/brief.md) for Pineleaf Notes and [ten sample answers](../examples/field-notes/answers.csv), and needs no API key.
+After running `npm ci` and `npm run build` from the repository root (or with the installed `geo-evidence` CLI), inspect the sanitized Round A (`v0.9.0`, 2026-12-14 JST) and Round B (`v0.15.2`, 2026-12-20 JST) self-test measurement from [`examples/self-test/round-a.csv`](../examples/self-test/round-a.csv) and [`examples/self-test/round-b.csv`](../examples/self-test/round-b.csv) with no raw answers and no API key:
+
+```sh
+geo-evidence demo -f html -o case.html
+# Or from a built source checkout:
+node dist/cli.js demo -f html -o case.html
+```
+
+Because Round B has 3 discovery timeouts (`27/30` valid vs `30/30`), partial samples are not directly comparable and carry no deltas or causal claims. See [docs/gemini-baseline.md](gemini-baseline.md) for the full case record.
+
+## Synthetic Test Fixture Verification (Pineleaf Notes)
+
+To inspect a small, complete **synthetic test fixture** (distinct from real case evidence) that illustrates exact metric arithmetic, claim-level fact accuracy, and the `B5` wrong-recommendation edge case using [fictional product facts](../test/fixtures/field-notes/brief.md) and [ten sample answers](../test/fixtures/field-notes/answers.csv):
 
 ```sh
 mkdir -p reports
-node dist/cli.js measure examples/field-notes/after.csv --baseline examples/field-notes/before.csv
-node dist/cli.js measure examples/field-notes/after.csv --baseline examples/field-notes/before.csv -f html -o reports/answers.html
+node dist/cli.js measure test/fixtures/field-notes/after.csv --baseline test/fixtures/field-notes/before.csv
+node dist/cli.js measure test/fixtures/field-notes/after.csv --baseline test/fixtures/field-notes/before.csv -f html -o reports/answers.html
 ```
 
 | Metric | Round A | Round B | Denominator |
@@ -27,7 +39,7 @@ Suitable recommendation rate rises by about 33.3 percentage points, driven by B3
 
 ## Build Your Own Prompt Set
 
-Copy the [blank template](../skills/geo-evidence/assets/prompt-runs.csv) or the [collection sample](../examples/field-notes/plan.csv), keep all 30 column headers, and save as UTF-8 CSV. Each row corresponds to one planned run, using a distinct `run_id` for repeated prompts. Write down business facts, hard requirements, and expected facts per prompt before collecting answers so you do not cherry-pick favorable samples after seeing the output.
+Copy the [blank template](../skills/geo-evidence/assets/prompt-runs.csv) or the [collection sample](../test/fixtures/field-notes/plan.csv), keep all 30 column headers, and save as UTF-8 CSV. Each row corresponds to one planned run, using a distinct `run_id` for repeated prompts. Write down business facts, hard requirements, and expected facts per prompt before collecting answers so you do not cherry-pick favorable samples after seeing the output.
 
 | Fields | How to fill |
 |---|---|
@@ -46,7 +58,7 @@ Copy the [blank template](../skills/geo-evidence/assets/prompt-runs.csv) or the 
 
 ```sh
 mkdir -p private
-cp examples/field-notes/plan.csv private/plan.csv
+cp test/fixtures/field-notes/plan.csv private/plan.csv
 # Replace sample prompts and model with your own, then run after checking request cost and data permissions
 node dist/cli.js collect private/plan.csv --endpoint "$CHAT_ENDPOINT" -o private/round-a
 ```

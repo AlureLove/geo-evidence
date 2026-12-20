@@ -5,7 +5,7 @@ import { parse } from "csv-parse/sync";
 import { load } from "cheerio";
 import { measureRuns, parseRuns, serializeRuns, formatMeasurement } from "../dist/index.js";
 
-const fixture = (file) => readFile(new URL("../examples/field-notes/" + file, import.meta.url), "utf8");
+const fixture = (file) => readFile(new URL("../test/fixtures/field-notes/" + file, import.meta.url), "utf8");
 const [before, after, plan, source] = await Promise.all(
   ["before.csv", "after.csv", "plan.csv", "answers.csv"].map(fixture)
 );

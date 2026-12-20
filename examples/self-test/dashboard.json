@@ -1,0 +1,23 @@
+{
+  "title": "GEO Evidence Self-Study Dashboard",
+  "projects": [
+    {
+      "id": "geo-evidence",
+      "name": "GEO Evidence",
+      "repo": "AlureLove/geo-evidence",
+      "site": "https://geo-evidence-y1u.pages.dev/",
+      "rounds": [
+        {
+          "csv": "round-a.csv",
+          "label": "A · v0.9.0",
+          "date": "2026-12-14"
+        },
+        {
+          "csv": "round-b.csv",
+          "label": "B · v0.15.2",
+          "date": "2026-12-20"
+        }
+      ]
+    }
+  ]
+}

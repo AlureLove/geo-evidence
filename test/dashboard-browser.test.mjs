@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
 const DASHBOARD_CLI_PATH = path.resolve(REPO_ROOT, "dashboard/cli.mjs");
-const FIXTURE_CONFIG_PATH = path.resolve(REPO_ROOT, "examples/dashboard/project.json");
+const FIXTURE_CONFIG_PATH = path.resolve(REPO_ROOT, "test/fixtures/dashboard/project.json");
 const BROWSER_TIMEOUT_MS = 15_000;
 
 function resolveRealBrowserOption() {

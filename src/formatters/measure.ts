@@ -246,7 +246,14 @@ export function formatMeasurementText(report: MeasurementReport): string {
   const lines: string[] = [];
   const hasBaseline = report.baseline !== null;
 
-  if (report.demo) lines.push("Offline demo · Fictional answers for Pineleaf Notes");
+  if (report.demo) {
+    lines.push(
+      "Offline self-study demo · GEO Evidence Round A (v0.9.0, 2026-12-14 JST) vs Round B (v0.15.2, 2026-12-20 JST)"
+    );
+    lines.push(
+      "Study note: Actual Gemini API (gemini-3.1-flash-lite, Google Search) self-study using sanitized labels only (no raw answers). Deltas are suppressed because Round B retains 3 discovery timeouts as errors (partial samples are not directly comparable) and multiple docs, release, and indexing factors changed between rounds; no causal or traffic claims."
+    );
+  }
   lines.push(`${TOOL_NAME} measure (schema ${report.schemaVersion})`);
   lines.push(`Scope: ${MEASURE_SCOPE_NOTE}`);
 
@@ -320,6 +327,31 @@ export function formatMeasurementText(report: MeasurementReport): string {
           )
       );
     }
+  }
+
+  if (report.demo) {
+    lines.push("");
+    lines.push(
+      "Next steps (first run — separate from this self-study, no API key needed):"
+    );
+    lines.push(
+      "  1. Audit a public page (inspects static HTML & sitemap, not proof of indexing):"
+    );
+    lines.push(
+      `     ${TOOL_NAME} audit https://geo-evidence-y1u.pages.dev/ -f html -o first-audit.html`
+    );
+    lines.push(
+      "  2. Check one real answer manually (requires a source checkout for examples/first-run/plan.csv; ask B1 in a fresh Gemini web chat, then verify against LICENSE):"
+    );
+    lines.push(
+      "     git clone https://github.com/AlureLove/geo-evidence.git && cd geo-evidence && npm ci && npm run build"
+    );
+    lines.push(
+      "     node dist/cli.js record examples/first-run/plan.csv -o first-question.html"
+    );
+    lines.push(
+      "  3. Adapt to your own site: repeat audit on your public URL and copy examples/first-run/plan.csv for your own question."
+    );
   }
 
   return `${lines.join("\n")}\n`;
@@ -637,13 +669,29 @@ export function formatMeasurementHtml(report: MeasurementReport): string {
           .join("\n")
       : `<section class="panel"><p class="muted">No group breakdowns available.</p></section>`;
 
+  const demoNoteHtml = report.demo
+    ? `<p class="demo-note"><strong>Actual self-study (sanitized labels, no raw answers):</strong> GEO Evidence Round A (<code>v0.9.0</code>, 2026-12-14 JST) vs Round B (<code>v0.15.2</code>, 2026-12-20 JST) on Gemini API <code>gemini-3.1-flash-lite</code> with Google Search. Deltas are suppressed because Round B retains 3 discovery timeouts as errors (partial samples are not directly comparable) and multiple docs, release, and indexing factors changed between rounds; no causal or traffic claims.</p>`
+    : "";
+
+  const demoStepsHtml = report.demo
+    ? `<h2>First Steps (No API Key)</h2>
+  <section class="panel demo-steps" aria-label="First steps">
+    <p class="muted">Separate from the self-study above. Step 1 works from any directory with installed <code>${escapeHtml(TOOL_NAME)}</code>; Step 2 uses <code>examples/first-run/plan.csv</code>, which requires a local source checkout (<code>https://github.com/AlureLove/geo-evidence</code>).</p>
+    <ol>
+      <li><strong>Audit a public page</strong> (inspects static HTML and sitemap, not proof of indexing):<br><code>${escapeHtml(TOOL_NAME)} audit https://geo-evidence-y1u.pages.dev/ -f html -o first-audit.html</code></li>
+      <li><strong>Check one real answer manually</strong> (requires a source checkout for <code>examples/first-run/plan.csv</code>; ask <code>B1</code> in a fresh Gemini web chat, then verify against <code>LICENSE</code>: MIT, modify and redistribute while retaining notices):<br><code>git clone https://github.com/AlureLove/geo-evidence.git &amp;&amp; cd geo-evidence &amp;&amp; npm ci &amp;&amp; npm run build</code><br><code>node dist/cli.js record examples/first-run/plan.csv -o first-question.html</code></li>
+      <li><strong>Adapt to your own site:</strong> repeat <code>audit</code> on your own public URL and copy <code>examples/first-run/plan.csv</code> for your own question.</li>
+    </ol>
+  </section>`
+    : "";
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';">
-<title>${escapeHtml(TOOL_NAME)} Measurement Report</title>
+<title>${escapeHtml(TOOL_NAME)} Measurement Report${report.demo ? " · Offline self-study demo" : ""}</title>
 <style>
   :root {
     --bg: #f8fafc;
@@ -700,6 +748,18 @@ export function formatMeasurementHtml(report: MeasurementReport): string {
     color: var(--neutral-fg);
     margin: 0;
   }
+  .demo-note {
+    background: var(--info-bg);
+    border-left: 4px solid #0284c7;
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    color: var(--info-fg);
+    margin: 10px 0 0 0;
+  }
+  .demo-steps ol { margin: 8px 0 0 0; padding-left: 20px; }
+  .demo-steps li { margin-bottom: 8px; }
+  .demo-steps li:last-child { margin-bottom: 0; }
   .warnings-panel {
     background: #fffbeb;
     border: 1px solid #f59e0b;
@@ -775,11 +835,12 @@ export function formatMeasurementHtml(report: MeasurementReport): string {
 <div class="container">
   <header>
     <div class="header-row">
-      <h1>${escapeHtml(TOOL_NAME)} Measurement Report${report.demo ? " · Fictional demo" : ""}</h1>
+      <h1>${escapeHtml(TOOL_NAME)} Measurement Report${report.demo ? " · Offline self-study demo" : ""}</h1>
       ${badgeHtml}
     </div>
     <p class="subtitle">${escapeHtml(subtitleText)}</p>
     <p class="scope-note">${escapeHtml(MEASURE_SCOPE_NOTE)}</p>
+    ${demoNoteHtml}
   </header>
 
   ${warningsHtml}
@@ -813,6 +874,8 @@ export function formatMeasurementHtml(report: MeasurementReport): string {
   <section>
     ${groupsHtml}
   </section>
+
+  ${demoStepsHtml}
 </div>
 </body>
 </html>

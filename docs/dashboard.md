@@ -4,7 +4,7 @@
 
 GEO Evidence v0.12.0 adds a local, single-file offline dashboard shipped as a separate package executable (`geo-dashboard`). It combines manually reviewed GEO rounds, batch page audits, editorial events, optional local analytics/activity/competitor CSVs, and opt-in GitHub repository snapshots into a self-contained HTML file (plus an optional structured JSON export).
 
-All sample files under [examples/dashboard/](../examples/dashboard/) belong to the fictional **Pineleaf Notes** exercise. They illustrate configuration, period math, and visualization only, and make no claims of real product usage, search rankings, or customer outcomes.
+For real case evidence, start with [`examples/self-test/dashboard.json`](../examples/self-test/dashboard.json), which pairs our sanitized Gemini Round A ([`examples/self-test/round-a.csv`](../examples/self-test/round-a.csv)) and Round B ([`examples/self-test/round-b.csv`](../examples/self-test/round-b.csv)) self-test records with no raw answers. Separate **synthetic test fixtures** under `test/fixtures/dashboard/` (fictional **Pineleaf Notes**) remain available as technical test inputs to demonstrate optional analytics, activity, competitor, and retention schemas only; they are not real case evidence.
 
 ## Privacy and safety
 
@@ -26,29 +26,40 @@ From the repository root with Node.js 22.14+ and npm, install dependencies and b
 ```sh
 npm ci
 npm run build
-mkdir -p reports
-node dashboard/cli.mjs build --config examples/dashboard/project.json --out reports/dashboard.html --as-of 2026-11-14
+node dashboard/cli.mjs build --config examples/self-test/dashboard.json --out dashboard.html --as-of 2026-12-20
 ```
 
-Open `reports/dashboard.html` in a local browser. The fictional sample ([examples/dashboard/project.json](../examples/dashboard/project.json)) bundles:
-
-- Two reviewed repository fixtures: [examples/field-notes/before.csv](../examples/field-notes/before.csv) (`2026-11-01`, `Round A`) and [examples/field-notes/after.csv](../examples/field-notes/after.csv) (`2026-11-08`, `Round B`).
-- 14 days (`2026-11-01` through `2026-11-14`) of fictional daily [analytics.csv](../examples/dashboard/analytics.csv) and pseudonymized [activity.csv](../examples/dashboard/activity.csv) demonstrating complete 7-day vs prior 7-day comparisons, repeat visits (where WAU is lower than the sum of daily active counts), and one observed zero day (`2026-11-03`).
-- Two fictional editorial events and illustrative competitor labels in [competitors.csv](../examples/dashboard/competitors.csv).
+Open `dashboard.html` in a local browser. The real self-test configuration ([`examples/self-test/dashboard.json`](../examples/self-test/dashboard.json)) bundles our sanitized Round A (`2026-12-14`, [`examples/self-test/round-a.csv`](../examples/self-test/round-a.csv)) and Round B (`2026-12-20`, [`examples/self-test/round-b.csv`](../examples/self-test/round-b.csv)) review labels with no raw answers.
 
 To localize the generated HTML, preselect a default period window, or also write the structured whitelist JSON:
 
 ```sh
+mkdir -p reports
 node dashboard/cli.mjs build \
-  --config examples/dashboard/project.json \
+  --config examples/self-test/dashboard.json \
   --out reports/dashboard.html \
   --lang en \
-  --as-of 2026-11-14 \
+  --as-of 2026-12-20 \
   --period 7 \
   --json reports/dashboard.json
 ```
 
 Supported `--lang` values: `en` (default), `zh-CN`, `zh-TW`, `ja`, `ko`. Supported `--period` values: `7` (default), `28`, `30`.
+
+### Synthetic test fixture for optional CSVs (`test/fixtures/dashboard/project.json`)
+
+To exercise optional analytics, pseudonymized activity, retention, and competitor CSVs offline using a **synthetic test fixture** (fictional Pineleaf Notes — test input only, not real case evidence):
+
+```sh
+mkdir -p reports
+node dashboard/cli.mjs build --config test/fixtures/dashboard/project.json --out reports/fixture-dashboard.html --as-of 2026-11-14
+```
+
+This synthetic fixture ([`test/fixtures/dashboard/project.json`](../test/fixtures/dashboard/project.json)) bundles:
+
+- Two synthetic reviewed fixtures: [test/fixtures/field-notes/before.csv](../test/fixtures/field-notes/before.csv) (`2026-11-01`, `Round A`) and [test/fixtures/field-notes/after.csv](../test/fixtures/field-notes/after.csv) (`2026-11-08`, `Round B`).
+- 14 days (`2026-11-01` through `2026-11-14`) of fictional daily [analytics.csv](../test/fixtures/dashboard/analytics.csv) and pseudonymized [activity.csv](../test/fixtures/dashboard/activity.csv) demonstrating complete 7-day vs prior 7-day comparisons, repeat visits (where WAU is lower than the sum of daily active counts), and one observed zero day (`2026-11-03`).
+- Two fictional editorial events and illustrative competitor labels in [competitors.csv](../test/fixtures/dashboard/competitors.csv).
 
 ## Sync, build, and print
 

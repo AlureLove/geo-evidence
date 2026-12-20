@@ -836,13 +836,17 @@ function renderCitations(project, roundIndex) {
     });
 
   const domainSum = domains.reduce((acc, d) => acc + (evKit.isNum(d.count) ? d.count : 0), 0);
+  const hasUrlRows = (totalCitations !== null && totalCitations > 0) ||
+    (distinctUrls !== null && distinctUrls > 0) ||
+    domains.length > 0;
+  const hasDistinctUrls = distinctUrls !== null && distinctUrls > 0;
   const shareDenom = totalCitations !== null && totalCitations > 0 ? Math.max(totalCitations, domainSum) : domainSum;
   const topDomain = domains.length > 0 ? domains[0] : null;
   const topShare = topDomain && shareDenom > 0 && evKit.isNum(topDomain.count) ? topDomain.count / shareDenom : null;
-  const citesPerValid = totalCitations !== null && valid !== null && valid > 0
+  const citesPerValid = hasUrlRows && totalCitations !== null && valid !== null && valid > 0
     ? (totalCitations / valid).toFixed(2)
     : null;
-  const urlReuse = totalCitations !== null && distinctUrls !== null && distinctUrls > 0
+  const urlReuse = hasUrlRows && totalCitations !== null && hasDistinctUrls
     ? (totalCitations / distinctUrls).toFixed(2)
     : null;
 
@@ -855,29 +859,55 @@ function renderCitations(project, roundIndex) {
       (round.comparable === true ? ` · ${evKit.formatPp(citePp, "officialCitation", false)}` : "")
     ) +
     kpi(
-      t("Total Citations", "总引用次数", "總引用次數", "総引用数", "총 인용 수"),
-      `<span class="mono ev-num">${esc(fmt(totalCitations))}</span>`,
+      t("Attached Citation URLs", "附带引用 URL 次数", "附帶引用 URL 次數", "添付引用 URL 数", "첨부된 인용 URL 수"),
+      `<span class="mono ev-num">${hasUrlRows ? esc(fmt(totalCitations)) : "—"}</span>`,
       citesPerValid !== null
         ? `<span class="mono">${esc(citesPerValid)}</span> ${esc(t("per valid answer", "次 / 有效回答", "次 / 有效回答", "件 / 有効回答", "회 / 유효 응답"))}`
-        : `<span class="muted">—</span>`
+        : `<span class="muted">${esc(t("No URL details attached", "未附带 URL 明细", "未附帶 URL 明細", "URL 明細なし", "URL 세부 정보 없음"))}</span>`
     ) +
     kpi(
-      t("Distinct URLs", "去重 URL 数", "去重 URL 數", "ユニーク URL 数", "고유 URL 수"),
-      `<span class="mono ev-num">${esc(fmt(distinctUrls))}</span>`,
+      t("Distinct Attached URLs", "附带去重 URL 数", "附帶去重 URL 數", "添付ユニーク URL 数", "첨부된 고유 URL 수"),
+      `<span class="mono ev-num">${hasDistinctUrls ? esc(fmt(distinctUrls)) : "—"}</span>`,
       urlReuse !== null
         ? `<span class="mono">${esc(urlReuse)}×</span> ${esc(t("avg citations / URL", "平均引用 / URL", "平均引用 / URL", "平均引用 / URL", "평균 인용 / URL"))}`
-        : `<span class="muted">${esc(t("Raw URLs not embedded", "不内嵌原始 URL", "不內嵌原始 URL", "生 URL は非埋め込み", "원본 URL 미포함"))}</span>`
+        : (hasUrlRows
+          ? `<span class="muted">${esc(t("Raw URLs not embedded", "不内嵌原始 URL", "不內嵌原始 URL", "生 URL は非埋め込み", "원본 URL 미포함"))}</span>`
+          : `<span class="muted">${esc(t("Omitted or not attached", "可能已脱敏省略或未附带", "可能已去識別省略或未附帶", "省略または未添付", "생략되었거나 미첨부"))}</span>`)
     ) +
     kpi(
-      t("Cited Domains", "引用域名数", "引用網域數", "引用ドメイン数", "인용 도메인 수"),
-      `<span class="mono ev-num">${esc(fmt(domains.length))}</span>`,
+      t("Attached Citation Domains", "附带引用域名数", "附帶引用網域數", "添付引用ドメイン数", "첨부된 인용 도메인 수"),
+      `<span class="mono ev-num">${hasUrlRows ? esc(fmt(domains.length)) : "—"}</span>`,
       topDomain
         ? `${esc(t("Top", "首位", "首位", "最多", "최다"))}: <span class="mono">${esc(topDomain.domain)}</span> (${esc(pct(topShare))})`
-        : `<span class="muted">—</span>`
+        : `<span class="muted">${esc(t("Separate from official rate", "独立于官方引用率", "獨立於官方引用率", "公式引用率とは別集計", "공식 인용률과 별도 집계"))}</span>`
     ) +
     `</section>`;
 
-  // Distinct URL volume vs Official answer rate framing panel.
+  // Attached URL details vs Official answer rate framing panel.
+  const spreadValHtml = hasUrlRows && hasDistinctUrls
+    ? `${esc(fmt(distinctUrls))} <span class="muted">/ ${esc(fmt(totalCitations))}</span>`
+    : (hasUrlRows
+      ? `<span class="muted">— / </span>${esc(fmt(totalCitations))}`
+      : `<span class="muted">— / —</span>`);
+  const spreadBarHtml = hasUrlRows && totalCitations !== null && totalCitations > 0 && hasDistinctUrls
+    ? `${evKit.barHtml(distinctUrls, totalCitations, "ev-bar-fill-blue")}<span class="mono muted">${esc(pct(distinctUrls / totalCitations))}</span>`
+    : `${evKit.barHtml(0, 1, "ev-bar-fill-blue")}<span class="mono muted">—</span>`;
+  const spreadNote = hasUrlRows
+    ? t(
+      "Counts only citation URLs attached in the round CSV or optional sources CSV (separate from the reviewed official citation rate). Full URLs and query strings are intentionally omitted from dashboard output.",
+      "仅统计轮次 CSV 或可选 sources CSV 中附带的引用 URL（独立于人工审核的官方引用率）。出于安全与精简，仪表盘输出不内嵌完整 URL 与查询参数。",
+      "僅統計輪次 CSV 或可選 sources CSV 中附帶的引用 URL（獨立於人工審核的官方引用率）。出於安全與精簡，儀表板輸出不內嵌完整 URL 與查詢參數。",
+      "ラウンド CSV または任意の sources CSV に添付された引用 URL のみを集計します（レビュー済み公式引用率とは別集計）。完全な URL とクエリ文字列は出力に含まれません。",
+      "라운드 CSV 또는 선택적 sources CSV에 첨부된 인용 URL만 집계하며 검토된 공식 인용률과는 별도입니다. 전체 URL과 쿼리 문자열은 대시보드 출력에 포함되지 않습니다."
+    )
+    : t(
+      "No citation URL rows are attached for this round (shown as — rather than 0). URL details can be omitted in sanitized data and are tracked separately from the reviewed official citation rate.",
+      "本轮未附带引用 URL 明细行（显示为 —，不代表实际为 0）。脱敏数据可能省略 URL 明细，与人工审核的官方引用率分开统计。",
+      "本輪未附帶引用 URL 明細列（顯示為 —，不代表實際為 0）。去識別資料可能省略 URL 明細，與人工審核的官方引用率分開統計。",
+      "このラウンドには引用 URL 行が添付されていません（実測 0 と区別するため — を表示）。サニタイズ済みデータでは URL 明細が省略される場合があり、レビュー済みの公式引用率とは別集計です。",
+      "이 라운드에는 첨부된 인용 URL 행이 없습니다(실제 0과 구분하기 위해 —로 표시). 정제된 데이터에서는 URL 세부 정보가 생략될 수 있으며 검토된 공식 인용률과 별도로 집계됩니다."
+    );
+
   const comparisonBody =
     `<div class="ev-compare-grid">` +
     `<div class="ev-compare-card">` +
@@ -885,24 +915,18 @@ function renderCitations(project, roundIndex) {
     `<div class="kpi-value mono ev-num">${esc(pct(citeM.rate))}</div>` +
     `<div class="ev-bar-cell">${evKit.barHtml(citeM.rate, 1, "ev-bar-fill-ink")}<span class="mono muted">${esc(evKit.fracText(citeM))}</span></div>` +
     `<p class="ev-footnote">${esc(t(
-      "Share of valid answers containing at least one official domain citation. Measures whether users actually see an official link in the answer.",
-      "至少包含 1 条官方域名引用的有效回答占比，衡量回答中是否把用户导向官方来源。",
-      "至少包含 1 條官方網域引用的有效回答佔比，衡量回答中是否將使用者導向官方來源。",
-      "公式ドメインを 1 件以上引用した有効回答の割合。回答内で公式リンクが提示されたかを測ります。",
-      "공식 도메인을 1건 이상 인용한 유효 응답 비율로, 실제 답변에서 공식 링크가 노출되는지 측정합니다."
+      "Share of valid answers manually reviewed as citing an official site or repository. Tracked independently of whether citation URL details are attached.",
+      "经人工审核包含至少 1 条官方网站或代码库引用的有效回答占比，独立于是否附带引用 URL 明细。",
+      "經人工審核包含至少 1 條官方網站或程式碼庫引用的有效回答佔比，獨立於是否附帶引用 URL 明細。",
+      "公式サイトまたはリポジトリを引用したと手動レビューされた有効回答の割合。引用 URL 明細の添付有無とは独立して集計されます。",
+      "공식 사이트 또는 저장소를 인용한 것으로 수동 검토된 유효 응답 비율이며, 인용 URL 세부 정보 첨부 여부와 별도로 집계됩니다."
     ))}</p>` +
     `</div>` +
     `<div class="ev-compare-card">` +
-    `<span class="kpi-label">${esc(t("Source Spread: Distinct URLs vs Total Citations", "来源分布：去重 URL 与总引用量", "來源分佈：去重 URL 與總引用量", "ソース広がり：ユニーク URL 対 総引用数", "출처 분포: 고유 URL 대 총 인용 수"))}</span>` +
-    `<div class="kpi-value mono ev-num">${esc(fmt(distinctUrls))} <span class="muted">/ ${esc(fmt(totalCitations))}</span></div>` +
-    `<div class="ev-bar-cell">${evKit.barHtml(distinctUrls, totalCitations, "ev-bar-fill-blue")}<span class="mono muted">${totalCitations !== null && totalCitations > 0 && distinctUrls !== null ? esc(pct(distinctUrls / totalCitations)) : "—"}</span></div>` +
-    `<p class="ev-footnote">${esc(t(
-      "High distinct URL count with low official answer rate means models cite many third-party pages instead of official docs. Full URLs and query strings are intentionally omitted from dashboard output.",
-      "若去重 URL 很多但官方引用率偏低，说明模型更多引用第三方页面而非官方文档。出于安全与精简，仪表盘输出不内嵌完整 URL 与查询参数。",
-      "若去重 URL 很多但官方引用率偏低，代表模型更多引用第三方頁面而非官方文件。出於安全與精簡，儀表板輸出不內嵌完整 URL 與查詢參數。",
-      "ユニーク URL が多いのに公式引用率が低い場合、公式文書ではなく第三者ページが多く引用されています。完全な URL とクエリ文字列は出力に含まれません。",
-      "고유 URL은 많지만 공식 인용률이 낮다면 공식 문서 대신 제3자 페이지를 많이 인용하는 상태입니다. 전체 URL과 쿼리 문자열은 대시보드 출력에 포함되지 않습니다."
-    ))}</p>` +
+    `<span class="kpi-label">${esc(t("Attached URL Spread: Distinct vs Attached URLs", "附带 URL 分布：去重 URL 与附带引用次数", "附帶 URL 分佈：去重 URL 與附帶引用次數", "添付 URL の広がり：ユニーク対 添付引用数", "첨부 URL 분포: 고유 URL 대 첨부 인용 수"))}</span>` +
+    `<div class="kpi-value mono ev-num">${spreadValHtml}</div>` +
+    `<div class="ev-bar-cell">${spreadBarHtml}</div>` +
+    `<p class="ev-footnote">${esc(spreadNote)}</p>` +
     `</div>` +
     `<div class="ev-compare-card">` +
     `<span class="kpi-label">${esc(t("Grounding Context: Search Trigger Rate", "检索背景：搜索触发率", "檢索背景：搜尋觸發率", "検索コンテキスト：検索実行率", "검색 맥락: 검색 실행률"))}</span>` +
@@ -919,7 +943,7 @@ function renderCitations(project, roundIndex) {
     `</div>`;
 
   const comparisonPanel = panel(
-    t("Distinct URLs vs Official Answer Rate", "去重 URL 与官方回答引用率对照", "去重 URL 與官方回答引用率對照", "ユニーク URL と公式回答引用率の対比", "고유 URL 대 공식 응답 인용률 비교"),
+    t("Attached URL Details vs Official Answer Rate", "附带 URL 明细与官方回答引用率对照", "附帶 URL 明細與官方回答引用率對照", "添付 URL 明細と公式回答引用率の対比", "첨부 URL 세부 정보 대 공식 응답 인용률 비교"),
     comparisonBody,
     `${round.label || ""} · ${round.date || ""}`
   );
@@ -931,7 +955,7 @@ function renderCitations(project, roundIndex) {
     const dHeaders = [
       t("Rank", "排名", "排名", "順位", "순위"),
       t("Domain", "域名", "網域", "ドメイン", "도메인"),
-      t("Citations", "引用数", "引用數", "引用数", "인용 수"),
+      t("Attached URLs", "附带引用数", "附帶引用數", "添付 URL 数", "첨부 URL 수"),
       t("Share", "占比", "佔比", "構成比", "비중"),
       t("Relative Volume", "相对体量", "相對體量", "相対ボリューム", "상대 비중")
     ];
@@ -946,25 +970,25 @@ function renderCitations(project, roundIndex) {
       ];
     });
     domainsPanel = panel(
-      t("Ranked Citation Domains", "引用域名排行", "引用網域排行", "引用ドメインランキング", "인용 도메인 순위"),
+      t("Ranked Attached Citation Domains", "附带引用域名排行", "附帶引用網域排行", "添付引用ドメインランキング", "첨부 인용 도메인 순위"),
       table(
         dHeaders,
         dRows,
-        t("Cited domains ranked by citation count", "按引用次数排序的域名列表", "按引用次數排序的網域列表", "引用数順のドメイン一覧", "인용 수 기준 도메인 순위")
+        t("Attached citation domains ranked by URL count", "按附带引用 URL 次数排序的域名列表", "按附帶引用 URL 次數排序的網域列表", "添付引用 URL 数順のドメイン一覧", "첨부 인용 URL 수 기준 도메인 순위")
       ),
       `${fmt(domains.length)} ${t("domains", "个域名", "個網域", "ドメイン", "개 도메인")}`
     );
   } else {
     domainsPanel = panel(
-      t("Ranked Citation Domains", "引用域名排行", "引用網域排行", "引用ドメインランキング", "인용 도메인 순위"),
+      t("Ranked Attached Citation Domains", "附带引用域名排行", "附帶引用網域排行", "添付引用ドメインランキング", "첨부 인용 도메인 순위"),
       empty(
-        t("No cited domains recorded", "本轮暂无引用域名记录", "本輪暫無引用網域記錄", "引用ドメインの記録がありません", "기록된 인용 도메인이 없습니다"),
+        t("No attached citation URL details", "未附带引用 URL 明细", "未附帶引用 URL 明細", "添付された引用 URL 明細はありません", "첨부된 인용 URL 세부 정보 없음"),
         t(
-          "Either no citations were emitted in this round, or resolved sources were not attached. Add an optional sources CSV (run_id, prompt_id, destination, domain, cited) to resolve redirect citation URLs.",
-          "本轮回答未输出引用，或尚未附加解析后的来源表。可在配置中为该轮次提供可选 sources CSV（run_id, prompt_id, destination, domain, cited）以解析重定向链接域名。",
-          "本輪回答未輸出引用，或尚未附加解析後的來源表。可在設定中為此輪次提供可選 sources CSV（run_id, prompt_id, destination, domain, cited）以解析重導向連結網域。",
-          "このラウンドで引用が出力されなかったか、解決済みソース CSV が未指定です。リダイレクト URL を解決するには任意の sources CSV（run_id, prompt_id, destination, domain, cited）を指定してください。",
-          "이번 라운드에 인용이 없거나 해석된 소스 CSV가 연결되지 않았습니다. 리디렉션 URL을 해석하려면 선택 항목인 sources CSV(run_id, prompt_id, destination, domain, cited)를 추가하세요."
+          "URL details can be omitted in sanitized data or left unattached for this round, which does not mean zero citations occurred (see the reviewed official citation rate above). Attach citation_urls or an optional sources CSV (run_id, prompt_id, destination, domain, cited) to rank domains.",
+          "脱敏数据可能省略 URL 明细，或本轮尚未附带引用链接，这并不代表实际引用为 0（请参考上方人工审核的官方引用率）。如需域名排行，可在轮次 CSV 填入 citation_urls 或提供可选 sources CSV（run_id, prompt_id, destination, domain, cited）。",
+          "去識別資料可能省略 URL 明細，或本輪尚未附帶引用連結，這並不代表實際引用為 0（請參考上方人工審核的官方引用率）。如需網域排行，可在輪次 CSV 填入 citation_urls 或提供可選 sources CSV（run_id, prompt_id, destination, domain, cited）。",
+          "サニタイズ済みデータでは URL 明細が省略される場合があり、未添付は引用数 0 を意味しません（上のレビュー済み公式引用率を参照）。ドメイン順位を見るには citation_urls または任意の sources CSV（run_id, prompt_id, destination, domain, cited）を添付してください。",
+          "정제된 데이터에서는 URL 세부 정보가 생략될 수 있으며, 미첨부가 실제 인용 0건을 뜻하지는 않습니다(상단의 검토된 공식 인용률 참고). 도메인 순위를 보려면 citation_urls 또는 선택적 sources CSV(run_id, prompt_id, destination, domain, cited)를 첨부하세요."
         )
       )
     );
@@ -977,9 +1001,9 @@ function renderCitations(project, roundIndex) {
       t("Round", "轮次", "輪次", "ラウンド", "라운드"),
       t("Date", "日期", "日期", "日付", "날짜"),
       evKit.mName("officialCitation"),
-      t("Citations", "引用数", "引用數", "引用数", "인용 수"),
-      t("Distinct URLs", "去重 URL", "去重 URL", "ユニーク URL", "고유 URL"),
-      t("Top Domain", "首位域名", "首位網域", "最多ドメイン", "최다 도메인"),
+      t("Attached URLs", "附带引用 URL", "附帶引用 URL", "添付引用 URL", "첨부 인용 URL"),
+      t("Distinct Attached URLs", "附带去重 URL", "附帶去重 URL", "添付ユニーク URL", "첨부 고유 URL"),
+      t("Top Attached Domain", "首位附带域名", "首位附帶網域", "最多添付ドメイン", "최다 첨부 도메인"),
       evKit.mName("search")
     ];
     const hRows = rounds.map((r, i) => {
@@ -987,28 +1011,40 @@ function renderCitations(project, roundIndex) {
       const rCit = evKit.safeMetric(r.metrics, "officialCitation");
       const rSea = evKit.safeMetric(r.metrics, "search");
       const rPp = evKit.getDeltaPp(r, p, "officialCitation");
+      const rCites = evKit.isNum(r.citations) ? r.citations : null;
+      const rUrls = evKit.isNum(r.distinctUrls) ? r.distinctUrls : null;
       const rDoms = evKit.arr(r.domains)
         .filter((d) => d && d.domain)
         .slice()
         .sort((a, b) => ((evKit.isNum(b.count) ? b.count : -1) - (evKit.isNum(a.count) ? a.count : -1)));
+      const rHasUrlRows = (rCites !== null && rCites > 0) || (rUrls !== null && rUrls > 0) || rDoms.length > 0;
+      const rHasDistinctUrls = rUrls !== null && rUrls > 0;
       const topD = rDoms[0];
       return [
         `${i === idx ? `<span class="ev-badge ev-badge-lime">${esc(t("Selected", "当前", "目前", "選択中", "선택됨"))}</span> ` : ""}<strong>${esc(r.label || `#${i + 1}`)}</strong>`,
         `<span class="mono">${esc(r.date || "—")}</span>`,
         `${evKit.safeRatioHtml(rCit)}${rPp !== null ? `<div>${evKit.formatPp(rPp, "officialCitation", false)}</div>` : ""}`,
-        `<span class="mono ev-num">${esc(fmt(evKit.isNum(r.citations) ? r.citations : null))}</span>`,
-        `<span class="mono ev-num">${esc(fmt(evKit.isNum(r.distinctUrls) ? r.distinctUrls : null))}</span>`,
+        `<span class="mono ev-num">${rHasUrlRows ? esc(fmt(rCites)) : "—"}</span>`,
+        `<span class="mono ev-num">${rHasDistinctUrls ? esc(fmt(rUrls)) : "—"}</span>`,
         topD ? `<span class="mono">${esc(topD.domain)}</span> <span class="muted">(${esc(fmt(evKit.isNum(topD.count) ? topD.count : null))})</span>` : '<span class="muted">—</span>',
         evKit.safeRatioHtml(rSea)
       ];
     });
+    const historyNote =
+      `<p class="ev-footnote" style="margin-top:10px">${esc(t(
+        "Attached URL and domain columns show — when no URL rows are attached for a round. URL details can be omitted in sanitized data and are separate from the reviewed official citation rate.",
+        "若某轮次未附带任何引用 URL 行，附带 URL 与域名列显示为 —。脱敏数据可能省略 URL 明细，与人工审核的官方引用率分开统计。",
+        "若某輪次未附帶任何引用 URL 列，附帶 URL 與網域欄顯示為 —。去識別資料可能省略 URL 明細，與人工審核的官方引用率分開統計。",
+        "引用 URL 行が添付されていないラウンドでは、添付 URL・ドメイン列に — を表示します。サニタイズ済みデータでは URL 明細が省略される場合があり、レビュー済みの公式引用率とは別集計です。",
+        "라운드에 첨부된 인용 URL 행이 없으면 첨부 URL 및 도메인 열에 —가 표시됩니다. 정제된 데이터에서는 URL 세부 정보가 생략될 수 있으며 검토된 공식 인용률과 별도로 집계됩니다."
+      ))}</p>`;
     historyPanel = panel(
       t("Citation Trend Across Rounds", "跨轮次引用趋势", "跨輪次引用趨勢", "ラウンド間の引用推移", "라운드별 인용 추이"),
       table(
         hHeaders,
         hRows,
-        t("Citation metrics across rounds", "各轮次引用指标对比", "各輪次引用指標對比", "ラウンド別の引用指標比較", "라운드별 인용 지표 비교")
-      ),
+        t("Citation metrics and attached URL counts across rounds", "各轮次官方引用率与附带引用 URL 统计对比", "各輪次官方引用率與附帶引用 URL 統計對比", "ラウンド別の公式引用率と添付引用 URL 数の比較", "라운드별 공식 인용률 및 첨부 인용 URL 수 비교")
+      ) + historyNote,
       `${fmt(rounds.length)} ${t("rounds", "轮", "輪", "ラウンド", "라운드")}`
     );
   }

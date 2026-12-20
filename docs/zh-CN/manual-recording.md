@@ -2,14 +2,13 @@
 
 [English](../manual-recording.md) · [API 与手动观察](surfaces.md)
 
-从[两题计划模板](../../examples/zh-CN/search/web-plan.csv)的副本开始，为每次尝试分配唯一的 `run_id`。保持原计划不变，每轮只测一种界面。将界面标记为 `web` 或 `app`，`run_status` 留空或填 `not_run`。以下命令在完成构建的源码目录中运行。
+从单题空白网页计划 [`examples/first-run/plan.csv`](../../examples/first-run/plan.csv) 开始（取自 [`examples/self-test/plan.csv`](../../examples/self-test/plan.csv) 的 `B1`，配置为 `gemini`/`unknown`、`web`/`auto`，不含预填结果）。用于自己项目时，先复制到私有目录，替换为自己的题目，并为每次尝试分配唯一的 `run_id`。保持原计划不变，每轮只测一种界面（`web` 或 `app`），`run_status` 留空或填 `not_run`。以下命令在完成构建的源码目录中运行。
 
 ```sh
-mkdir -p private
-node dist/cli.js record examples/zh-CN/search/web-plan.csv -o private/recorder.html
+node dist/cli.js record examples/first-run/plan.csv -o first-question.html
 ```
 
-在本地打开生成的 HTML 记录器。把提示词复制到目标产品，再将回答原文和每行一条的引用链接粘贴到记录器中。核对时间与搜索设置，无法观察搜索是否触发时选择**未知**。保存当前结果后进入下一题。
+在本地打开 `first-question.html`。把提示词复制到目标产品的新会话中，再将真实回答原文和每行一条的引用链接粘贴到记录器。核对时间与搜索设置，无法观察搜索是否触发时选择**未知**。保存当前结果后进入下一题。结合 `B1` 与 [`LICENSE`](../../LICENSE) 的完整上手步骤见[首次上手指南（英文）](../../examples/first-run/README.md)。
 
 | 实际情况 | 记录方式 |
 |---|---|
@@ -27,18 +26,19 @@ node dist/cli.js record examples/zh-CN/search/web-plan.csv -o private/recorder.h
 **下载 answers.json** 会包含所有已完成的观测记录（包括失败项），新版记录器会为每条答案写入 `run_hash`，用于校验题目和运行条件。草稿和暂时跳过的题目保留在备份中。已完成的记录如果再次编辑，必须重新保存后才能导出。将下载的文件移至 `private/answers.json` 后，再生成快照。
 
 ```sh
-node dist/cli.js import examples/zh-CN/search/web-plan.csv private/answers.json --partial -o private/round-01
+mkdir -p private
+node dist/cli.js import examples/first-run/plan.csv private/answers.json --partial -o private/round-01
 ```
 
 快照会按计划顺序保留全部行。缺失的 ID 会在 `runs.csv` 中保留为 `not_run`，不会凭空生成时间或证据文件。重复和未知 ID 仍会导入失败，且 `--partial` 不接受空数组。可在原记录器中继续，或恢复备份后重新下载新的累计导出文件。每次导入都会写入**新目录**，不会合并此前的人工复核标签。全部完成后去掉 `--partial` 运行导入，以校验完整性。
 
 ```sh
-node dist/cli.js import examples/zh-CN/search/web-plan.csv private/answers.json -o private/round-02
+node dist/cli.js import examples/first-run/plan.csv private/answers.json -o private/round-02
 ```
 
 ## 不使用记录器直接导入
 
-JSON 数组可以混用原有的[回答格式](../../examples/zh-CN/search/web-answers.json)与显式结果状态。导入缺少 `run_hash` 的旧文件或手工编写的数组时会给出警告，须自行核对题目和运行条件。每条观测记录都必须包含带时区的 `run_at`。省略 `run_status` 默认视为 `valid`。`error` 和 `incomparable` 观测记录必须提供非空 `reason`，该原因会保存在对应编号的证据文件中，并作为 `run_reason` 写入 `runs.csv` 且显示在 `measure` 报告中，请注意保密。
+JSON 数组可以混用[合成测试样例的回答格式](../../test/fixtures/zh-CN/search/web-answers.json)（配套两题测试样例 [`test/fixtures/zh-CN/search/web-plan.csv`](../../test/fixtures/zh-CN/search/web-plan.csv)，仅作测试输入参考，并非真实案例证据）与显式结果状态。导入缺少 `run_hash` 的旧文件或手工编写的数组时会给出警告，须自行核对题目和运行条件。每条观测记录都必须包含带时区的 `run_at`。省略 `run_status` 默认视为 `valid`。`error` 和 `incomparable` 观测记录必须提供非空 `reason`，该原因会保存在对应编号的证据文件中，并作为 `run_reason` 写入 `runs.csv` 且显示在 `measure` 报告中，请注意保密。
 
 ```json
 [
@@ -49,4 +49,4 @@ JSON 数组可以混用原有的[回答格式](../../examples/zh-CN/search/web-a
 
 ## 评估前复核
 
-复制 `runs.csv`，对照核实过的事实[复核有效回答](measurement.md)。保留被排除的行。只有有效回答计入回答指标，未完成的轮次不会触发对比。不同界面请分别运行 `measure`。合并了多种界面的旧 CSV 须先拆分。可参考[已复核示例](../../examples/search/web-reviewed.csv)。
+复制 `runs.csv`，对照核实过的事实（例如针对 `B1` 核对 [`LICENSE`](../../LICENSE)）[复核有效回答](measurement.md)。保留被排除的行。只有有效回答计入回答指标，未完成的轮次不会触发对比。不同界面请分别运行 `measure`。合并了多种界面的旧 CSV 须先拆分。多行人工复核字段格式可参考[已复核测试样例](../../test/fixtures/search/web-reviewed.csv)。

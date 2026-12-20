@@ -4,31 +4,31 @@
 
 假设你在看一个产品的周报。连续两周，六条符合条件的回答中都有三条正确推荐了产品。如果就此判断“没有变化”，就会漏掉两个模型走向相反的事实。
 
-## 两分钟复现
+## 使用合成测试样例离线验证命令
 
-在仓库根目录用 Node.js 22.14 或更高版本执行 `npm ci` 和 `npm run build`。下面的命令都可以离线运行。
+以下命令使用 `test/fixtures/zh-CN/field-notes/` 下的**合成测试样例**（仅用于验证 `matrix --dry-run` 与多轮 `trend` 计算逻辑的测试输入，区别于 [Gemini A/B 轮研究](gemini-baseline.md)与 `examples/self-test/` 中的真实案例证据）。在仓库根目录用 Node.js 22.14 或更高版本执行 `npm ci` 和 `npm run build`。下面的命令都可以离线运行。
 
 ```sh
-node dist/cli.js matrix examples/zh-CN/field-notes/plan.csv --targets examples/zh-CN/field-notes/history/targets.json --dry-run
+node dist/cli.js matrix test/fixtures/zh-CN/field-notes/plan.csv --targets test/fixtures/zh-CN/field-notes/history/targets.json --dry-run
 mkdir -p reports
-node dist/cli.js trend examples/zh-CN/field-notes/history/2026-11-01.csv \
-  examples/zh-CN/field-notes/history/2026-11-08.csv \
-  examples/zh-CN/field-notes/history/2026-11-15.csv -f html -o reports/trend.html
+node dist/cli.js trend test/fixtures/zh-CN/field-notes/history/2026-11-01.csv \
+  test/fixtures/zh-CN/field-notes/history/2026-11-08.csv \
+  test/fixtures/zh-CN/field-notes/history/2026-11-15.csv -f html -o reports/trend.html
 ```
 
 预览应有 2 个模型，每个 5 次，共 10 次计划请求。打开 `reports/trend.html`，核对有效推荐与错误推荐的分母。
 
 | 轮次 | cedar 有效推荐 | birch 有效推荐 | 总体有效推荐 | 总体错误推荐 |
 |---|---:|---:|---:|---:|
-| [11 月 1 日](../../examples/zh-CN/field-notes/history/2026-11-01.csv) | 1/3 | 2/3 | 3/6 | 0/2 |
-| [11 月 8 日](../../examples/zh-CN/field-notes/history/2026-11-08.csv) | 2/3 | 1/3 | 3/6 | 1/2 |
-| [11 月 15 日](../../examples/zh-CN/field-notes/history/2026-11-15.csv) | 2/3 | 2/3 | 4/6 | 0/2 |
+| [11 月 1 日](../../test/fixtures/zh-CN/field-notes/history/2026-11-01.csv) | 1/3 | 2/3 | 3/6 | 0/2 |
+| [11 月 8 日](../../test/fixtures/zh-CN/field-notes/history/2026-11-08.csv) | 2/3 | 1/3 | 3/6 | 1/2 |
+| [11 月 15 日](../../test/fixtures/zh-CN/field-notes/history/2026-11-15.csv) | 2/3 | 2/3 | 4/6 | 0/2 |
 
-样例用两组虚构的模型名重组了[既有的十条回答](../../examples/zh-CN/field-notes/answers.csv)。每一行的 `answer_evidence_path` 指向原文和编号。11 月 8 日的 `t1-A5` 对应 B5，推荐了不支持 Windows 的应用。检查表格里的反例题，可以发现这个错误在下一轮消失了。样例仅用于复算，不能据此评价真实服务。
+样例用两组虚构的模型名重组了[既有的十条回答](../../test/fixtures/zh-CN/field-notes/answers.csv)。每一行的 `answer_evidence_path` 指向原文和编号。11 月 8 日的 `t1-A5` 对应 B5，推荐了不支持 Windows 的应用。检查表格里的反例题，可以发现这个错误在下一轮消失了。样例仅用于复算，不能据此评价真实服务。
 
 ## 准备自己的采集
 
-1. 把[计划表](../../examples/zh-CN/field-notes/plan.csv)和[目标清单](../../examples/zh-CN/field-notes/history/targets.json)复制到私有目录，替换示例值。先固定题目、业务事实、限制与评判规则。
+1. 把[计划表](../../test/fixtures/zh-CN/field-notes/plan.csv)和[目标清单](../../test/fixtures/zh-CN/field-notes/history/targets.json)复制到私有目录，替换示例值。先固定题目、业务事实、限制与评判规则。
 2. 保留 30 列表头。每行是一道题的一次计划运行。使用同一个轮次编号、题库版本和一组占位平台及模型，填写 `product_surface=api` 和 `new_session=yes`。每次重复都分配唯一的 `run_id`。下一轮更换 `campaign_id`，如题库不变就保留 `prompt_set_version`。
 3. 每个目标填写平台、模型和完整的受信任接口地址。同一平台可有多个不同模型。接口沿用 [v0.4 请求及响应格式](measurement.md)。搜索、位置和个性化条件仍由采集者核对。
 4. 先预览目标和请求数。只有确认题目可以发送、清单内每个地址可信、密钥归属正确且费用可接受后，才执行实采。

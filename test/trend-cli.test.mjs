@@ -18,7 +18,7 @@ import { parseRuns, serializeRuns } from "../dist/runs.js";
 import { runCli, startFixtureServer } from "./helpers.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const EXAMPLES_DIR = path.resolve(__dirname, "../examples/field-notes");
+const EXAMPLES_DIR = path.resolve(__dirname, "../test/fixtures/field-notes");
 const EXAMPLE_PLAN_CSV = path.join(EXAMPLES_DIR, "plan.csv");
 const EXAMPLE_BEFORE_CSV = path.join(EXAMPLES_DIR, "before.csv");
 const EXAMPLE_AFTER_CSV = path.join(EXAMPLES_DIR, "after.csv");

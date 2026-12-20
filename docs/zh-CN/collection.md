@@ -4,15 +4,15 @@
 
 想知道一个回答是否引用了官网，需要分别核实三件事。采集时是否允许搜索？这次请求是否真的搜索了？最终回答是否把官网列为依据？一个页面出现在检索候选里，仍可能没有被引用。
 
-## 五分钟离线演练
+## 使用合成测试样例离线验证命令
 
-在仓库根目录执行 `npm ci` 和 `npm run build`，需要 Node.js 22.14 或更高版本。以下操作不会向模型服务发送内容。输出路径必须是新路径。
+以下命令使用 `test/fixtures/zh-CN/field-notes/` 与 `test/fixtures/zh-CN/search/` 下的**合成测试样例**，仅作为离线测试输入用于验证 `matrix --dry-run`、`import` 与 `review-plan` 语法，区别于 [Gemini A/B 轮研究](gemini-baseline.md)（`examples/self-test/`）中的真实案例证据以及 [`examples/first-run/README.md`](../../examples/first-run/README.md) 中的真实单题网页首次上手流程。在仓库根目录执行 `npm ci` 和 `npm run build`，需要 Node.js 22.14 或更高版本。以下操作不会向模型服务发送内容。输出路径必须是新路径。
 
 ```sh
-node dist/cli.js matrix examples/zh-CN/field-notes/plan.csv --targets examples/search/targets.example.json --dry-run
+node dist/cli.js matrix test/fixtures/zh-CN/field-notes/plan.csv --targets examples/search/targets.example.json --dry-run
 mkdir -p private
-node dist/cli.js import examples/zh-CN/search/web-plan.csv examples/zh-CN/search/web-answers.json -o private/demo-web
-node dist/cli.js review-plan private/demo-web examples/zh-CN/field-notes/brief.md -o private/suggestions.csv
+node dist/cli.js import test/fixtures/zh-CN/search/web-plan.csv test/fixtures/zh-CN/search/web-answers.json -o private/demo-web
+node dist/cli.js review-plan private/demo-web test/fixtures/zh-CN/field-notes/brief.md -o private/suggestions.csv
 ```
 
 五道题、十个目标，共预览 50 次请求。打开 `private/demo-web/runs.csv` 核对导入的两条观察，答案另存于 `answers/`。第一条标明已触发搜索，第二条未知。品牌和推荐等判定留空，尚不能交给 `measure`。生成的复核计划含事实、问题和原文，保存在私有目录。不要将演练材料发给真实服务。
@@ -69,7 +69,7 @@ node dist/cli.js matrix private/plan.csv --targets private/targets.json -o priva
 
 ## 导入网页或 App 观察
 
-使用[网页题库](../../examples/zh-CN/search/web-plan.csv)和[观察样例](../../examples/zh-CN/search/web-answers.json)。每题记录实际平台、模型、语言、地区、登录状态、搜索设置和是否开新会话。界面未显示模型时使用 `unknown`。产品界面写 `web` 或 `app`。默认情况下，每个计划内的 `run_id` 在 JSON 数组中只出现一次。使用 `--partial` 时，缺失的 ID 会在 `runs.csv` 中保留为 `not_run`。每条观测记录都必须包含带时区的 `run_at`。有效观测记录需要提供原始回答。若为 `error` 或 `incomparable`，请提供 `run_status` 和原因（`reason`）。 [手动记录](manual-recording.md) 保留自己的原始截图。该命令不登录、抓取或操作外部产品。
+使用[网页题库](../../test/fixtures/zh-CN/search/web-plan.csv)和[观察样例](../../test/fixtures/zh-CN/search/web-answers.json)。每题记录实际平台、模型、语言、地区、登录状态、搜索设置和是否开新会话。界面未显示模型时使用 `unknown`。产品界面写 `web` 或 `app`。默认情况下，每个计划内的 `run_id` 在 JSON 数组中只出现一次。使用 `--partial` 时，缺失的 ID 会在 `runs.csv` 中保留为 `not_run`。每条观测记录都必须包含带时区的 `run_at`。有效观测记录需要提供原始回答。若为 `error` 或 `incomparable`，请提供 `run_status` 和原因（`reason`）。 [手动记录](manual-recording.md) 保留自己的原始截图。该命令不登录、抓取或操作外部产品。
 
 ## 辅助复核和人工确认
 

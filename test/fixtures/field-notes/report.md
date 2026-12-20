@@ -1,6 +1,6 @@
 # Pineleaf Notes · What changed?
 
-[简体中文](../zh-CN/field-notes/report.md) · [Facts and criteria](brief.md) · [Answers](answers.csv) · [Metric definitions](../../skills/geo-evidence/references/measurement.md)
+[简体中文](../zh-CN/field-notes/report.md) · [Facts and criteria](brief.md) · [Answers](answers.csv) · [Metric definitions](../../../skills/geo-evidence/references/measurement.md)
 
 **Mentions rose from 2/5 to 5/5, but the new Windows recommendation was wrong.** In B5 the answer recommended Pineleaf Notes for Windows while citing S1, which explicitly limits support to macOS. Count that answer as both an official citation and an incorrect recommendation.
 
@@ -16,7 +16,7 @@
 Reproduce the result with the reviewed rows for [A](before.csv) and [B](after.csv) after building the CLI.
 
 ```sh
-node dist/cli.js measure examples/field-notes/after.csv --baseline examples/field-notes/before.csv
+node dist/cli.js measure test/fixtures/field-notes/after.csv --baseline test/fixtures/field-notes/before.csv
 ```
 
 Only Q2 through Q4 are eligible for a suitable recommendation. Q1 names the brand, and Q5 deliberately requires an unsupported feature. B4 mentions the product without endorsing it. Count each distinct product feature once per answer. Expressions of uncertainty and the user's stated circumstances add no product claims.

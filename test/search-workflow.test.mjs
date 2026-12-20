@@ -9,11 +9,12 @@ import { providerRequest, providerEvidence } from "../dist/providers.js";
 import { runCli } from "./helpers.mjs";
 
 const sample = name => fileURLToPath(new URL("../examples/" + name, import.meta.url));
+const fixture = name => fileURLToPath(new URL("./fixtures/" + name, import.meta.url));
 const read = path => readFile(path, "utf8");
 
 test("the ten-target template validates offline without any provider keys", async () => {
   const targets = await read(sample("search/targets.example.json"));
-  const preview = previewMatrix(await read(sample("field-notes/plan.csv")), targets);
+  const preview = previewMatrix(await read(fixture("field-notes/plan.csv")), targets);
   assert.equal(preview.total, 50);
   const checks = await probeTargets(targets, { env: {} });
   assert.equal(checks.length, 10);
@@ -74,7 +75,7 @@ test("consumer imports stay unreviewed and review proposals never overwrite orig
   const root = await mkdtemp(join(tmpdir(), "geo-review-"));
   try {
     const capture = join(root, "observations");
-    const args = ["import", sample("search/web-plan.csv"), sample("search/web-answers.json"), "-o", capture];
+    const args = ["import", fixture("search/web-plan.csv"), fixture("search/web-answers.json"), "-o", capture];
     const result = await runCli(args);
     assert.equal(result.code, 0, result.stderr);
     const runs = join(capture, "runs.csv");
@@ -82,7 +83,7 @@ test("consumer imports stay unreviewed and review proposals never overwrite orig
     assert.throws(() => parseRuns(original, "reviewed"));
     assert.equal((await runCli(args)).code, 1);
     const output = join(root, "review.csv");
-    const prepare = ["review-plan", capture, sample("field-notes/brief.md"), "-o"];
+    const prepare = ["review-plan", capture, fixture("field-notes/brief.md"), "-o"];
     const response = await runCli([...prepare, output]);
     assert.equal(response.code, 0, response.stderr);
     const rows = parseRuns(await read(output), "plan");

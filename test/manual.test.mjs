@@ -7,7 +7,7 @@ import { parse } from "csv-parse/sync";
 import { formatMeasurement, importAnswers, measureRuns, parseRuns, prepareReview, renderRecorder, serializeRuns, trendRuns } from "../dist/index.js";
 import { runCli } from "./helpers.mjs";
 
-const sample = async file => readFile(new URL("../examples/search/" + file, import.meta.url), "utf8");
+const sample = async file => readFile(new URL("../test/fixtures/search/" + file, import.meta.url), "utf8");
 const plan = await sample("web-plan.csv");
 const rows = parseRuns(plan, "plan");
 const answers = JSON.parse(await sample("web-answers.json"));
