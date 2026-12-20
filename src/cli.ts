@@ -491,8 +491,8 @@ async function main(): Promise<void> {
 
     case "demo": {
       const sample = (name: string) =>
-        fileURLToPath(new URL(`../examples/field-notes/${name}.csv`, import.meta.url));
-      const inputs = [sample("after"), sample("before")] as const;
+        fileURLToPath(new URL(`../examples/self-test/${name}.csv`, import.meta.url));
+      const inputs = [sample("round-b"), sample("round-a")] as const;
       if (parsed.outputPath !== null) {
         await assertOutputDoesNotOverwriteInputs(parsed.outputPath, [...inputs]);
       }

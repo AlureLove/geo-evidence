@@ -9,7 +9,7 @@ import { measureRuns } from "../dist/measure.js";
 import { RUN_COLUMNS, serializeRuns } from "../dist/runs.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const FIELD_NOTES_DIR = path.resolve(__dirname, "../examples/field-notes");
+const FIELD_NOTES_DIR = path.resolve(__dirname, "../test/fixtures/field-notes");
 const BEFORE_CSV_PATH = path.join(FIELD_NOTES_DIR, "before.csv");
 const AFTER_CSV_PATH = path.join(FIELD_NOTES_DIR, "after.csv");
 

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { parseRuns, previewMatrix, trendRuns } from "../dist/index.js";
 
-const read = (name) => readFile(new URL("../examples/field-notes/" + name, import.meta.url), "utf8");
+const read = (name) => readFile(new URL("../test/fixtures/field-notes/" + name, import.meta.url), "utf8");
 
 test("the three-round example reproduces the reviewed evidence and opposing model changes", async () => {
   const plan = await read("plan.csv");

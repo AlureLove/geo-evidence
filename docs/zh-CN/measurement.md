@@ -2,16 +2,28 @@
 
 [English](../measurement.md)
 
-一个笔记应用的提及率从 40% 升到 100%，是否值得继续投入？先把适用场景的正确推荐、违反约束的推荐和具体事实分开核查。再检查两轮观测条件是否一致。
+引用官网不等于推荐产品。在本项目的 Gemini B 轮自测中，`D1-r3` 引用了我们的英文页面审计指南（[`https://geo-evidence-y1u.pages.dev/guides/page-audit/`](https://geo-evidence-y1u.pages.dev/guides/page-audit/)），但推荐的是另一款工具——因此它计入官方引用（`12/27`），而**不计入**对 GEO Evidence 的推荐（`8/12`）。评分前应先将准确提及、有效推荐、错误推荐、官方引用与具体事实分开核查，再确认各轮观测条件与样本完整度是否一致。
 
-## 先跑离线示例
+## 先运行真实案例离线演示
 
-在仓库根目录执行 `npm ci` 和 `npm run build` 后，运行以下命令。样例使用[虚构产品事实](../../examples/zh-CN/field-notes/brief.md)和[十条回答](../../examples/zh-CN/field-notes/answers.csv)，不需要 API 密钥。
+在仓库根目录执行 `npm ci` 和 `npm run build` 后（或直接使用已安装的 `geo-evidence` 命令），可离线查看脱敏后的 A 轮（`v0.9.0`，2026-12-14 JST）与 B 轮（`v0.15.2`，2026-12-20 JST）自测结果（[`examples/self-test/round-a.csv`](../../examples/self-test/round-a.csv) 与 [`examples/self-test/round-b.csv`](../../examples/self-test/round-b.csv)），不含原始回答，也无需 API 密钥：
+
+```sh
+geo-evidence demo -f html -o case.html
+# 或从已构建的源码目录运行：
+node dist/cli.js demo -f html -o case.html
+```
+
+B 轮包含 3 次发现题超时（`27/30` 有效对 `30/30`），残缺样本不可直接对比，不提供差值或因果结论。完整记录见 [Gemini A/B 轮研究](gemini-baseline.md)。
+
+## 合成测试样例复算（松页笔记）
+
+如需使用一组完整的**合成测试样例**（区别于真实案例证据）复算指标分子分母、陈述级事实准确率及 `B5` 错误推荐边界情况，可运行[虚构产品事实](../../test/fixtures/zh-CN/field-notes/brief.md)与[十条模拟回答](../../test/fixtures/zh-CN/field-notes/answers.csv)对应的测试输入：
 
 ```sh
 mkdir -p reports
-node dist/cli.js measure examples/zh-CN/field-notes/after.csv --baseline examples/zh-CN/field-notes/before.csv
-node dist/cli.js measure examples/zh-CN/field-notes/after.csv --baseline examples/zh-CN/field-notes/before.csv -f html -o reports/answers.html
+node dist/cli.js measure test/fixtures/zh-CN/field-notes/after.csv --baseline test/fixtures/zh-CN/field-notes/before.csv
+node dist/cli.js measure test/fixtures/zh-CN/field-notes/after.csv --baseline test/fixtures/zh-CN/field-notes/before.csv -f html -o reports/answers.html
 ```
 
 | 指标 | A 轮 | B 轮 | 分母 |
@@ -27,7 +39,7 @@ node dist/cli.js measure examples/zh-CN/field-notes/after.csv --baseline example
 
 ## 建立自己的题库
 
-复制[空白模板](../../skills/geo-evidence/assets/prompt-runs.csv)或[采集示例](../../examples/zh-CN/field-notes/plan.csv)，保留 30 列标题，使用 UTF-8 CSV。每行对应一次计划运行，重复问题使用不同的 `run_id`。在采集前写下业务事实、必需条件和每题预期事实，防止看到答案才挑选有利样本。
+复制[空白模板](../../skills/geo-evidence/assets/prompt-runs.csv)或[采集示例](../../test/fixtures/zh-CN/field-notes/plan.csv)，保留 30 列标题，使用 UTF-8 CSV。每行对应一次计划运行，重复问题使用不同的 `run_id`。在采集前写下业务事实、必需条件和每题预期事实，防止看到答案才挑选有利样本。
 
 | 字段 | 填写方式 |
 |---|---|
@@ -46,7 +58,7 @@ node dist/cli.js measure examples/zh-CN/field-notes/after.csv --baseline example
 
 ```sh
 mkdir -p private
-cp examples/zh-CN/field-notes/plan.csv private/plan.csv
+cp test/fixtures/zh-CN/field-notes/plan.csv private/plan.csv
 # 用自己的题目与模型替换示例值，确认请求费用及数据授权后运行
 node dist/cli.js collect private/plan.csv --endpoint "$CHAT_ENDPOINT" -o private/round-a
 ```

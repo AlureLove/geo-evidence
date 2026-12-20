@@ -2,7 +2,7 @@
 
 **适用场景中多了一条正确推荐，同时出现了一条错误推荐。** 先排查 Windows 兼容性被说错的原因，再扩大复测范围。十条虚构回答只能用于练习判断。
 
-[事实与题目](brief.md) · [原始回答](answers.csv) · [判定规则](../../../skills/geo-evidence/references/zh-CN/measurement.md)
+[事实与题目](brief.md) · [原始回答](answers.csv) · [判定规则](../../../../skills/geo-evidence/references/zh-CN/measurement.md)
 
 | 指标 | A 轮 | B 轮 | 计入分子的记录 |
 |---|---:|---:|---|
@@ -16,7 +16,7 @@
 用 [A 轮标注](before.csv) 和 [B 轮标注](after.csv) 复算。每项功能按一个产品事实计，使用场景和回答者的主观不确定表述不单独计数。两轮时间、模型和地点均为演示数据。B1 同时陈述系统与导出两项事实。B5 的 Windows 兼容性陈述与 S1 冲突。
 
 ```sh
-node dist/cli.js measure examples/zh-CN/field-notes/after.csv --baseline examples/zh-CN/field-notes/before.csv
+node dist/cli.js measure test/fixtures/zh-CN/field-notes/after.csv --baseline test/fixtures/zh-CN/field-notes/before.csv
 ```
 
 **提及率的分母有 5 条，推荐率的分母只有 3 条。** Q1 已给出品牌名，Q5 要求产品做不到的事。把这两题都算作获客机会会改变解读。B4 只说听过名字，未给出选择建议。

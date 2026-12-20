@@ -13,7 +13,7 @@ test("offline recorder resumes, restores a backup and exports an importable cumu
 }, async t => {
   const dir = await mkdtemp(join(tmpdir(), "geo-recorder-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
-  const plan = await readFile(new URL("../examples/search/web-plan.csv", import.meta.url), "utf8");
+  const plan = await readFile(new URL("../test/fixtures/search/web-plan.csv", import.meta.url), "utf8");
   const rows = parseConsumerPlan(plan);
   const file = join(dir, "recorder.html");
   await writeFile(file, renderRecorder(rows));

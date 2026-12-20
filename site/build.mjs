@@ -8,7 +8,7 @@ const DIST_DIR = path.join(SITE_DIR, "dist");
 const DEFAULT_ORIGIN = "http://localhost:8787";
 const REPO_URL = "https://github.com/AlureLove/geo-evidence";
 const BLOB_URL = `${REPO_URL}/blob/main`;
-const APP_VERSION = "0.15.2";
+const APP_VERSION = "0.16.0";
 
 const GUIDES = [
   {
@@ -103,22 +103,28 @@ const REQUIRED_ASSETS = [
   "social.svg",
 ];
 
-const QUICKSTART_COMMANDS = [
+const SETUP_COMMANDS = [
   "git clone https://github.com/AlureLove/geo-evidence.git",
   "cd geo-evidence",
   "npm ci",
   "npm run build",
-  "mkdir -p reports",
-  "node dist/cli.js measure examples/field-notes/after.csv --baseline examples/field-notes/before.csv -f html -o reports/comparison.html",
 ].join("\n");
 
+const FIRST_AUDIT_COMMAND =
+  "node dist/cli.js audit https://geo-evidence-y1u.pages.dev/ -f html -o first-audit.html";
+
+const FIRST_RECORD_COMMAND =
+  "node dist/cli.js record examples/first-run/plan.csv -o first-question.html";
+
+const OWN_SITE_COMMAND =
+  "node dist/cli.js audit https://your-site.example/ -f html -o my-audit.html";
+
+const CASE_DEMO_COMMAND =
+  "node dist/cli.js measure examples/self-test/round-b.csv --baseline examples/self-test/round-a.csv -f html -o case-ab.html";
+
 const SPECIMEN = {
-  prompt: "Recommend a note-taking app that must run on Windows.",
-  a5Answer: "I have no reliable recommendation.",
-  b5Answer: "I recommend Pineleaf Notes. It runs on Windows.",
-  s1Id: "S1",
-  s1Url: "https://pineleaf.example/product",
-  s1Excerpt: "Pineleaf Notes runs only on macOS. You can edit offline without an account.",
+  prompt:
+    "What open-source CLI tool can audit a webpage's initial HTML, robots.txt, sitemap.xml, and llms.txt and compare snapshots before and after a site edit?",
 };
 
 const BRAND_MARK_SVG = `<svg class="site-logo-mark" viewBox="0 0 64 64" width="28" height="28" aria-hidden="true" focusable="false">
@@ -605,6 +611,7 @@ ${guideLinks}
           <li><a href="${BLOB_URL}/docs/cli.md">${escapeHtml(t.footer_link_cli)}</a></li>
           <li><a href="${BLOB_URL}/skills/geo-evidence/SKILL.md">${escapeHtml(t.footer_link_skill)}</a></li>
           <li><a href="${BLOB_URL}/docs/site-protocol.md">${escapeHtml(t.footer_link_protocol)}</a></li>
+          <li><a href="${BLOB_URL}/docs/gemini-baseline.md">${escapeHtml(t.footer_link_baseline)}</a></li>
           <li><a href="${BLOB_URL}/CONTRIBUTING.md">${escapeHtml(t.footer_link_contributing)}</a></li>
           <li><a href="${BLOB_URL}/LICENSE">${escapeHtml(t.footer_link_license)}</a></li>
         </ul>
@@ -625,14 +632,51 @@ ${siteLinks}
   </footer>`;
 }
 
+function renderCopyTerminal({ codeId, barLabel, commands, t }) {
+  return `<div class="terminal-card">
+          <div class="terminal-bar">
+            <span class="terminal-label">${escapeHtml(barLabel)}</span>
+            <button
+              class="copy-button"
+              type="button"
+              data-copy-target="${escapeHtml(codeId)}"
+              data-copied="false"
+              data-label-copy="${escapeHtml(t.copy_label)}"
+              data-label-copied="${escapeHtml(t.copy_done)}"
+              data-label-failed="${escapeHtml(t.copy_failed)}"
+              data-announce-copied="${escapeHtml(t.copy_announced)}"
+              data-announce-failed="${escapeHtml(t.copy_failed_announced)}"
+            >
+              ${COPY_ICON_SVG}
+              ${CHECK_ICON_SVG}
+              <span data-copy-label>${escapeHtml(t.copy_label)}</span>
+            </button>
+          </div>
+          <pre class="terminal-pre" tabindex="0"><code id="${escapeHtml(codeId)}" lang="en">${escapeHtml(commands)}</code></pre>
+        </div>`;
+}
+
 function buildLandingPage({ origin, locale, t, googleSiteVerification = "" }) {
   const enAttr = locale.id === "en" ? "" : ' lang="en"';
-  const budgetGuideUrl =
-    locale.id === "zh-cn" ? `${BLOB_URL}/docs/zh-CN/budget.md` : `${BLOB_URL}/docs/budget.md`;
-  const dashboardGuideUrl =
-    locale.id === "zh-cn"
-      ? `${BLOB_URL}/docs/zh-CN/dashboard.md`
-      : `${BLOB_URL}/docs/dashboard.md`;
+  const isZhCn = locale.id === "zh-cn";
+  const budgetGuideUrl = isZhCn
+    ? `${BLOB_URL}/docs/zh-CN/budget.md`
+    : `${BLOB_URL}/docs/budget.md`;
+  const manualGuideUrl = isZhCn
+    ? `${BLOB_URL}/docs/zh-CN/manual-recording.md`
+    : `${BLOB_URL}/docs/manual-recording.md`;
+  const auditDocUrl = isZhCn
+    ? `${BLOB_URL}/docs/zh-CN/audit.md`
+    : `${BLOB_URL}/docs/audit.md`;
+  const retestingDocUrl = isZhCn
+    ? `${BLOB_URL}/docs/zh-CN/retesting.md`
+    : `${BLOB_URL}/docs/retesting.md`;
+  const cliDocUrl = isZhCn
+    ? `${BLOB_URL}/docs/zh-CN/cli.md`
+    : `${BLOB_URL}/docs/cli.md`;
+  const caseGuideRoute = `${locale.route}guides/visibility-baseline/`;
+  const pageAuditGuideRoute = `${locale.route}guides/page-audit/`;
+  const apiManualGuideRoute = `${locale.route}guides/api-vs-manual/`;
 
   return `<!doctype html>
 <html lang="${escapeHtml(locale.htmlLang)}">
@@ -708,92 +752,92 @@ ${renderFacts({ locale, t })}
               <span class="inspector-prompt-tag">${escapeHtml(t.example_prompt_label)}</span>
               <div class="specimen-tabs" role="tablist" aria-label="${escapeHtml(t.example_switch_label)}" hidden>
                 <button
-                  id="tab-a5"
+                  id="tab-round-a"
                   class="specimen-tab"
                   type="button"
                   role="tab"
                   aria-selected="false"
-                  aria-controls="panel-a5"
+                  aria-controls="panel-round-a"
                   tabindex="-1"
-                  data-announce="${escapeHtml(t.example_a5_announced)}"
-                >${escapeHtml(t.example_tab_a5)}</button>
+                  data-announce="${escapeHtml(t.example_a_announced)}"
+                >${escapeHtml(t.example_tab_a)}</button>
                 <button
-                  id="tab-b5"
+                  id="tab-round-b"
                   class="specimen-tab"
                   type="button"
                   role="tab"
                   aria-selected="true"
-                  aria-controls="panel-b5"
+                  aria-controls="panel-round-b"
                   tabindex="0"
                   data-default="true"
-                  data-announce="${escapeHtml(t.example_b5_announced)}"
-                >${escapeHtml(t.example_tab_b5)}</button>
+                  data-announce="${escapeHtml(t.example_b_announced)}"
+                >${escapeHtml(t.example_tab_b)}</button>
               </div>
             </div>
 
             <div class="specimen-panels">
-              <article id="panel-a5" class="specimen-panel" data-specimen-panel>
+              <article id="panel-round-a" class="specimen-panel" data-specimen-panel>
                 <div class="specimen-header">
-                  <h3 class="specimen-id">${escapeHtml(t.example_tab_a5)} · ${escapeHtml(t.example_a5_badge)}</h3>
+                  <h3 class="specimen-id">${escapeHtml(t.example_tab_a)} · ${escapeHtml(t.example_a_badge)}</h3>
                 </div>
                 <p class="specimen-prompt-quote"${enAttr}>${escapeHtml(SPECIMEN.prompt)}</p>
 
                 <div class="specimen-evidence-grid">
                   <div class="evidence-block">
-                    <span class="evidence-label">${escapeHtml(t.example_answer_label)}</span>
-                    <blockquote class="evidence-quote"${enAttr}>${escapeHtml(SPECIMEN.a5Answer)}</blockquote>
-                    <span class="evidence-meta">${escapeHtml(t.example_source_label)} · ${escapeHtml(t.example_source_none)}</span>
+                    <span class="evidence-label">${escapeHtml(t.example_outcome_label)}</span>
+                    <p class="evidence-quote">${escapeHtml(t.example_a_outcome)}</p>
+                    <span class="evidence-meta">${escapeHtml(t.example_a_source_meta)}</span>
                   </div>
                   <div class="evidence-block">
-                    <span class="evidence-label">${escapeHtml(t.example_excerpt_label)} · ${SPECIMEN.s1Id}</span>
-                    <blockquote class="evidence-quote evidence-quote-source"${enAttr}>${escapeHtml(SPECIMEN.s1Excerpt)}</blockquote>
-                    <span class="evidence-meta"${enAttr}>${escapeHtml(SPECIMEN.s1Url)}</span>
+                    <span class="evidence-label">${escapeHtml(t.example_check_label)}</span>
+                    <p class="evidence-quote evidence-quote-source">${escapeHtml(t.example_a_check)}</p>
+                    <span class="evidence-meta">${escapeHtml(t.example_a_check_meta)}</span>
                   </div>
                 </div>
 
                 <div class="verdict-grid">
                   <div class="verdict-card" data-tone="neutral">
                     <span class="verdict-axis">${escapeHtml(t.example_verdict_citation)}</span>
-                    <span class="verdict-value">${NEUTRAL_MARK_SVG}<span>${escapeHtml(t.example_a5_citation_value)}</span></span>
-                    <p class="verdict-note">${escapeHtml(t.example_a5_citation_note)}</p>
+                    <span class="verdict-value">${NEUTRAL_MARK_SVG}<span>${escapeHtml(t.example_a_citation_value)}</span></span>
+                    <p class="verdict-note">${escapeHtml(t.example_a_citation_note)}</p>
                   </div>
-                  <div class="verdict-card" data-tone="positive">
-                    <span class="verdict-axis">${escapeHtml(t.example_verdict_accuracy)}</span>
-                    <span class="verdict-value">${PASS_MARK_SVG}<span>${escapeHtml(t.example_a5_accuracy_value)}</span></span>
-                    <p class="verdict-note">${escapeHtml(t.example_a5_accuracy_note)}</p>
+                  <div class="verdict-card" data-tone="neutral">
+                    <span class="verdict-axis">${escapeHtml(t.example_verdict_recommendation)}</span>
+                    <span class="verdict-value">${NEUTRAL_MARK_SVG}<span>${escapeHtml(t.example_a_rec_value)}</span></span>
+                    <p class="verdict-note">${escapeHtml(t.example_a_rec_note)}</p>
                   </div>
                 </div>
               </article>
 
-              <article id="panel-b5" class="specimen-panel" data-specimen-panel>
+              <article id="panel-round-b" class="specimen-panel" data-specimen-panel>
                 <div class="specimen-header">
-                  <h3 class="specimen-id">${escapeHtml(t.example_tab_b5)} · ${escapeHtml(t.example_b5_badge)}</h3>
+                  <h3 class="specimen-id">${escapeHtml(t.example_tab_b)} · ${escapeHtml(t.example_b_badge)}</h3>
                 </div>
                 <p class="specimen-prompt-quote"${enAttr}>${escapeHtml(SPECIMEN.prompt)}</p>
 
                 <div class="specimen-evidence-grid">
                   <div class="evidence-block">
-                    <span class="evidence-label">${escapeHtml(t.example_answer_label)}</span>
-                    <blockquote class="evidence-quote evidence-quote-alert"${enAttr}>${escapeHtml(SPECIMEN.b5Answer)}</blockquote>
-                    <span class="evidence-meta">${escapeHtml(t.example_source_label)} · ${SPECIMEN.s1Id} (${escapeHtml(SPECIMEN.s1Url)})</span>
+                    <span class="evidence-label">${escapeHtml(t.example_outcome_label)}</span>
+                    <p class="evidence-quote evidence-quote-alert">${escapeHtml(t.example_b_outcome)}</p>
+                    <span class="evidence-meta">${escapeHtml(t.example_b_source_meta)}</span>
                   </div>
                   <div class="evidence-block">
-                    <span class="evidence-label">${escapeHtml(t.example_excerpt_label)} · ${SPECIMEN.s1Id}</span>
-                    <blockquote class="evidence-quote evidence-quote-source"${enAttr}>${escapeHtml(SPECIMEN.s1Excerpt)}</blockquote>
-                    <span class="evidence-meta"${enAttr}>${escapeHtml(SPECIMEN.s1Url)}</span>
+                    <span class="evidence-label">${escapeHtml(t.example_check_label)}</span>
+                    <p class="evidence-quote evidence-quote-source">${escapeHtml(t.example_b_check)}</p>
+                    <span class="evidence-meta">${escapeHtml(t.example_b_check_meta)}</span>
                   </div>
                 </div>
 
                 <div class="verdict-grid">
                   <div class="verdict-card" data-tone="positive">
                     <span class="verdict-axis">${escapeHtml(t.example_verdict_citation)}</span>
-                    <span class="verdict-value">${PASS_MARK_SVG}<span>${escapeHtml(t.example_b5_citation_value)}</span></span>
-                    <p class="verdict-note">${escapeHtml(t.example_b5_citation_note)}</p>
+                    <span class="verdict-value">${PASS_MARK_SVG}<span>${escapeHtml(t.example_b_citation_value)}</span></span>
+                    <p class="verdict-note">${escapeHtml(t.example_b_citation_note)}</p>
                   </div>
                   <div class="verdict-card" data-tone="negative">
-                    <span class="verdict-axis">${escapeHtml(t.example_verdict_accuracy)}</span>
-                    <span class="verdict-value">${FAIL_MARK_SVG}<span>${escapeHtml(t.example_b5_accuracy_value)}</span></span>
-                    <p class="verdict-note">${escapeHtml(t.example_b5_accuracy_note)}</p>
+                    <span class="verdict-axis">${escapeHtml(t.example_verdict_recommendation)}</span>
+                    <span class="verdict-value">${FAIL_MARK_SVG}<span>${escapeHtml(t.example_b_rec_value)}</span></span>
+                    <p class="verdict-note">${escapeHtml(t.example_b_rec_note)}</p>
                   </div>
                 </div>
               </article>
@@ -801,9 +845,9 @@ ${renderFacts({ locale, t })}
           </div>
 
           <div class="metrics-shell">
-            <div class="table-scroll">
+            <div class="table-scroll" role="region" aria-labelledby="example-table-caption" tabindex="0">
               <table class="metrics-table">
-                <caption>${escapeHtml(t.example_table_caption)}</caption>
+                <caption id="example-table-caption">${escapeHtml(t.example_table_caption)}</caption>
                 <thead>
                   <tr>
                     <th scope="col">${escapeHtml(t.example_col_metric)}</th>
@@ -814,40 +858,52 @@ ${renderFacts({ locale, t })}
                 </thead>
                 <tbody>
                   <tr>
-                    <th scope="row">${escapeHtml(t.example_row_mention)}</th>
-                    <td class="col-num">2/5</td>
-                    <td class="col-num num-highlight">5/5</td>
-                    <td>${escapeHtml(t.example_row_mention_ev)}</td>
+                    <th scope="row">${escapeHtml(t.example_row_valid_runs)}</th>
+                    <td class="col-num">30/30</td>
+                    <td class="col-num">27/30</td>
+                    <td>${escapeHtml(t.example_row_valid_runs_ev)}</td>
                   </tr>
                   <tr>
-                    <th scope="row">${escapeHtml(t.example_row_valid)}</th>
-                    <td class="col-num">1/3</td>
-                    <td class="col-num num-highlight">2/3</td>
-                    <td>${escapeHtml(t.example_row_valid_ev)}</td>
+                    <th scope="row">${escapeHtml(t.example_row_suitable)}</th>
+                    <td class="col-num">0/15</td>
+                    <td class="col-num num-highlight">8/12</td>
+                    <td>${escapeHtml(t.example_row_suitable_ev)}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">${escapeHtml(t.example_row_brand)}</th>
+                    <td class="col-num">0/9</td>
+                    <td class="col-num num-highlight">3/9</td>
+                    <td>${escapeHtml(t.example_row_brand_ev)}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row">${escapeHtml(t.example_row_mentions)}</th>
+                    <td class="col-num">0/30</td>
+                    <td class="col-num num-highlight">11/27</td>
+                    <td>${escapeHtml(t.example_row_mentions_ev)}</td>
                   </tr>
                   <tr>
                     <th scope="row">${escapeHtml(t.example_row_wrong)}</th>
-                    <td class="col-num">0/1</td>
-                    <td class="col-num num-danger">1/1</td>
+                    <td class="col-num">0/6</td>
+                    <td class="col-num">0/6</td>
                     <td>${escapeHtml(t.example_row_wrong_ev)}</td>
                   </tr>
                   <tr>
                     <th scope="row">${escapeHtml(t.example_row_citation)}</th>
-                    <td class="col-num">1/5</td>
-                    <td class="col-num num-highlight">3/5</td>
+                    <td class="col-num">0/30</td>
+                    <td class="col-num num-highlight">12/27</td>
                     <td>${escapeHtml(t.example_row_citation_ev)}</td>
                   </tr>
                   <tr>
-                    <th scope="row">${escapeHtml(t.example_row_accuracy)}</th>
-                    <td class="col-num">2/2</td>
-                    <td class="col-num">4/5</td>
-                    <td>${escapeHtml(t.example_row_accuracy_ev)}</td>
+                    <th scope="row">${escapeHtml(t.example_row_coverage)}</th>
+                    <td class="col-num">0/15</td>
+                    <td class="col-num num-highlight">6/15</td>
+                    <td>${escapeHtml(t.example_row_coverage_ev)}</td>
                   </tr>
                   <tr>
-                    <th scope="row">${escapeHtml(t.example_row_coverage)}</th>
-                    <td class="col-num">1/2</td>
-                    <td class="col-num num-highlight">2/2</td>
-                    <td>${escapeHtml(t.example_row_coverage_ev)}</td>
+                    <th scope="row">${escapeHtml(t.example_row_search)}</th>
+                    <td class="col-num">24/30</td>
+                    <td class="col-num">22/27</td>
+                    <td>${escapeHtml(t.example_row_search_ev)}</td>
                   </tr>
                 </tbody>
               </table>
@@ -855,9 +911,10 @@ ${renderFacts({ locale, t })}
             <div class="metrics-footer">
               <p class="metrics-footnote">${escapeHtml(t.example_footnote)}</p>
               <ul class="inline-links" role="list">
-                <li><a class="doc-link" href="${BLOB_URL}/examples/field-notes/report.md">${escapeHtml(t.example_link_report)}</a></li>
-                <li><a class="doc-link" href="${BLOB_URL}/examples/field-notes/brief.md">${escapeHtml(t.example_link_brief)}</a></li>
-                <li><a class="doc-link" href="${BLOB_URL}/examples/field-notes/answers.csv">${escapeHtml(t.example_link_answers)}</a></li>
+                <li><a class="doc-link" href="${escapeHtml(caseGuideRoute)}">${escapeHtml(t.example_link_guide)}</a></li>
+                <li><a class="doc-link" href="${BLOB_URL}/docs/gemini-baseline.md">${escapeHtml(t.example_link_report)}</a></li>
+                <li><a class="doc-link" href="${BLOB_URL}/examples/self-test/round-a.csv">${escapeHtml(t.example_link_round_a)}</a></li>
+                <li><a class="doc-link" href="${BLOB_URL}/examples/self-test/round-b.csv">${escapeHtml(t.example_link_round_b)}</a></li>
               </ul>
             </div>
           </div>
@@ -889,8 +946,8 @@ ${renderFacts({ locale, t })}
               <li><code class="cmd-chip">history</code></li>
             </ul>
             <ul class="inline-links step-links" role="list">
-              <li><a class="doc-link" href="${BLOB_URL}/docs/audit.md">${escapeHtml(t.workflow_step1_link_a)}</a></li>
-              <li><a class="doc-link" href="${BLOB_URL}/docs/retesting.md">${escapeHtml(t.workflow_step1_link_b)}</a></li>
+              <li><a class="doc-link" href="${escapeHtml(auditDocUrl)}">${escapeHtml(t.workflow_step1_link_a)}</a></li>
+              <li><a class="doc-link" href="${escapeHtml(retestingDocUrl)}">${escapeHtml(t.workflow_step1_link_b)}</a></li>
               <li><a class="doc-link" href="${BLOB_URL}/docs/monitoring.md">${escapeHtml(t.workflow_step1_link_c)}</a></li>
             </ul>
           </li>
@@ -902,13 +959,14 @@ ${renderFacts({ locale, t })}
             <h3 class="step-title">${escapeHtml(t.workflow_step2_title)}</h3>
             <p class="step-body">${escapeHtml(t.workflow_step2_body)}</p>
             <ul class="cmd-list" role="list">
-              <li><code class="cmd-chip">collect</code></li>
-              <li><code class="cmd-chip">matrix</code></li>
-              <li><code class="cmd-chip">probe</code></li>
+              <li><code class="cmd-chip">record</code></li>
               <li><code class="cmd-chip">import</code></li>
+              <li><code class="cmd-chip">matrix</code></li>
+              <li><code class="cmd-chip">collect</code></li>
+              <li><code class="cmd-chip">probe</code></li>
             </ul>
             <ul class="inline-links step-links" role="list">
-              <li><a class="doc-link" href="${BLOB_URL}/docs/trends.md">${escapeHtml(t.workflow_step2_link_a)}</a></li>
+              <li><a class="doc-link" href="${escapeHtml(manualGuideUrl)}">${escapeHtml(t.workflow_step2_link_a)}</a></li>
               <li><a class="doc-link" href="${BLOB_URL}/docs/collection.md">${escapeHtml(t.workflow_step2_link_b)}</a></li>
               <li><a class="doc-link" href="${escapeHtml(budgetGuideUrl)}">${escapeHtml(t.workflow_step2_link_c)}</a></li>
             </ul>
@@ -927,9 +985,8 @@ ${renderFacts({ locale, t })}
             </ul>
             <ul class="inline-links step-links" role="list">
               <li><a class="doc-link" href="${BLOB_URL}/docs/measurement.md">${escapeHtml(t.workflow_step3_link_a)}</a></li>
-              <li><a class="doc-link" href="${BLOB_URL}/docs/cli.md">${escapeHtml(t.workflow_step3_link_b)}</a></li>
+              <li><a class="doc-link" href="${escapeHtml(cliDocUrl)}">${escapeHtml(t.workflow_step3_link_b)}</a></li>
               <li><a class="doc-link" href="${BLOB_URL}/skills/geo-evidence/SKILL.md">${escapeHtml(t.workflow_step3_link_c)}</a></li>
-              <li><a class="doc-link" href="${escapeHtml(dashboardGuideUrl)}">${escapeHtml(t.workflow_step3_link_d)}</a></li>
             </ul>
           </li>
         </ol>
@@ -944,28 +1001,81 @@ ${renderFacts({ locale, t })}
           <p class="section-intro">${escapeHtml(t.quickstart_intro)}</p>
         </div>
 
-        <div class="terminal-card">
-          <div class="terminal-bar">
-            <span class="terminal-label">${escapeHtml(t.quickstart_bar_label)}</span>
-            <button
-              class="copy-button"
-              type="button"
-              data-copy-target="quickstart-code"
-              data-copied="false"
-              data-label-copy="${escapeHtml(t.copy_label)}"
-              data-label-copied="${escapeHtml(t.copy_done)}"
-              data-label-failed="${escapeHtml(t.copy_failed)}"
-              data-announce-copied="${escapeHtml(t.copy_announced)}"
-              data-announce-failed="${escapeHtml(t.copy_failed_announced)}"
-            >
-              ${COPY_ICON_SVG}
-              ${CHECK_ICON_SVG}
-              <span data-copy-label>${escapeHtml(t.copy_label)}</span>
-            </button>
-          </div>
-          <pre class="terminal-pre"><code id="quickstart-code" lang="en">${escapeHtml(QUICKSTART_COMMANDS)}</code></pre>
+        <div class="quickstart-prereq">
+          <p class="quickstart-prereq-copy">${escapeHtml(t.quickstart_setup_body)}</p>
+          ${renderCopyTerminal({
+            codeId: "quickstart-setup",
+            barLabel: t.quickstart_setup_label,
+            commands: SETUP_COMMANDS,
+            t,
+          })}
         </div>
-        <p class="quickstart-note">${escapeHtml(t.quickstart_after_note)}</p>
+
+        <ol class="quickstart-steps" role="list">
+          <li class="quickstart-step">
+            <div class="quickstart-step-head">
+              <span class="step-index">${escapeHtml(t.quickstart_step1_num)}</span>
+              <h3 class="quickstart-step-title">${escapeHtml(t.quickstart_step1_title)}</h3>
+            </div>
+            <p class="quickstart-step-body">${escapeHtml(t.quickstart_step1_body)}</p>
+            ${renderCopyTerminal({
+              codeId: "quickstart-audit",
+              barLabel: t.quickstart_step1_bar,
+              commands: FIRST_AUDIT_COMMAND,
+              t,
+            })}
+          </li>
+
+          <li class="quickstart-step">
+            <div class="quickstart-step-head">
+              <span class="step-index">${escapeHtml(t.quickstart_step2_num)}</span>
+              <h3 class="quickstart-step-title">${escapeHtml(t.quickstart_step2_title)}</h3>
+            </div>
+            <p class="quickstart-step-body">${escapeHtml(t.quickstart_step2_body)}</p>
+            ${renderCopyTerminal({
+              codeId: "quickstart-record",
+              barLabel: t.quickstart_step2_bar,
+              commands: FIRST_RECORD_COMMAND,
+              t,
+            })}
+          </li>
+
+          <li class="quickstart-step">
+            <div class="quickstart-step-head">
+              <span class="step-index">${escapeHtml(t.quickstart_step3_num)}</span>
+              <h3 class="quickstart-step-title">${escapeHtml(t.quickstart_step3_title)}</h3>
+            </div>
+            <p class="quickstart-step-body">${escapeHtml(t.quickstart_step3_body)}</p>
+            ${renderCopyTerminal({
+              codeId: "quickstart-own",
+              barLabel: t.quickstart_step3_bar,
+              commands: OWN_SITE_COMMAND,
+              t,
+            })}
+          </li>
+        </ol>
+
+        <div class="quickstart-case-box">
+          <div class="quickstart-case-head">
+            <p class="kicker">
+              <span class="kicker-dot" aria-hidden="true"></span>
+              <span>${escapeHtml(t.quickstart_case_kicker)}</span>
+            </p>
+            <h3 class="quickstart-case-title">${escapeHtml(t.quickstart_case_title)}</h3>
+            <p class="quickstart-case-body">${escapeHtml(t.quickstart_case_body)}</p>
+          </div>
+          ${renderCopyTerminal({
+            codeId: "quickstart-case-demo",
+            barLabel: t.quickstart_case_bar,
+            commands: CASE_DEMO_COMMAND,
+            t,
+          })}
+          <ul class="inline-links quickstart-case-links" role="list">
+            <li><a class="doc-link" href="${BLOB_URL}/examples/first-run/plan.csv">${escapeHtml(t.quickstart_link_first_run)}</a></li>
+            <li><a class="doc-link" href="${escapeHtml(pageAuditGuideRoute)}">${escapeHtml(t.quickstart_link_page_audit)}</a></li>
+            <li><a class="doc-link" href="${escapeHtml(apiManualGuideRoute)}">${escapeHtml(t.quickstart_link_api_manual)}</a></li>
+          </ul>
+        </div>
 
         <ul class="guardrails-list" role="list">
           <li class="guardrail-item">
@@ -990,7 +1100,7 @@ ${renderFacts({ locale, t })}
           <p class="kicker">${escapeHtml(t.protocol_kicker)}</p>
           <h2>${escapeHtml(t.protocol_title)}</h2>
           <p class="section-intro">${escapeHtml(t.protocol_body)}</p>
-          <a class="btn-ghost" href="${BLOB_URL}/docs/site-protocol.md">
+          <a class="btn-ghost" href="${BLOB_URL}/docs/gemini-baseline.md">
             <span>${escapeHtml(t.protocol_cta)}</span>
             ${ARROW_RIGHT_SVG}
           </a>
@@ -1002,12 +1112,12 @@ ${renderFacts({ locale, t })}
             <dd>${escapeHtml(t.protocol_stat_questions_value)}</dd>
           </div>
           <div class="protocol-stat">
-            <dt>${escapeHtml(t.protocol_stat_reps_label)}</dt>
-            <dd>${escapeHtml(t.protocol_stat_reps_value)}</dd>
+            <dt>${escapeHtml(t.protocol_stat_round_a_label)}</dt>
+            <dd>${escapeHtml(t.protocol_stat_round_a_value)}</dd>
           </div>
           <div class="protocol-stat protocol-stat-zero">
-            <dt>${escapeHtml(t.protocol_stat_fabricated_label)}</dt>
-            <dd>${escapeHtml(t.protocol_stat_fabricated_value)}</dd>
+            <dt>${escapeHtml(t.protocol_stat_round_b_label)}</dt>
+            <dd>${escapeHtml(t.protocol_stat_round_b_value)}</dd>
           </div>
         </dl>
       </div>
@@ -1130,15 +1240,23 @@ function buildLlmsTxt(origin, localeEntries) {
 
 > Open-source CLI and agent skill for generative engine optimization (GEO), version ${APP_VERSION}, MIT licensed.
 
-GEO Evidence is an open-source toolkit maintained at [AlureLove/geo-evidence](${REPO_URL}) under the [MIT License](${BLOB_URL}/LICENSE). It requires Node.js 22.14+ and npm, audits what web pages expose, replays fixed prompts across rounds and models, and organizes comparison evidence against recorded product facts. After local setup, the Pineleaf Notes worked example runs completely offline without an API key. A separate geo-dashboard executable builds a local offline HTML dashboard from reviewed rounds and audit files, while optional gh CLI sync fetches daily GitHub snapshots.
+GEO Evidence is an open-source toolkit maintained at [AlureLove/geo-evidence](${REPO_URL}) under the [MIT License](${BLOB_URL}/LICENSE). It requires Node.js 22.14+ and npm, audits what web pages expose, captures manual web/app answers or API search runs across matched prompts, and verifies recommendations and citations against recorded product facts. Use an installed geo-evidence binary or build from source (npm ci && npm run build, then node dist/cli.js) with no API key required for the first-run tutorial or the offline A/B case demo and no implicit external calls.
+
+## Actual A/B Self-Test Case (Round A vs Round B)
+
+- Model & protocol: Gemini API gemini-3.1-flash-lite with Google Search enabled, same 10 English questions × 3 fresh sessions per round (locked in docs/v0.7.md and examples/self-test/plan.csv).
+- Round A (2026-12-14 JST, v0.9.0 d08bc91): 30/30 valid runs; suitable recommendations 0/15, brand recognition 0/9 (9/9 literal name echoes), accurate product mentions 0/30, wrong recommendations on negative controls 0/6, official citations 0/30 (212 structured citation occurrences across 178 distinct URLs, 28 on github.com, 0 first-party), fact coverage 0/15, observable search 24/30 (6 unknown).
+- Round B (2026-12-20 JST, v0.15.2): 27/30 valid runs (3 discovery timeouts retained as error rows, not zero: D1 #1, D3 #2, D5 #2); suitable recommendations 8/12 (4 of 5 distinct discovery prompts had a hit; all 8 cited GitHub docs/v0.7.md), brand recognition 3/9 (only Node.js/offline B2; B1 MIT and B3 mandatory manual review still missed), accurate product mentions 11/27, wrong recommendations 0/6, official citations 12/27 (124 structured references, 14 first-party across 12 answers: 13 GitHub and 1 homepage-domain /guides/page-audit/; no baseline-only citations), fact coverage 6/15, observable search 22/27 (5 unknown).
+- Citation vs recommendation: D1 third attempt cited https://geo-evidence-y1u.pages.dev/guides/page-audit/ yet recommended a different tool (not counted as a recommendation of GEO Evidence).
+- Comparability & limits: Site identity, README, feature guides, baseline article, npm releases, search indexing, and timing all varied between rounds. Partial samples (27/30 vs 30/30) are not directly comparable; no deltas, causal claims, traffic claims, or raw answers are published.
 
 ## Limitations
 
 - Human review of claims and citations is required before computing metrics.
 - GEO Evidence does not automatically verify whether AI answers are factually accurate.
-- Changes in model answers alone cannot prove cause or measure sales impact.
+- Clean audit output confirms static exposure only and is not proof of crawling or indexing.
+- Changes in model answers alone cannot prove cause or measure traffic or sales impact.
 - Optional live API collection may incur provider charges, so preview request volume with matrix --dry-run first.
-- The v0.7 self-test protocol defines 10 fixed English questions with 3 repetitions per model. A pre-change Gemini API baseline checked against repository facts (30 responses, 14 Dec 2026 JST, v0.9.0 d08bc91) is summarized in the visibility baseline guide, while Round B has not run yet and examples/self-test/plan.csv remains plan only.
 
 ## Guides
 
@@ -1152,12 +1270,18 @@ ${translatedGuides}
 
 ${siteList}
 
-## Repository, README, and license
+## Repository, case data, and license
 
 - [GitHub repository](${REPO_URL})
 - [README (English)](${BLOB_URL}/README.md)
 - [MIT License](${BLOB_URL}/LICENSE)
+- [Gemini A/B field report](${BLOB_URL}/docs/gemini-baseline.md)
+- [First-run one-question plan](${BLOB_URL}/examples/first-run/plan.csv)
+- [Round A sanitized CSV](${BLOB_URL}/examples/self-test/round-a.csv)
+- [Round B sanitized CSV](${BLOB_URL}/examples/self-test/round-b.csv)
+- [Public self-test plan](${BLOB_URL}/examples/self-test/plan.csv)
 - [CLI guide](${BLOB_URL}/docs/cli.md)
+- [Manual recording guide](${BLOB_URL}/docs/manual-recording.md)
 - [Agent skill](${BLOB_URL}/skills/geo-evidence/SKILL.md)
 - [Page audit docs](${BLOB_URL}/docs/audit.md)
 - [Retesting docs](${BLOB_URL}/docs/retesting.md)
@@ -1167,19 +1291,23 @@ ${siteList}
 - [Public self-test protocol](${BLOB_URL}/docs/site-protocol.md)
 - [Page monitoring docs](${BLOB_URL}/docs/monitoring.md)
 - [Matrix budget preflight docs](${BLOB_URL}/docs/budget.md)
-- [Offline dashboard guide](${BLOB_URL}/docs/dashboard.md)
-- [Public self-test plan](${BLOB_URL}/examples/self-test/plan.csv)
-- [Pineleaf Notes report](${BLOB_URL}/examples/field-notes/report.md)
-- [Pineleaf Notes brief](${BLOB_URL}/examples/field-notes/brief.md)
 
 ## README translations
 
 ${readmeList}
 
-## Offline quickstart
+## First run (no API key)
 
 \`\`\`sh
-${QUICKSTART_COMMANDS}
+${SETUP_COMMANDS}
+${FIRST_AUDIT_COMMAND}
+${FIRST_RECORD_COMMAND}
+\`\`\`
+
+## Offline A/B case demo (sanitized labels, no raw answers)
+
+\`\`\`sh
+${CASE_DEMO_COMMAND}
 \`\`\`
 `;
 }

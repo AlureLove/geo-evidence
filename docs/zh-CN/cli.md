@@ -2,41 +2,65 @@
 
 [首页](../../README.zh-CN.md) · [English](../cli.md)
 
-[手动记录](manual-recording.md) · [单页静态审计](audit.md)
+[任务指南](tasks.md) · [首次上手（英文）](../../examples/first-run/README.md) · [手动记录](manual-recording.md) · [站点地图检查](sitemaps.md)
 
-## 先用两轮回答复盘
+## 首次上手与真实案例演示（无需 API 密钥）
 
-在仓库根目录使用 Node.js 22.14 或更高版本和 npm。这个虚构案例在安装依赖后可离线运行。
+请使用 Node.js 22.14 或更高版本与 npm。可直接使用已安装的 `geo-evidence` 命令，或从源码目录构建后运行（`npm ci`、`npm run build`，再执行 `node dist/cli.js`）。
+
+### 1. 首次上手：审计公开页面并手动记录一条网页回答
 
 ```sh
+# 审计 GEO Evidence 公开官网（检查初始静态 HTML、robots.txt、sitemap.xml、llms.txt，不能证明搜索已收录）
+geo-evidence audit https://geo-evidence-y1u.pages.dev/ -f html -o first-audit.html
+
+# 在已构建的源码目录，用单题空白网页计划 B1 生成离线记录器
 npm ci
 npm run build
-node dist/cli.js measure examples/zh-CN/field-notes/after.csv --baseline examples/zh-CN/field-notes/before.csv
+node dist/cli.js record examples/first-run/plan.csv -o first-question.html
 ```
 
-松页笔记的提及率从 2/5 升到 5/5，有效推荐从 1/3 升到 2/3，但 B5 把仅支持 Mac 的产品推荐给了 Windows 用户。加上 `-f html -o results.html` 查看各项分子、分母和回答编号，或用 `-f json` 导出数据。
+在本地打开 `first-question.html`，到 Gemini 网页端新开会话提出 `B1`（取自 [`examples/self-test/plan.csv`](../../examples/self-test/plan.csv)），粘贴真实回答与引用链接，并对照 [`LICENSE`](../../LICENSE) 人工核验事实（MIT 许可证，允许在保留版权与许可声明的前提下修改和再分发）。不含任何预填结果。随后在自己的公开网址与问题上重复上述两步，详见[首次上手指南（英文）](../../examples/first-run/README.md)。
 
-自己的项目可以手工填写[记录表](../../skills/geo-evidence/assets/prompt-runs.csv)，也可用 `collect` 请求指定的兼容接口。先准备问题、模型名和完整接口地址。每行发起一次请求，可能产生费用。若需要鉴权，通过环境变量 `GEO_API_KEY` 提供令牌。
+### 2. 真实案例离线演示（A 轮与 B 轮）
+
+与首次上手分开，`demo` 直接统计我们在 Gemini API 上完成的两轮脱敏标注记录（[`examples/self-test/round-a.csv`](../../examples/self-test/round-a.csv) 与 [`examples/self-test/round-b.csv`](../../examples/self-test/round-b.csv)），不含原始回答，也无需 API 密钥：
+
+```sh
+geo-evidence demo -f html -o case.html
+# 或从已构建的源码目录运行：
+node dist/cli.js demo -f html -o case.html
+```
+
+A 轮（`v0.9.0`，2026-12-14 JST）取得 `30/30` 有效回答（品牌识别 `0/9`、有效推荐 `0/15`、官方引用 `0/30`）；B 轮（`v0.15.2`，2026-12-20 JST）取得 `27/30` 有效回答，3 次发现题超时按 `error` 保留（品牌识别 `3/9` 且仅命中 `B2`、有效推荐 `8/12`、准确提及 `11/27`、官方引用 `12/27`、事实覆盖 `6/15`、负向对照错误推荐 `0/6`）。残缺样本不可直接对比，不提供差值或因果结论。详见 [Gemini A/B 轮研究](gemini-baseline.md)，也可离线生成配套本地仪表盘：
+
+```sh
+node dashboard/cli.mjs build --config examples/self-test/dashboard.json --out dashboard.html --as-of 2026-12-20
+```
+
+## 采集并统计自己的回答
+
+将[空白记录表](../../skills/geo-evidence/assets/prompt-runs.csv)复制到私有目录。网页或应用观测可用 `record` 与 `import` 手动录入；API 回答也可用 `collect` 请求指定的兼容接口。先准备自己的问题、模型名和完整接口地址。每行发起一次请求，可能产生费用。若需要鉴权，通过环境变量 `GEO_API_KEY` 提供令牌。
 
 ```sh
 node dist/cli.js collect private/plan.csv --endpoint "$CHAT_ENDPOINT" -o private/round-b
-# 核对原始回答，在 runs.csv 中填写人工判定后再比较
-node dist/cli.js measure private/round-b/runs.csv --baseline private/round-a/runs.csv
+# 人工核对原始回答，在 runs.csv 副本中填写判定后再比较
+node dist/cli.js measure private/round-b/reviewed.csv --baseline private/round-a/reviewed.csv -f html -o reports/results.html
 ```
 
 详见[效果评估与验收标准](measurement.md)。调用 `collect`、实采 `matrix` 或 `probe --live` 时会发送问题。CSV 的地域和搜索条件仅供记录，API 的观测结果不能代表其他产品界面。
 
 ## 跟踪多个模型的变化
 
-完成上面的构建后，可离线预览五道题在两个模型上的请求量，再用三轮虚构数据生成报告。
+以下命令使用 `test/fixtures/zh-CN/field-notes/` 下的**合成测试样例**（用于验证 `matrix --dry-run` 与多轮 `trend` 计算逻辑的测试输入，区别于 `examples/self-test/` 中的真实自测案例）。完成构建后均可离线运行。
 
 ```sh
-node dist/cli.js matrix examples/zh-CN/field-notes/plan.csv --targets examples/zh-CN/field-notes/history/targets.json --dry-run
+node dist/cli.js matrix test/fixtures/zh-CN/field-notes/plan.csv --targets test/fixtures/zh-CN/field-notes/history/targets.json --dry-run
 mkdir -p reports
-node dist/cli.js trend examples/zh-CN/field-notes/history/2026-11-01.csv examples/zh-CN/field-notes/history/2026-11-08.csv examples/zh-CN/field-notes/history/2026-11-15.csv -f html -o reports/trend.html
+node dist/cli.js trend test/fixtures/zh-CN/field-notes/history/2026-11-01.csv test/fixtures/zh-CN/field-notes/history/2026-11-08.csv test/fixtures/zh-CN/field-notes/history/2026-11-15.csv -f html -o reports/trend.html
 ```
 
-打开 `reports/trend.html`。前两轮总体有效推荐均为 3/6，但 cedar 从 1/3 升到 2/3，birch 从 2/3 降到 1/3。逐个模型查看，才能发现这两种变化。某个模型缺测时，报告保留空位，不跨轮计算变化。
+在这份合成测试样例中，前两轮总体有效推荐均为 3/6，但 cedar 从 1/3 升到 2/3，birch 从 2/3 降到 1/3。逐个模型查看才能发现这两种变化。某个模型缺测时，报告保留空位，不跨轮计算变化。
 
 实际采集前，请替换示例中的地址和模型，核对每个目标的密钥变量及请求费用。完整步骤见[多模型采集与趋势报告](trends.md)。
 
@@ -45,23 +69,23 @@ node dist/cli.js trend examples/zh-CN/field-notes/history/2026-11-01.csv example
 [十个服务的配置模板](../../examples/search/targets.example.json)覆盖 OpenAI、Gemini、Anthropic、Perplexity、xAI、DeepSeek、豆包、Kimi、通义千问和腾讯混元。按实际账户替换地址和模型标识，只保留授权目标。协议经过本地模拟验收，真实账号权限需要单独验证。
 
 ```sh
-node dist/cli.js matrix examples/zh-CN/field-notes/plan.csv --targets examples/search/targets.example.json --dry-run
+node dist/cli.js matrix examples/self-test/plan.csv --targets examples/search/targets.example.json --dry-run
 node dist/cli.js probe --targets private/targets.json
 ```
 
-`probe` 默认离线检查清单与密钥状态。加 `--live` 才会向每个就绪目标发送一次可能计费的测试问题。实采时分开记录搜索意图、触发证据、检索来源和正文引用。可按自行填写的 token 单价估算费用。网页与 App 的手工观测用 `import` 导入，`review-plan` 在本地生成待复核计划，正式评分须经人工确认。详见[搜索证据采集与操作指南](collection.md)。
+`probe` 默认离线检查清单与密钥状态。加 `--live` 才会向每个就绪目标发送一次可能计费的测试问题。实采时分开记录搜索意图、触发证据、检索来源和正文引用，并可按自行填写的 token 单价估算费用。网页与 App 的手工观测用 `import` 导入，`review-plan` 在本地生成待复核计划，正式评分须经人工确认。详见[搜索证据采集与操作指南](collection.md)。
 
 ## 从源码运行单页审计
 
-准备 Node.js 22.14 或更高版本和 npm，在仓库根目录运行以下命令。把示例网址换成你有权检查的公开页面。
+准备 Node.js 22.14 或更高版本和 npm，在仓库根目录运行以下命令。把网址换成你有权检查的公开页面。
 
 ```sh
 npm ci
 npm run build
-node dist/cli.js audit https://example.com/
+node dist/cli.js audit https://geo-evidence-y1u.pages.dev/
 mkdir -p reports
-node dist/cli.js audit https://example.com/ --format json --output reports/before.json
-node dist/cli.js audit https://example.com/ --format html --output reports/review.html
+node dist/cli.js audit https://geo-evidence-y1u.pages.dev/ --format json --output reports/before.json
+node dist/cli.js audit https://geo-evidence-y1u.pages.dev/ --format html --output reports/review.html
 ```
 
 每次命令都会重新请求网页，跟随跳转，并在最终站点检查 `/robots.txt`、`/sitemap.xml` 和 `/llms.txt`。工具读取初始 HTML，不执行页面脚本，也不沿正文链接爬站。站点地图可能位于其他路径。默认 `--sitemap-children 0` 不产生额外请求。将其设为 1 到 10 时，会优先检查 `/sitemap.xml` 索引列出的同源子文件，再检查同源 `robots.txt` 声明的其他同源站点地图，即使根 `/sitemap.xml` 不存在也同样适用。额外站点地图共享去重、数量上限和总字节预算，不跟随重定向或嵌套索引，同时支持包括 `.xml.gz` 在内的独立 gzip 站点地图，并对下载文件与解压内容均限制大小，超限不判为服务器故障。详见[站点地图检查](sitemaps.md)。即使可选的 `llms.txt` 存在，也无法据此确认平台会使用它。
@@ -91,17 +115,7 @@ node dist/cli.js render https://example.com/ --wait-ms 1500 -f html -o reports/r
 
 只有 `render` 需要浏览器，安装时不会下载浏览器。运行 `npm test` 可用本地样例验证命令，设置 `GEO_TEST_BROWSER_PATH` 指向 Chrome 可执行文件可加入浏览器测试。详见[改版复测与验收标准](retesting.md)。要判断实际推荐有没有变化，再按[测量方法](../../skills/geo-evidence/references/zh-CN/measurement.md)对照两轮回答。
 
-## 先试一个案例
-
-一家虚构的笔记应用，改版前出现在 5 条回答中的 2 条，改版后出现在全部 5 条里。新出现的推荐中有一条会误导用户。
-
-让能读取本地文件的助手打开项目，直接发送下面这段话。样例无需联网查询或另配搜索平台密钥。
-
-> 阅读 skills/geo-evidence/SKILL.md。只使用 examples/zh-CN/field-notes/brief.md 和 examples/zh-CN/field-notes/answers.csv 的数据，离线评估两轮结果。给出每项指标的分子、分母和回答编号，指出错误推荐，说明能否证明业务增长。完成后再与示例报告核对。
-
-可以直接查看[业务事实](../../examples/zh-CN/field-notes/brief.md)、[十条模拟回答](../../examples/zh-CN/field-notes/answers.csv)和[参考答案](../../examples/zh-CN/field-notes/report.md)。这些数字仅演示评估方法。
-
-## 用在自己的项目
+## 用在自己的项目（Agent Skill）
 
 直接让助手读取[技能入口](../../skills/geo-evidence/SKILL.md)，或把 `skills/geo-evidence` 整个目录复制到所用工具的技能目录。保留目录名和内部结构，具体位置取决于工具。该目录遵循 [Agent Skills 规范](https://agentskills.io/specification)。
 

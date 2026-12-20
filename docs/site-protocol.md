@@ -74,7 +74,7 @@ Technical checks verify what the site exposes, not how models answer. Lock the p
 
 ### Self-test plan template and dry-run preview
 
-A fictional, ready-to-copy starter template containing these 10 prompts repeated 3 times (`30` `not_run` rows in campaign `geo-evidence-site-A`, `prompt_set_version` `geo-site-en-1`, with no collected answers or review labels) is published at [examples/self-test/plan.csv](../examples/self-test/plan.csv).
+A blank, ready-to-copy starter template containing these 10 prompts repeated 3 times (`30` `not_run` rows in campaign `geo-evidence-site-A`, `prompt_set_version` `geo-site-en-1`, with no collected answers or review labels) is published at [examples/self-test/plan.csv](../examples/self-test/plan.csv). For a single-question (`B1`) manual web first run with no API key, see [examples/first-run/plan.csv](../examples/first-run/plan.csv) and [examples/first-run/README.md](../examples/first-run/README.md). Sanitized Round A (`v0.9.0`, 2026-12-14 JST) and Round B (`v0.15.2`, 2026-12-20 JST) review records (with no raw answers) are published at [examples/self-test/round-a.csv](../examples/self-test/round-a.csv) and [examples/self-test/round-b.csv](../examples/self-test/round-b.csv) and documented in [docs/gemini-baseline.md](gemini-baseline.md).
 
 Preview the planned request count offline across the 10 provider templates in [examples/search/targets.example.json](../examples/search/targets.example.json):
 

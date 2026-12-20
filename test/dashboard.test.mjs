@@ -13,8 +13,8 @@ import { RUN_COLUMNS, serializeRuns } from "../dist/runs.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
 const DASHBOARD_CLI_PATH = path.resolve(REPO_ROOT, "dashboard/cli.mjs");
-const FIELD_NOTES_BEFORE = path.resolve(REPO_ROOT, "examples/field-notes/before.csv");
-const FIELD_NOTES_AFTER = path.resolve(REPO_ROOT, "examples/field-notes/after.csv");
+const FIELD_NOTES_BEFORE = path.resolve(REPO_ROOT, "test/fixtures/field-notes/before.csv");
+const FIELD_NOTES_AFTER = path.resolve(REPO_ROOT, "test/fixtures/field-notes/after.csv");
 
 const DAILY_SERIES_KEYS = [
   "views",

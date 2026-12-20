@@ -4,31 +4,31 @@
 
 Suppose you are reviewing a product's weekly report. For two weeks in a row, three out of six eligible answers correctly recommended the product. Treating that as "no change" hides the fact that two models moved in opposite directions.
 
-## Reproduce in two minutes
+## Offline syntax check with synthetic test fixtures
 
-From the repository root with Node.js 22.14 or later, run `npm ci` and `npm run build`. All commands below run offline.
+The commands below use **synthetic test fixtures** under `test/fixtures/field-notes/` (test inputs for verifying `matrix --dry-run` and multi-round `trend` calculations, distinct from the real self-test case evidence in [docs/gemini-baseline.md](gemini-baseline.md) and `examples/self-test/`). From the repository root with Node.js 22.14 or later, run `npm ci` and `npm run build`. All commands below run offline.
 
 ```sh
-node dist/cli.js matrix examples/field-notes/plan.csv --targets examples/field-notes/history/targets.json --dry-run
+node dist/cli.js matrix test/fixtures/field-notes/plan.csv --targets test/fixtures/field-notes/history/targets.json --dry-run
 mkdir -p reports
-node dist/cli.js trend examples/field-notes/history/2026-11-01.csv \
-  examples/field-notes/history/2026-11-08.csv \
-  examples/field-notes/history/2026-11-15.csv -f html -o reports/trend.html
+node dist/cli.js trend test/fixtures/field-notes/history/2026-11-01.csv \
+  test/fixtures/field-notes/history/2026-11-08.csv \
+  test/fixtures/field-notes/history/2026-11-15.csv -f html -o reports/trend.html
 ```
 
 The dry run should list 2 models with 5 requests each, totaling 10 planned requests. Open `reports/trend.html` and verify the denominators for suitable recommendations and wrong recommendations.
 
 | Round | cedar suitable | birch suitable | Overall suitable | Overall wrong |
 |---|---:|---:|---:|---:|
-| [Nov 1](../examples/field-notes/history/2026-11-01.csv) | 1/3 | 2/3 | 3/6 | 0/2 |
-| [Nov 8](../examples/field-notes/history/2026-11-08.csv) | 2/3 | 1/3 | 3/6 | 1/2 |
-| [Nov 15](../examples/field-notes/history/2026-11-15.csv) | 2/3 | 2/3 | 4/6 | 0/2 |
+| [Nov 1](../test/fixtures/field-notes/history/2026-11-01.csv) | 1/3 | 2/3 | 3/6 | 0/2 |
+| [Nov 8](../test/fixtures/field-notes/history/2026-11-08.csv) | 2/3 | 1/3 | 3/6 | 1/2 |
+| [Nov 15](../test/fixtures/field-notes/history/2026-11-15.csv) | 2/3 | 2/3 | 4/6 | 0/2 |
 
-The sample regroups the [ten existing answers](../examples/field-notes/answers.csv) under two fictional model names. Each row's `answer_evidence_path` points to the original text and answer ID. On Nov 8, `t1-A5` maps to B5, which falsely recommends Pineleaf Notes for Windows despite citing S1. Checking the negative prompts in the table shows that this error disappears in the next round. The sample is for recalculation only and cannot evaluate real services.
+The sample regroups the [ten existing answers](../test/fixtures/field-notes/answers.csv) under two fictional model names. Each row's `answer_evidence_path` points to the original text and answer ID. On Nov 8, `t1-A5` maps to B5, which falsely recommends Pineleaf Notes for Windows despite citing S1. Checking the negative prompts in the table shows that this error disappears in the next round. The sample is for recalculation only and cannot evaluate real services.
 
 ## Prepare your own collection
 
-1. Copy the [plan sheet](../examples/field-notes/plan.csv) and [target list](../examples/field-notes/history/targets.json) into a private directory and replace the example values. Lock down your prompts, verified product facts, constraints, and grading rules first.
+1. Copy the [plan sheet](../test/fixtures/field-notes/plan.csv) and [target list](../test/fixtures/field-notes/history/targets.json) into a private directory and replace the example values. Lock down your prompts, verified product facts, constraints, and grading rules first.
 2. Keep the 30-column header. Each row is one planned run of one prompt. Use one `campaign_id`, one `prompt_set_version`, and one placeholder platform and model pair, with `product_surface=api` and `new_session=yes`. Assign a unique `run_id` to every repeat. Change `campaign_id` in the next round, and keep `prompt_set_version` unchanged if the prompt set stays the same.
 3. For each target, set the platform, model, and full trusted endpoint URL. One platform can list multiple distinct models. Endpoints follow the [v0.4 request and response format](measurement.md). Search, location, and personalization conditions remain the collector's responsibility to verify.
 4. Preview the targets and request count first. Run a live collection only after confirming that the prompts can be sent, every URL in the list is trusted, each key maps to the right destination, and the cost is acceptable.

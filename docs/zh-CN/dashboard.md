@@ -4,7 +4,7 @@
 
 GEO Evidence v0.12.0 新增本地单文件离线仪表盘，作为独立命令行入口（`geo-dashboard`）发布。它将人工复核后的 GEO 轮次、批量网页审计、运营/改版事件、可选的本地分析/活跃/竞品 CSV 以及按需拉取的 GitHub 仓库快照汇总为单个离线 HTML 文件（也可同时导出结构化 JSON）。
 
-[examples/dashboard/](../../examples/dashboard/) 下的所有样例文件均属于虚构的 **Pineleaf Notes** 练习案例，仅用于演示配置方式、周期口径与界面展示，不代表任何真实产品使用量、搜索排名或客户成效。
+查看真实案例证据请使用 [`examples/self-test/dashboard.json`](../../examples/self-test/dashboard.json)，它加载脱敏后的 Gemini A 轮（[`examples/self-test/round-a.csv`](../../examples/self-test/round-a.csv)）与 B 轮（[`examples/self-test/round-b.csv`](../../examples/self-test/round-b.csv)）自测记录，不含原始回答。`test/fixtures/dashboard/` 下的**合成测试样例**（虚构 **Pineleaf Notes**）仅作为技术测试输入保留，用于演示可选分析、活跃、竞品和留存字段格式，并非真实案例证据。
 
 ## 隐私与安全边界
 
@@ -26,29 +26,40 @@ GEO Evidence v0.12.0 新增本地单文件离线仪表盘，作为独立命令�
 ```sh
 npm ci
 npm run build
-mkdir -p reports
-node dashboard/cli.mjs build --config examples/dashboard/project.json --out reports/dashboard.html --as-of 2026-11-14
+node dashboard/cli.mjs build --config examples/self-test/dashboard.json --out dashboard.html --as-of 2026-12-20
 ```
 
-在本地浏览器中打开 `reports/dashboard.html`。该虚构样例（[examples/dashboard/project.json](../../examples/dashboard/project.json)）包含：
-
-- 仓库中两份已完成人工复核的样例文件：[examples/field-notes/before.csv](../../examples/field-notes/before.csv)（`2026-11-01`，`Round A`）与 [examples/field-notes/after.csv](../../examples/field-notes/after.csv)（`2026-11-08`，`Round B`）。
-- 连续 14 天（`2026-11-01` 至 `2026-11-14`）的虚构每日 [analytics.csv](../../examples/dashboard/analytics.csv) 与伪匿名 [activity.csv](../../examples/dashboard/activity.csv)，演示完整的 7 天对比前 7 天统计、跨天复访去重（周活 WAU 小于每日活跃之和），以及一个观测零活日（`2026-11-03`）。
-- 两条虚构项目事件，以及 [competitors.csv](../../examples/dashboard/competitors.csv) 中的示意性竞品标注。
+在本地浏览器中打开 `dashboard.html`。真实自测配置（[`examples/self-test/dashboard.json`](../../examples/self-test/dashboard.json)）汇总了脱敏后的 A 轮（`2026-12-14`，[`examples/self-test/round-a.csv`](../../examples/self-test/round-a.csv)）与 B 轮（`2026-12-20`，[`examples/self-test/round-b.csv`](../../examples/self-test/round-b.csv)）人工标注记录，不含原始回答。
 
 如需指定中文界面、预选默认时间窗口或同时导出结构化 JSON：
 
 ```sh
+mkdir -p reports
 node dashboard/cli.mjs build \
-  --config examples/dashboard/project.json \
+  --config examples/self-test/dashboard.json \
   --out reports/dashboard.html \
   --lang zh-CN \
-  --as-of 2026-11-14 \
+  --as-of 2026-12-20 \
   --period 7 \
   --json reports/dashboard.json
 ```
 
 `--lang` 支持：`en`（默认）、`zh-CN`、`zh-TW`、`ja`、`ko`。`--period` 支持：`7`（默认）、`28`、`30`。
+
+### 可选 CSV 合成测试样例（`test/fixtures/dashboard/project.json`）
+
+如需使用**合成测试样例**（虚构 Pineleaf Notes——仅作技术测试输入，并非真实案例证据）离线演练可选分析、伪匿名活跃、留存与竞品 CSV 格式：
+
+```sh
+mkdir -p reports
+node dashboard/cli.mjs build --config test/fixtures/dashboard/project.json --out reports/fixture-dashboard.html --as-of 2026-11-14
+```
+
+该合成测试样例（[`test/fixtures/dashboard/project.json`](../../test/fixtures/dashboard/project.json)）包含：
+
+- 两份合成复核测试样例：[test/fixtures/field-notes/before.csv](../../test/fixtures/field-notes/before.csv)（`2026-11-01`，`Round A`）与 [test/fixtures/field-notes/after.csv](../../test/fixtures/field-notes/after.csv)（`2026-11-08`，`Round B`）。
+- 连续 14 天（`2026-11-01` 至 `2026-11-14`）的虚构每日 [analytics.csv](../../test/fixtures/dashboard/analytics.csv) 与伪匿名 [activity.csv](../../test/fixtures/dashboard/activity.csv)，演示完整的 7 天对比前 7 天统计、跨天复访去重（周活 WAU 小于每日活跃之和），以及一个观测零活日（`2026-11-03`）。
+- 两条虚构项目事件，以及 [competitors.csv](../../test/fixtures/dashboard/competitors.csv) 中的示意性竞品标注。
 
 ## 同步、构建与打印
 

@@ -4,15 +4,15 @@
 
 To verify whether an answer cites your official site, check three things separately. Was search enabled during collection? Did that request actually run a search? Did the final answer cite the official site as a source? A page can appear in retrieved candidates and still go uncited.
 
-## Five-minute offline walkthrough
+## Offline command check with synthetic test fixtures
 
-From the repository root, run `npm ci` and `npm run build` with Node.js 22.14 or later. None of the commands below send data to model services. Output paths must be new paths.
+The commands below use **synthetic test fixtures** (`test/fixtures/field-notes/` and `examples/search/`) strictly as offline test inputs to verify `matrix --dry-run`, `import`, and `review-plan` syntax. They are distinct from the real self-test case evidence in [docs/gemini-baseline.md](gemini-baseline.md) (`examples/self-test/`) and the real single-question web first run in [`examples/first-run/README.md`](../examples/first-run/README.md). From the repository root, run `npm ci` and `npm run build` with Node.js 22.14 or later. None of the commands below send data to model services. Output paths must be new paths.
 
 ```sh
-node dist/cli.js matrix examples/field-notes/plan.csv --targets examples/search/targets.example.json --dry-run
+node dist/cli.js matrix test/fixtures/field-notes/plan.csv --targets examples/search/targets.example.json --dry-run
 mkdir -p private
-node dist/cli.js import examples/search/web-plan.csv examples/search/web-answers.json -o private/demo-web
-node dist/cli.js review-plan private/demo-web examples/field-notes/brief.md -o private/suggestions.csv
+node dist/cli.js import test/fixtures/search/web-plan.csv test/fixtures/search/web-answers.json -o private/demo-web
+node dist/cli.js review-plan private/demo-web test/fixtures/field-notes/brief.md -o private/suggestions.csv
 ```
 
 Five prompts across ten targets preview 50 planned requests. Open `private/demo-web/runs.csv` to inspect the two imported observations, with full answers saved under `answers/`. The first row marks search as triggered, and the second marks it as unknown. Labels for brand mentions and recommendations remain blank, so the file cannot be passed to `measure` yet. The generated review plan contains the facts, prompts, and raw answers and stays in your private directory. Do not send walkthrough materials to live services.
@@ -69,7 +69,7 @@ node dist/cli.js matrix private/plan.csv --targets private/targets.json -o priva
 
 ## Import web or app observations
 
-Use the [web prompt plan](../examples/search/web-plan.csv) and [sample observations](../examples/search/web-answers.json). Record the actual platform, model, locale, region, sign-in state, search setting, and new-session status for each prompt. Use `unknown` when the interface does not show the model. Set `product_surface` to `web` or `app`. By default, each planned `run_id` appears once in the JSON array. With `--partial`, missing IDs stay in `runs.csv` as `not_run`. Each observation requires `run_at` with a time zone. A valid observation needs the original `answer`. For `error` or `incomparable` observations, include `run_status` and a `reason`. [Manual recording](manual-recording.md) Keep your own raw screenshots. This command never signs in to, scrapes, or automates external products.
+Use the [web prompt plan](../test/fixtures/search/web-plan.csv) and [sample observations](../test/fixtures/search/web-answers.json). Record the actual platform, model, locale, region, sign-in state, search setting, and new-session status for each prompt. Use `unknown` when the interface does not show the model. Set `product_surface` to `web` or `app`. By default, each planned `run_id` appears once in the JSON array. With `--partial`, missing IDs stay in `runs.csv` as `not_run`. Each observation requires `run_at` with a time zone. A valid observation needs the original `answer`. For `error` or `incomparable` observations, include `run_status` and a `reason`. [Manual recording](manual-recording.md) Keep your own raw screenshots. This command never signs in to, scrapes, or automates external products.
 
 ## Assisted review and human confirmation
 

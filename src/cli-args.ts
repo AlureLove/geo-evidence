@@ -169,7 +169,7 @@ export function getHelpText(): string {
   return `${TOOL_NAME} v${TOOL_VERSION}
 
 Usage:
-  ${TOOL_NAME} demo [--format text|json|html] [--output <file>]  (offline, fictional data)
+  ${TOOL_NAME} demo [--format text|json|html] [--output <file>]  (offline, sanitized A/B self-study)
   ${TOOL_NAME} record <web-plan.csv> --output <new-recorder.html>
   ${TOOL_NAME} import <web-plan.csv> <answers.json> [--partial] --output <new-dir>
   ${TOOL_NAME} review-plan <capture-dir> <facts.md> --output <new-plan.csv>
