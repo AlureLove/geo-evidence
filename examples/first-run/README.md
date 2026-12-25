@@ -21,7 +21,7 @@ Audit the public GEO Evidence site and save an offline HTML report:
 node dist/cli.js audit https://geo-evidence-y1u.pages.dev/ -f html -o first-audit.html
 ```
 
-*(Optional installed CLI alternative: run `npm install -g https://github.com/AlureLove/geo-evidence/releases/download/v0.16.0/geo-evidence-0.16.0.tgz`, then `geo-evidence audit https://geo-evidence-y1u.pages.dev/ -f html -o first-audit.html`.)*
+*(Optional installed CLI alternative: run `npm install -g https://github.com/AlureLove/geo-evidence/releases/download/v0.16.1/geo-evidence-0.16.1.tgz`, then `geo-evidence audit https://geo-evidence-y1u.pages.dev/ -f html -o first-audit.html`.)*
 
 Open `first-audit.html` in a browser. Inspect the initial static HTML, `robots.txt`, `sitemap.xml`, and `llms.txt` checks. This shows what the page exposes to static fetchers; it is **not** proof of search indexing or ranking.
 

@@ -151,7 +151,7 @@ test("task guides, changelog, first-run guide, and legacy document links resolve
     }
   }
 
-  assert.ok(readRootFile("CHANGELOG.md").includes("## 0.16.0"), "CHANGELOG.md missing 0.16.0");
+  assert.ok(readRootFile("CHANGELOG.md").includes("## 0.16.1"), "CHANGELOG.md missing 0.16.1");
 
   for (const study of ["docs/gemini-baseline.md", "docs/zh-CN/gemini-baseline.md"]) {
     const content = readRootFile(study);

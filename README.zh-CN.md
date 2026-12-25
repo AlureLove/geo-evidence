@@ -39,7 +39,7 @@ node dist/cli.js record examples/first-run/plan.csv -o first-question.html
 
 ### 可选：全局安装 CLI 的替代方式
 
-如需全局安装（`npm install -g https://github.com/AlureLove/geo-evidence/releases/download/v0.16.0/geo-evidence-0.16.0.tgz`），可在任意目录执行单页审计：
+如需全局安装（`npm install -g https://github.com/AlureLove/geo-evidence/releases/download/v0.16.1/geo-evidence-0.16.1.tgz`），可在任意目录执行单页审计：
 
 ```sh
 geo-evidence audit https://geo-evidence-y1u.pages.dev/ -f html -o first-audit.html
@@ -57,7 +57,7 @@ geo-evidence audit https://geo-evidence-y1u.pages.dev/ -f html -o first-audit.ht
 node dist/cli.js demo -f html -o case.html
 ```
 
-如已全局安装 CLI（`npm install -g https://github.com/AlureLove/geo-evidence/releases/download/v0.16.0/geo-evidence-0.16.0.tgz`）：
+如已全局安装 CLI（`npm install -g https://github.com/AlureLove/geo-evidence/releases/download/v0.16.1/geo-evidence-0.16.1.tgz`）：
 
 ```sh
 geo-evidence demo -f html -o case.html

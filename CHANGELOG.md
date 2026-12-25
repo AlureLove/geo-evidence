@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.1
+
+- Require parse5 8.1.1 or newer in the 8.x line for static HTML parsing to address GHSA-wp8c-jm64-5g84.
+- Update the development-only domutils dependency to 4.1.2 with Cheerio selector compatibility.
+- Emit `sitemap.txt` from the site build using the same URL list as `sitemap.xml`.
+
 ## 0.16.0
 
 - Replace the fictional `demo` onboarding example with our sanitized Gemini API Round A (`v0.9.0`, 2026-12-14 JST) and Round B (`v0.15.2`, 2026-12-20 JST) self-test measurement (`examples/self-test/round-a.csv` and `examples/self-test/round-b.csv`, with no raw answers) and real offline dashboard config (`examples/self-test/dashboard.json`); move old synthetic fixture data to `test/fixtures` (development checkout only).

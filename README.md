@@ -39,7 +39,7 @@ Open `first-question.html` locally, ask `B1` in a fresh Gemini web chat, paste t
 
 ### Optional: installed CLI alternative
 
-If you prefer a global installation (`npm install -g https://github.com/AlureLove/geo-evidence/releases/download/v0.16.0/geo-evidence-0.16.0.tgz`), you can run the audit from any directory:
+If you prefer a global installation (`npm install -g https://github.com/AlureLove/geo-evidence/releases/download/v0.16.1/geo-evidence-0.16.1.tgz`), you can run the audit from any directory:
 
 ```sh
 geo-evidence audit https://geo-evidence-y1u.pages.dev/ -f html -o first-audit.html
@@ -57,7 +57,7 @@ From the same built checkout:
 node dist/cli.js demo -f html -o case.html
 ```
 
-With the installed CLI (`npm install -g https://github.com/AlureLove/geo-evidence/releases/download/v0.16.0/geo-evidence-0.16.0.tgz`):
+With the installed CLI (`npm install -g https://github.com/AlureLove/geo-evidence/releases/download/v0.16.1/geo-evidence-0.16.1.tgz`):
 
 ```sh
 geo-evidence demo -f html -o case.html

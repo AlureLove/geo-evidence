@@ -1,6 +1,6 @@
 # Examples
 
-GEO Evidence `0.16.0` requires Node.js `22.14+`, needs no API key for the first run or offline case demo, and makes no implicit external calls. Use the installed `geo-evidence` CLI, or build from a source checkout (`npm ci` and `npm run build`, then `node dist/cli.js`).
+GEO Evidence `0.16.1` requires Node.js `22.14+`, needs no API key for the first run or offline case demo, and makes no implicit external calls. Use the installed `geo-evidence` CLI, or build from a source checkout (`npm ci` and `npm run build`, then `node dist/cli.js`).
 
 The guided **first run** and the **real self-test case** below are distinct workflows.
 

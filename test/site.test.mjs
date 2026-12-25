@@ -277,7 +277,7 @@ describe("static site build", () => {
       const software = ld.find((n) => hasLdType(n, "SoftwareApplication"));
       assert.ok(software, `Missing SoftwareApplication JSON-LD in ${loc.rel}`);
       assert.equal(software["@id"], `${ORIGIN}/#software`, `Bad SoftwareApplication @id in ${loc.rel}`);
-      assert.equal(software.softwareVersion, "0.16.0", `Expected softwareVersion 0.16.0 in ${loc.rel}`);
+      assert.equal(software.softwareVersion, "0.16.1", `Expected softwareVersion 0.16.1 in ${loc.rel}`);
       assert.ok(hasLicense(software.license), `Missing SoftwareApplication license in ${loc.rel}`);
       const text = visibleText($);
       assert.ok($("title").text().trim() && ($('meta[name="description"]').attr("content") ?? "").trim() && $("h1").first().text().trim() && text.length >= 120, `Incomplete static HTML in ${loc.rel}`);
@@ -441,7 +441,7 @@ describe("static site build", () => {
     const llms = await read(path.join(tmpDist, "llms.txt"));
     assert.ok(llms.trim().length >= 80 && /^#\s+\S/m.test(llms) && llms.includes(ORIGIN));
     for (const token of [
-      "0.16.0",
+      "0.16.1",
       "docs/gemini-baseline.md",
       "examples/first-run/plan.csv",
       "examples/self-test/round-a.csv",

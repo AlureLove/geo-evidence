@@ -39,7 +39,7 @@ node dist/cli.js record examples/first-run/plan.csv -o first-question.html
 
 ### 선택 사항: 전역 설치 CLI 사용
 
-전역 설치(`npm install -g https://github.com/AlureLove/geo-evidence/releases/download/v0.16.0/geo-evidence-0.16.0.tgz`)를 원하면 어느 디렉터리에서나 페이지 진단을 실행할 수 있습니다.
+전역 설치(`npm install -g https://github.com/AlureLove/geo-evidence/releases/download/v0.16.1/geo-evidence-0.16.1.tgz`)를 원하면 어느 디렉터리에서나 페이지 진단을 실행할 수 있습니다.
 
 ```sh
 geo-evidence audit https://geo-evidence-y1u.pages.dev/ -f html -o first-audit.html
@@ -57,7 +57,7 @@ geo-evidence audit https://geo-evidence-y1u.pages.dev/ -f html -o first-audit.ht
 node dist/cli.js demo -f html -o case.html
 ```
 
-전역 설치된 CLI(`npm install -g https://github.com/AlureLove/geo-evidence/releases/download/v0.16.0/geo-evidence-0.16.0.tgz`)를 사용할 때:
+전역 설치된 CLI(`npm install -g https://github.com/AlureLove/geo-evidence/releases/download/v0.16.1/geo-evidence-0.16.1.tgz`)를 사용할 때:
 
 ```sh
 geo-evidence demo -f html -o case.html
