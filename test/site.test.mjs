@@ -457,6 +457,14 @@ describe("static site build", () => {
     assert.ok($404("a[href]").toArray().some((el) => { const h = ($404(el).attr("href") ?? "").trim(); if (!h || /^(?:mailto:|tel:|javascript:)/i.test(h)) return false; const u = new URL(h, `${ORIGIN}/404.html`); return u.origin === ORIGIN && u.pathname === "/"; }), "404.html must link to /");
   });
 
+  it("writes sitemap.txt with exactly the sitemap.xml loc URLs in the same order", async () => {
+    const $map = load(await read(path.join(tmpDist, "sitemap.xml")), { xmlMode: true });
+    const locs = $map("url > loc").toArray().map((el) => $map(el).text());
+    assert.equal(locs.length, EXPECTED_PAGES.length, "Expected 20 URLs in sitemap.xml");
+    const txt = await readFile(path.join(tmpDist, "sitemap.txt"));
+    assert.deepEqual(txt, Buffer.from(`${locs.join("\n")}\n`, "utf8"), "sitemap.txt must match sitemap.xml locs byte for byte");
+  });
+
   it("keeps all five source locale dictionaries in key parity", async () => {
     const dicts = await Promise.all(LOCALES.map(async (l) => [l.id, JSON.parse(await read(path.join(tmpSite, `${l.id}.json`)))]));
     const [base, ...rest] = dicts.map(([id, dict]) => [id, collectKeys(dict).sort()]);

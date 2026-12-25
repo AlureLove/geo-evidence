@@ -1184,23 +1184,30 @@ function buildRobotsTxt(origin) {
   return `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`;
 }
 
-function buildSitemapXml(origin) {
+function buildSitemapPages(origin) {
   const pageSubPaths = ["", ...GUIDES.map((guide) => guide.subPath)];
-  const urlEntries = pageSubPaths
-    .flatMap((subPath) => {
-      const defaultHref = `${origin}${pageRoute(LOCALES[0], subPath)}`;
-      return LOCALES.map((locale) => {
-        const loc = `${origin}${pageRoute(locale, subPath)}`;
-        const alternates = [
-          ...LOCALES.map(
-            (alt) =>
-              `    <xhtml:link rel="alternate" hreflang="${escapeHtml(alt.hreflang)}" href="${escapeHtml(origin + pageRoute(alt, subPath))}" />`,
-          ),
-          `    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeHtml(defaultHref)}" />`,
-        ].join("\n");
+  return pageSubPaths.flatMap((subPath) =>
+    LOCALES.map((locale) => ({ subPath, loc: `${origin}${pageRoute(locale, subPath)}` })),
+  );
+}
 
-        return `  <url>\n    <loc>${escapeHtml(loc)}</loc>\n${alternates}\n  </url>`;
-      });
+function buildSitemapTxt(sitemapPages) {
+  return `${sitemapPages.map(({ loc }) => loc).join("\n")}\n`;
+}
+
+function buildSitemapXml(origin, sitemapPages) {
+  const urlEntries = sitemapPages
+    .map(({ subPath, loc }) => {
+      const defaultHref = `${origin}${pageRoute(LOCALES[0], subPath)}`;
+      const alternates = [
+        ...LOCALES.map(
+          (alt) =>
+            `    <xhtml:link rel="alternate" hreflang="${escapeHtml(alt.hreflang)}" href="${escapeHtml(origin + pageRoute(alt, subPath))}" />`,
+        ),
+        `    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeHtml(defaultHref)}" />`,
+      ].join("\n");
+
+      return `  <url>\n    <loc>${escapeHtml(loc)}</loc>\n${alternates}\n  </url>`;
     })
     .join("\n");
 
@@ -1369,7 +1376,9 @@ function main() {
     t: localeEntries[0].strings,
   });
   const robotsTxt = buildRobotsTxt(origin);
-  const sitemapXml = buildSitemapXml(origin);
+  const sitemapPages = buildSitemapPages(origin);
+  const sitemapXml = buildSitemapXml(origin, sitemapPages);
+  const sitemapTxt = buildSitemapTxt(sitemapPages);
   const llmsTxt = buildLlmsTxt(origin, localeEntries);
 
   fs.rmSync(DIST_DIR, { recursive: true, force: true });
@@ -1384,6 +1393,7 @@ function main() {
   writeFileEnsured(path.join(DIST_DIR, "404.html"), notFoundHtml);
   writeFileEnsured(path.join(DIST_DIR, "robots.txt"), robotsTxt);
   writeFileEnsured(path.join(DIST_DIR, "sitemap.xml"), sitemapXml);
+  writeFileEnsured(path.join(DIST_DIR, "sitemap.txt"), sitemapTxt);
   writeFileEnsured(path.join(DIST_DIR, "llms.txt"), llmsTxt);
 
   console.log(`Built GEO Evidence site for ${origin} -> ${path.relative(process.cwd(), DIST_DIR)}`);
